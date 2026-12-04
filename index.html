@@ -156,7 +156,7 @@ let W=innerWidth,H=innerHeight,DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);setArena()}
 addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
-let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
+let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 const keys={},mouse={x:W/2,y:H/2};
 addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -319,7 +319,7 @@ function buildMenu(){
  <label for="weapon">ARMA INICIAL</label><select id="weapon"><option value="0">Espada</option><option value="1">Mazo</option><option value="2">Arco</option><option value="3">Lanza</option><option value="4">Dobles hojas</option><option value="5">Bastón rúnico</option><option value="6" ${owned[6]?'':'disabled'}>🪓 Hacha ${owned[6]?'':'· BLOQUEADA'}</option></select></div>
  <div class="profileStrip" id="profileStrip"></div>
  <button id="startBtn">ENTRAR EN LA ARENA</button>
- <div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="menuShopBtn">✦ TIENDA</button><button id="tutorialBtn">❔ TUTORIAL</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button></div>
+ <div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="menuShopBtn">✦ TIENDA</button><button id="tutorialBtn">❔ TUTORIAL</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button></div>
  <p class="small">Doce jefes · Ocho escenarios · Bestiario completo · Combates con mecánicas propias.</p>
  <p class="small" id="creatorCredit">HECHO POR RAFAEL GUARÍN</p><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')}</p>`;
  const grid=panel.querySelector('#bossGrid');
@@ -339,11 +339,116 @@ function buildMenu(){
  panel.querySelector('#tutorialBtn').onclick=showTutorial;
  panel.querySelector('#achievementsBtn').onclick=showAchievements;
  panel.querySelector('#saveManagerBtn').onclick=showSaveManager;
+ panel.querySelector('#socialBtn').onclick=showCommunity;
  document.getElementById('hud').style.display='none';
  document.getElementById('touchControls').style.display='none';
  document.getElementById('shopBtn').style.display='none';
  document.getElementById('overlay').style.display='flex';
 }
+
+async function ensureCommunityProfile(){
+ if(!cloudUserId)throw new Error('Inicia sesión para usar la comunidad.');
+ const {data:userData}=await supabaseClient.auth.getUser();
+ const email=userData?.user?.email||currentUser||'jugador';
+ const fallback=(email.split('@')[0].replace(/[^a-zA-Z0-9_]/g,'').slice(0,12)||'jugador')+'_'+cloudUserId.slice(0,4);
+ const {data:existing,error:readError}=await supabaseClient.from('player_profiles').select('user_id,display_name').eq('user_id',cloudUserId).maybeSingle();
+ if(readError)throw readError;
+ if(existing)return existing;
+ const {data:created,error}=await supabaseClient.from('player_profiles').insert({user_id:cloudUserId,display_name:fallback}).select('user_id,display_name').single();
+ if(error)throw error;
+ return created;
+}
+function startCommunityPresence(profile){
+ if(!cloudUserId||communityChannel)return;
+ communityChannel=supabaseClient.channel('umbra-online',{config:{presence:{key:cloudUserId}}});
+ communityChannel.on('presence',{event:'sync'},()=>{onlineUsers=communityChannel.presenceState();});
+ communityChannel.subscribe(async status=>{
+  if(status==='SUBSCRIBED'){
+   await communityChannel.track({user_id:cloudUserId,display_name:profile.display_name,online_at:new Date().toISOString()});
+  }
+ });
+}
+async function showCommunity(section='ranking'){
+ const panel=document.getElementById('panel');panel.className='panel';
+ panel.innerHTML='<h1>COMUNIDAD</h1><div class="sub">UMBRA · JUGADORES</div><p class="intro">Conectando con la comunidad...</p><div class="screenActions"><button id="communityBack">VOLVER</button></div>';
+ panel.querySelector('#communityBack').onclick=buildMenu;
+ document.getElementById('overlay').style.display='flex';
+ if(!cloudUserId){panel.querySelector('.intro').textContent='Inicia sesión para acceder a rankings y amigos.';return;}
+ try{
+  const profile=await ensureCommunityProfile();
+  startCommunityPresence(profile);
+  panel.innerHTML=`<h1>COMUNIDAD</h1><div class="sub">JUGADOR: ${escapeHtml(profile.display_name)}</div>
+   <div class="menuActions"><button id="tabRanking">🏆 RANKING</button><button id="tabFriends">🤝 AMIGOS</button><button id="tabProfile">✎ MI NOMBRE</button></div>
+   <div id="communityContent" class="saveBox" style="max-height:52vh;overflow:auto"></div>
+   <div class="screenActions"><button id="communityBack">VOLVER AL JUEGO</button></div>`;
+  panel.querySelector('#communityBack').onclick=buildMenu;
+  panel.querySelector('#tabRanking').onclick=()=>renderCommunityRanking();
+  panel.querySelector('#tabFriends').onclick=()=>renderCommunityFriends();
+  panel.querySelector('#tabProfile').onclick=()=>renderCommunityProfile();
+  if(section==='friends')await renderCommunityFriends();else if(section==='profile')await renderCommunityProfile();else await renderCommunityRanking();
+ }catch(e){
+  const box=panel.querySelector('.intro')||panel.querySelector('#communityContent');
+  if(box)box.textContent='No se pudo cargar la comunidad: '+(e.message||e);
+ }
+}
+async function renderCommunityRanking(){
+ const box=document.getElementById('communityContent');if(!box)return;
+ box.innerHTML='Cargando clasificación...';
+ const {data,error}=await supabaseClient.from('player_rankings').select('user_id,total_wins,total_gold,updated_at').order('total_wins',{ascending:false}).order('total_gold',{ascending:false}).limit(50);
+ if(error){box.textContent='Error al cargar el ranking: '+error.message;return;}
+ const ids=(data||[]).map(x=>x.user_id);
+ let profiles=[];
+ if(ids.length){const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',ids);if(p.error){box.textContent=p.error.message;return;}profiles=p.data||[];}
+ const names=Object.fromEntries(profiles.map(p=>[p.user_id,p.display_name]));
+ box.innerHTML='<h3>🏆 CLASIFICACIÓN MUNDIAL</h3>'+(data||[]).map((r,i)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:9px;border-bottom:1px solid #625c66;text-align:left"><b>#${i+1} · ${escapeHtml(names[r.user_id]||'Viajero')}</b><span>${r.total_wins} victorias · ${r.total_gold} ✦</span></div>`).join('')||'<p>Aún no hay jugadores clasificados.</p>';
+}
+async function renderCommunityFriends(){
+ const box=document.getElementById('communityContent');if(!box)return;
+ box.innerHTML='<h3>🤝 AMIGOS</h3><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
+ box.querySelector('#friendSearchBtn').onclick=async()=>{
+  const q=box.querySelector('#friendSearch').value.trim();const out=box.querySelector('#friendSearchResults');
+  if(q.length<3){out.textContent='Escribe al menos 3 caracteres.';return;}
+  const {data,error}=await supabaseClient.from('player_profiles').select('user_id,display_name').ilike('display_name','%'+q+'%').neq('user_id',cloudUserId).limit(10);
+  if(error){out.textContent=error.message;return;}
+  out.innerHTML=(data||[]).map(p=>`<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escapeHtml(p.display_name)}</b><button data-add="${p.user_id}">AÑADIR</button></div>`).join('')||'No encontramos jugadores con ese nombre.';
+  out.querySelectorAll('[data-add]').forEach(btn=>btn.onclick=async()=>{
+   const {error:e}=await supabaseClient.from('friend_requests').insert({from_user:cloudUserId,to_user:btn.dataset.add,status:'pending'});
+   if(e)alert(e.code==='23505'?'Ya enviaste una solicitud a este jugador.':e.message);else btn.textContent='ENVIADA';
+  });
+ };
+ const {data:req,error:reqError}=await supabaseClient.from('friend_requests').select('id,from_user,to_user,status').eq('to_user',cloudUserId).eq('status','pending');
+ const incoming=box.querySelector('#incomingRequests');
+ if(reqError)incoming.textContent=reqError.message;
+ else if(!req?.length)incoming.textContent='No tienes solicitudes pendientes.';
+ else{
+  const ids=req.map(x=>x.from_user);const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',ids);const nm=Object.fromEntries((p.data||[]).map(x=>[x.user_id,x.display_name]));
+  incoming.innerHTML=req.map(x=>`<div style="padding:7px;display:flex;justify-content:space-between;gap:8px"><b>${escapeHtml(nm[x.from_user]||'Jugador')}</b><button data-accept="${x.id}">ACEPTAR</button></div>`).join('');
+  incoming.querySelectorAll('[data-accept]').forEach(btn=>btn.onclick=async()=>{const {error:e}=await supabaseClient.from('friend_requests').update({status:'accepted'}).eq('id',btn.dataset.accept);if(e)alert(e.message);else renderCommunityFriends()});
+ }
+ const {data:sent}=await supabaseClient.from('friend_requests').select('from_user,to_user,status').eq('from_user',cloudUserId).eq('status','accepted');
+ const {data:received}=await supabaseClient.from('friend_requests').select('from_user,to_user,status').eq('to_user',cloudUserId).eq('status','accepted');
+ const friendIds=[...(sent||[]).map(x=>x.to_user),...(received||[]).map(x=>x.from_user)];
+ const unique=[...new Set(friendIds)];const friendBox=box.querySelector('#friendList');
+ if(!unique.length)friendBox.textContent='Todavía no tienes amigos. Busca jugadores para enviar solicitudes.';
+ else{
+  const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',unique);
+  if(p.error)friendBox.textContent=p.error.message;
+  else friendBox.innerHTML=(p.data||[]).map(x=>{const isOnline=!!onlineUsers[x.user_id];return `<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between"><b>${escapeHtml(x.display_name)}</b><span>${isOnline?'🟢 EN LÍNEA':'⚫ DESCONECTADO'}</span></div>`}).join('');
+ }
+}
+async function renderCommunityProfile(){
+ const box=document.getElementById('communityContent');if(!box)return;
+ const {data:profile,error}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).single();
+ if(error){box.textContent=error.message;return;}
+ box.innerHTML=`<h3>✎ TU NOMBRE PÚBLICO</h3><p>Este nombre aparecerá en rankings y búsquedas de amigos. No es tu correo.</p><input id="publicName" maxlength="18" minlength="3" value="${escapeHtml(profile.display_name)}" style="width:100%;padding:11px;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><p id="nameFeedback"></p><button id="savePublicName">GUARDAR NOMBRE</button>`;
+ box.querySelector('#savePublicName').onclick=async()=>{
+  const name=box.querySelector('#publicName').value.trim(),feedback=box.querySelector('#nameFeedback');
+  if(!/^[a-zA-Z0-9_]{3,18}$/.test(name)){feedback.textContent='Usa entre 3 y 18 caracteres: letras, números o _. ';return;}
+  const {error:e}=await supabaseClient.from('player_profiles').update({display_name:name,updated_at:new Date().toISOString()}).eq('user_id',cloudUserId);
+  feedback.textContent=e?(e.code==='23505'?'Ese nombre ya está ocupado.':e.message):'Nombre actualizado correctamente.';
+ };
+}
+
 function showTutorial(){
  const panel=document.getElementById('panel');
  panel.innerHTML=`<h1>GUÍA DEL VIAJERO</h1><div class="sub">Aprende a sobrevivir en UMBRA</div>
@@ -1120,6 +1225,7 @@ function showAuth(view='login',withBack=true,message=''){
    const user=authResult.data.user,session=authResult.data.session;
    if(!user||!session)throw new Error('No se pudo iniciar la sesión. Confirma tu correo e inténtalo de nuevo.');
    currentUser=email;cloudUserId=user.id;cloudSaveReady=false;
+   await ensureCommunityProfile();
    const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
    if(loadError)throw loadError;
    if(remoteSave&&remoteSave.save_data){applySaveData(remoteSave.save_data)}
@@ -1152,6 +1258,7 @@ async function restoreCloudSession(){
   const {data,error}=await supabaseClient.auth.getSession();
   if(error||!data.session)return;
   const user=data.session.user;currentUser=user.email||'jugador';cloudUserId=user.id;cloudSaveReady=false;
+  try{const profile=await ensureCommunityProfile();startCommunityPresence(profile)}catch(profileError){console.warn('Perfil de comunidad:',profileError.message||profileError)}
   const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
   if(loadError)throw loadError;
   if(remoteSave&&remoteSave.save_data)applySaveData(remoteSave.save_data);
