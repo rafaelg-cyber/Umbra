@@ -159,7 +159,7 @@ const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.
 let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 const keys={},mouse={x:W/2,y:H/2};
 function isTypingTarget(target){return !!(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))}
-addEventListener('keydown',e=>{if(isTypingTarget(e.target))return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
+addEventListener('keydown',e=>{if(isTypingTarget(e.target))return;const overlay=document.getElementById('overlay'),shop=document.getElementById('shopPanel');if(!active||overlay.style.display!=='none'||shop.style.display==='flex')return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
 addEventListener('keyup',e=>{if(isTypingTarget(e.target))return;keys[e.key.toLowerCase()]=false});
 canvas.addEventListener('pointermove',e=>{if(deviceMode!=='mobile'){mouse.x=e.clientX;mouse.y=e.clientY}});
 canvas.addEventListener('pointerdown',e=>{if(deviceMode!=='mobile'&&e.button===0)attack()});
@@ -220,7 +220,7 @@ function renderShop(){let c=document.getElementById('shopContent');let items=[
  {id:'heart',name:'Corazón extra',desc:'+1 vida máxima y curación completa. Hasta 3.',cost:85,level:upgrades.heart,max:3},
  ...weapons.slice(3).map((w,i)=>({id:'weapon'+(i+3),name:w.icon+' '+w.name,desc:w.kind==='axe'?'Lánzala: avanza hasta chocar con un objetivo u obstáculo y regresa a tu mano, dañando a su paso.':'Desbloquea un arma nueva para cambiar durante el combate.',cost:[100,115,130,165][i],level:owned[i+3]?1:0,max:1}))
  ];c.innerHTML=`<h1>TIENDA DE UMBRA</h1><div class="shopTop"><div class="sub">Fragmentos: ✦ ${gold}</div><div><button id="musicToggle">♫ Música: ${musicOn?'ON':'OFF'}</button> <button id="sfxToggle">🔊 Sonidos: ${sfxOn?'ON':'OFF'}</button></div></div><div class="shopGrid" id="shopGrid"></div><p class="small">Gana fragmentos al golpear y derrotar jefes. Las mejoras permanecen entre combates.</p><button id="closeShop">VOLVER A LA ARENA</button>`;let g=c.querySelector('#shopGrid');items.forEach(it=>{let el=document.createElement('div');el.className='shopItem';let done=it.level>=it.max;el.innerHTML=`<h3>${it.name}</h3><p>${it.desc}<br><b>Nivel: ${it.level}/${it.max}</b></p><button ${done||gold<it.cost?'disabled':''}>${done?'COMPLETO':'Comprar · ✦ '+it.cost}</button>`;el.querySelector('button').onclick=()=>{if(done||gold<it.cost)return;gold-=it.cost;if(it.id.startsWith('weapon'))owned[+it.id.slice(6)]=true;else{upgrades[it.id]++;if(it.id==='heart'){player.max++;player.hp=player.max}}sfx('buy');checkAchievements();saveCareer();renderShop()};g.appendChild(el)});c.querySelector('#closeShop').onclick=closeShop;c.querySelector('#musicToggle').onclick=()=>{musicOn=!musicOn;saveCareer();renderShop()};c.querySelector('#sfxToggle').onclick=()=>{sfxOn=!sfxOn;saveCareer();renderShop()}}
-function openShop(){shopReturn='fight';if(active)active=false;document.getElementById('touchControls').style.display='none';document.getElementById('shopPanel').style.display='flex';renderShop()}
+function openShop(){if(!active||document.getElementById('overlay').style.display!=='none')return;shopReturn='fight';active=false;document.getElementById('touchControls').style.display='none';document.getElementById('shopPanel').style.display='flex';renderShop()}
 function closeShop(){document.getElementById('shopPanel').style.display='none';if(shopReturn==='menu'){buildMenu();return;}if(shopReturn==='fight'&&document.getElementById('overlay').style.display==='none'&&!ended){active=true;document.getElementById('touchControls').style.display=deviceMode==='mobile'?'block':'none';last=performance.now();loopToken++;requestAnimationFrame(n=>loop(n,loopToken))}}
 document.getElementById('shopBtn').onclick=openShop;
 
@@ -1201,14 +1201,17 @@ function showDeviceSelect(){
  panel.querySelector('#deviceBack').onclick=showHome;
 }
 function showAuth(view='login',withBack=true,message=''){
- const panel=document.getElementById('panel');panel.className='panel homePanel';const creating=view==='register';
- panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard"><label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Al crear una cuenta, recibirás un correo de confirmación. Tu progreso se guardará en la nube.</p>`;
+ active=false;document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
+ const panel=document.getElementById('panel');panel.className='panel homePanel';const creating=view==='register';let authSubmitting=false;
+ panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard"><label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Si la confirmación de correo está desactivada en Supabase, entrarás directamente al crear tu cuenta. Tu progreso se guardará en la nube.</p>`;
  panel.querySelector('#authSwitch').onclick=()=>showAuth(creating?'login':'register',withBack);
  if(withBack)panel.querySelector('#authBack').onclick=showDeviceSelect;
  panel.querySelector('#authSubmit').onclick=async()=>{
+  if(authSubmitting)return;
   const email=panel.querySelector('#accountUser').value.trim().toLowerCase(),password=panel.querySelector('#accountPass').value,feedback=panel.querySelector('#authError'),btn=panel.querySelector('#authSubmit');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';return}
-  if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';return}
+  authSubmitting=true;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';authSubmitting=false;return}
+  if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';authSubmitting=false;return}
   btn.disabled=true;btn.textContent='CONECTANDO...';
   try{
    let authResult;
@@ -1216,8 +1219,8 @@ function showAuth(view='login',withBack=true,message=''){
     authResult=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
     if(authResult.error)throw authResult.error;
     if(!authResult.data.session){
-     feedback.textContent='Cuenta creada. Revisa tu correo y confirma la dirección. Después vuelve aquí e inicia sesión.';
-     btn.disabled=false;btn.textContent='CREAR CUENTA';return;
+     feedback.textContent='La cuenta fue recibida, pero Supabase todavía exige confirmar el correo. Revisa Authentication → Providers → Email y desactiva la confirmación para permitir el acceso inmediato. Si el correo ya estaba registrado, vuelve a INICIAR SESIÓN.';
+     btn.disabled=false;btn.textContent='CREAR CUENTA';authSubmitting=false;return;
     }
    }else{
     authResult=await supabaseClient.auth.signInWithPassword({email,password});
@@ -1235,9 +1238,11 @@ function showAuth(view='login',withBack=true,message=''){
   }catch(e){
    const authMessage=String(e.message||'');
    feedback.textContent=/rate limit|email rate exceeded|too many requests/i.test(authMessage)
-    ?'Supabase ha limitado temporalmente los correos de registro. No sigas pulsando CREAR CUENTA: espera a que se restablezca el límite o configura un proveedor SMTP propio en Supabase. Tu cuenta no se crea de nuevo por reintentar.'
-    :authMessage||'No se pudo conectar con Supabase.';
-   btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';
+    ?'Supabase todavía está intentando enviar correos y alcanzó su límite. Comprueba que Confirm email esté desactivado en Authentication → Providers → Email. No pulses varias veces.'
+    :/already registered|already exists|user exists|duplicate/i.test(authMessage)
+     ?'Este correo ya tiene una cuenta. Cambia a INICIAR SESIÓN.'
+     :authMessage||'No se pudo conectar con Supabase.';
+   btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authSubmitting=false;
   }
  };
  panel.querySelector('#accountPass').addEventListener('keydown',e=>{if(e.key==='Enter')panel.querySelector('#authSubmit').click()});
