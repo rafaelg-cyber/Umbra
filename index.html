@@ -1147,7 +1147,7 @@ setupTouchControls();
 addEventListener('pagehide',()=>{if(currentUser)saveCareer()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentUser)saveCareer()});
 
-async async function restoreCloudSession(){
+async function restoreCloudSession(){
  try{
   const {data,error}=await supabaseClient.auth.getSession();
   if(error||!data.session)return;
