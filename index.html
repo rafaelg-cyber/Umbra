@@ -306,7 +306,7 @@ function showSaveManager(){
  const panel=document.getElementById('panel');
  panel.innerHTML=`<h1>CUENTA</h1><div class="sub">Progreso de ${escapeHtml(currentUser||'viajero')}</div><p class="intro">Tu partida se guarda automáticamente en la nube y también en este navegador.</p><div class="accountPill">● SESIÓN ACTIVA · ${escapeHtml(currentUser||'SIN USUARIO')}</div><p class="authNote">Tu progreso está vinculado a tu cuenta. Puedes iniciar sesión desde otro dispositivo para recuperar tu partida.</p><div class="screenActions"><button id="backSave">VOLVER AL JUEGO</button><button id="logoutBtn" class="secondaryAction">CERRAR SESIÓN</button></div>`;
  panel.querySelector('#backSave').onclick=buildMenu;
- panel.querySelector('#logoutBtn').onclick=async()=>{saveCareer();if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}try{await supabaseClient.auth.signOut()}catch(e){console.warn(e)}currentUser=null;cloudUserId=null;cloudSaveReady=false;showHome()};
+ panel.querySelector('#logoutBtn').onclick=async()=>{try{if(cloudUserId){if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}const {error}=await supabaseClient.from('player_saves').upsert({user_id:cloudUserId,save_data:saveSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)console.warn('No se pudo guardar antes de cerrar sesión:',error.message);}else saveCareer();await supabaseClient.auth.signOut()}catch(e){console.warn(e)}currentUser=null;cloudUserId=null;cloudSaveReady=false;showHome()};
 }
 
 function buildMenu(){
@@ -1101,7 +1101,7 @@ function showAuth(view='login',withBack=true,message=''){
  if(withBack)panel.querySelector('#authBack').onclick=showDeviceSelect;
  panel.querySelector('#authSubmit').onclick=async()=>{
   const email=panel.querySelector('#accountUser').value.trim().toLowerCase(),password=panel.querySelector('#accountPass').value,feedback=panel.querySelector('#authError'),btn=panel.querySelector('#authSubmit');
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';return}
   if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';return}
   btn.disabled=true;btn.textContent='CONECTANDO...';
   try{
