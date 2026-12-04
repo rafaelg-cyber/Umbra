@@ -145,14 +145,18 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
  </div>
 </div>
 <button id="shopBtn">✦ TIENDA</button><div id="shopPanel"><div class="panel" id="shopContent"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let W=innerWidth,H=innerHeight,DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);setArena()}
 addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
-let deviceMode='pc',currentUser=null,touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
+let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 const keys={},mouse={x:W/2,y:H/2};
 addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -220,7 +224,24 @@ function closeShop(){document.getElementById('shopPanel').style.display='none';i
 document.getElementById('shopBtn').onclick=openShop;
 
 function saveSnapshot(){return {version:3,gold,owned:owned.slice(),upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements}},musicOn,sfxOn}}
-function saveCareer(){try{const snapshot=JSON.stringify(saveSnapshot());if(currentUser){localStorage.setItem('umbra_account_save_'+normalizeUsername(currentUser),snapshot)}else{localStorage.setItem(SAVE_KEY,snapshot)}return true}catch(e){console.warn('No se pudo guardar UMBRA automáticamente',e);return false}}
+function saveCareer(){
+ try{
+  const snapshot=JSON.stringify(saveSnapshot());
+  if(currentUser){localStorage.setItem('umbra_account_save_'+normalizeUsername(currentUser),snapshot)}
+  else{localStorage.setItem(SAVE_KEY,snapshot)}
+  if(cloudUserId&&cloudSaveReady){
+   if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
+   const userId=cloudUserId,saveData=JSON.parse(snapshot);
+   cloudSaveTimer=setTimeout(async()=>{
+    try{
+     const {error}=await supabaseClient.from('player_saves').upsert({user_id:userId,save_data:saveData,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+     if(error)console.warn('No se pudo sincronizar el guardado en la nube:',error.message);
+    }catch(e){console.warn('Error al sincronizar UMBRA:',e)}
+   },900);
+  }
+  return true;
+ }catch(e){console.warn('No se pudo guardar UMBRA automáticamente',e);return false}
+}
 function getBossRecord(id){let best=null;for(let m=0;m<3;m++){const key=id+'-'+m,score=Number(bestScores[key]||0),hasResult=!!career.wins[key]||Object.prototype.hasOwnProperty.call(bestScores,key);if(hasResult&&(!best||score>best.score))best={score,mode:m}}return best}
 function getAchievementDefs(){
  const modes=['APRENDIZ','CABALLERO','PESADILLA'];
@@ -283,9 +304,9 @@ function showAchievements(){
 }
 function showSaveManager(){
  const panel=document.getElementById('panel');
- panel.innerHTML=`<h1>CUENTA</h1><div class="sub">Progreso de ${escapeHtml(currentUser||'viajero')}</div><p class="intro">Tu partida se guarda automáticamente en este navegador cada pocos segundos y después de cada compra, victoria o cambio importante.</p><div class="accountPill">● SESIÓN ACTIVA · ${escapeHtml(currentUser||'SIN USUARIO')}</div><p class="authNote">Las cuentas son locales a este navegador y dispositivo. Para jugar en otro equipo tendrás que crear allí una cuenta nueva; no existe un servidor externo que sincronice usuarios.</p><div class="screenActions"><button id="backSave">VOLVER AL JUEGO</button><button id="logoutBtn" class="secondaryAction">CERRAR SESIÓN</button></div>`;
+ panel.innerHTML=`<h1>CUENTA</h1><div class="sub">Progreso de ${escapeHtml(currentUser||'viajero')}</div><p class="intro">Tu partida se guarda automáticamente en la nube y también en este navegador.</p><div class="accountPill">● SESIÓN ACTIVA · ${escapeHtml(currentUser||'SIN USUARIO')}</div><p class="authNote">Tu progreso está vinculado a tu cuenta. Puedes iniciar sesión desde otro dispositivo para recuperar tu partida.</p><div class="screenActions"><button id="backSave">VOLVER AL JUEGO</button><button id="logoutBtn" class="secondaryAction">CERRAR SESIÓN</button></div>`;
  panel.querySelector('#backSave').onclick=buildMenu;
- panel.querySelector('#logoutBtn').onclick=()=>{saveCareer();currentUser=null;showHome()};
+ panel.querySelector('#logoutBtn').onclick=async()=>{saveCareer();if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}try{await supabaseClient.auth.signOut()}catch(e){console.warn(e)}currentUser=null;cloudUserId=null;cloudSaveReady=false;showHome()};
 }
 
 function buildMenu(){
@@ -1075,30 +1096,39 @@ function showDeviceSelect(){
 }
 function showAuth(view='login',withBack=true,message=''){
  const panel=document.getElementById('panel');panel.className='panel homePanel';const creating=view==='register';
- panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard"><label for="accountUser">USERNAME</label><input id="accountUser" maxlength="16" autocomplete="username" placeholder="Ej. CaballeroLunar"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Las cuentas se guardan en este navegador. El username debe tener entre 3 y 16 caracteres (letras, números o _). La contraseña se guarda como una huella local para separar perfiles; no sustituye la seguridad de un servidor. No hay sincronización entre dispositivos ni recuperación externa de contraseña.</p>`;
+ panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard"><label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Al crear una cuenta, recibirás un correo de confirmación. Tu progreso se guardará en la nube.</p>`;
  panel.querySelector('#authSwitch').onclick=()=>showAuth(creating?'login':'register',withBack);
  if(withBack)panel.querySelector('#authBack').onclick=showDeviceSelect;
  panel.querySelector('#authSubmit').onclick=async()=>{
-  const username=panel.querySelector('#accountUser').value.trim(),password=panel.querySelector('#accountPass').value,feedback=panel.querySelector('#authError'),btn=panel.querySelector('#authSubmit');
-  if(!/^[A-Za-z0-9_]{3,16}$/.test(username)){feedback.textContent='El username debe tener 3-16 caracteres: letras, números o _. ';return}
+  const email=panel.querySelector('#accountUser').value.trim().toLowerCase(),password=panel.querySelector('#accountPass').value,feedback=panel.querySelector('#authError'),btn=panel.querySelector('#authSubmit');
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';return}
   if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';return}
-  btn.disabled=true;btn.textContent='VERIFICANDO...';
+  btn.disabled=true;btn.textContent='CONECTANDO...';
   try{
-   const accounts=loadAccounts(),key=normalizeUsername(username);
+   let authResult;
    if(creating){
-    if(accounts[key]){feedback.textContent='Ese username ya está en uso en este navegador. Prueba con otro.';panel.querySelector('#accountUser').focus();btn.disabled=false;btn.textContent='CREAR CUENTA';return}
-    const salt=makeSalt(),hash=await hashPassword(password,salt);accounts[key]={username,salt,hash,createdAt:Date.now()};saveAccounts(accounts);currentUser=username;
-    const hasAnyAccount=Object.keys(accounts).length>1;
-    if(!hasAnyAccount&&legacyProfileAvailable){/* adopt the previous UMBRA profile */}else resetProgress();
-    const previous=localStorage.getItem(ACCOUNT_SAVE_PREFIX+key);if(previous){try{applySaveData(JSON.parse(previous))}catch(e){resetProgress()}}
-    saveCareer();legacyProfileAvailable=false;
+    authResult=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
+    if(authResult.error)throw authResult.error;
+    if(!authResult.data.session){
+     feedback.textContent='Cuenta creada. Revisa tu correo y confirma la dirección. Después vuelve aquí e inicia sesión.';
+     btn.disabled=false;btn.textContent='CREAR CUENTA';return;
+    }
    }else{
-    const account=accounts[key];if(!account){feedback.textContent='No existe ese username en este navegador. Puedes crear una cuenta nueva.';btn.disabled=false;btn.textContent='ENTRAR';return}
-    const hash=await hashPassword(password,account.salt);if(hash!==account.hash){feedback.textContent='Contraseña incorrecta. Revisa tus datos e inténtalo otra vez.';btn.disabled=false;btn.textContent='ENTRAR';return}
-    currentUser=account.username;resetProgress();const saved=localStorage.getItem(ACCOUNT_SAVE_PREFIX+key);if(saved){const data=JSON.parse(saved);applySaveData(data)}else saveCareer();
+    authResult=await supabaseClient.auth.signInWithPassword({email,password});
+    if(authResult.error)throw authResult.error;
    }
+   const user=authResult.data.user,session=authResult.data.session;
+   if(!user||!session)throw new Error('No se pudo iniciar la sesión. Confirma tu correo e inténtalo de nuevo.');
+   currentUser=email;cloudUserId=user.id;cloudSaveReady=false;
+   const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
+   if(loadError)throw loadError;
+   if(remoteSave&&remoteSave.save_data){applySaveData(remoteSave.save_data)}
+   cloudSaveReady=true;saveCareer();
    panel.className='panel';document.body.classList.toggle('mobile-mode',deviceMode==='mobile');buildMenu();
-  }catch(e){feedback.textContent='No se pudo abrir la cuenta: '+(e.message||'error local');btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR'}
+  }catch(e){
+   feedback.textContent=e.message||'No se pudo conectar con Supabase.';
+   btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';
+  }
  };
  panel.querySelector('#accountPass').addEventListener('keydown',e=>{if(e.key==='Enter')panel.querySelector('#authSubmit').click()});
  panel.querySelector('#accountUser').addEventListener('keydown',e=>{if(e.key==='Enter')panel.querySelector('#accountPass').focus()});
@@ -1117,6 +1147,18 @@ setupTouchControls();
 addEventListener('pagehide',()=>{if(currentUser)saveCareer()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentUser)saveCareer()});
 
+async function restoreCloudSession(){
+ try{
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error||!data.session)return;
+  const user=data.session.user;currentUser=user.email||'jugador';cloudUserId=user.id;cloudSaveReady=false;
+  const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
+  if(loadError)throw loadError;
+  if(remoteSave&&remoteSave.save_data)applySaveData(remoteSave.save_data);
+  cloudSaveReady=true;saveCareer();
+ }catch(e){console.warn('No se pudo recuperar la sesión o el guardado de UMBRA:',e.message||e)}
+}
 showHome();
+restoreCloudSession();
 })();
 </script></body></html>
