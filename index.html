@@ -354,10 +354,16 @@ async function ensureCommunityProfile(){
  const fallback=(email.split('@')[0].replace(/[^a-zA-Z0-9_]/g,'').slice(0,12)||'jugador')+'_'+cloudUserId.slice(0,4);
  const {data:existing,error:readError}=await supabaseClient.from('player_profiles').select('user_id,display_name').eq('user_id',cloudUserId).maybeSingle();
  if(readError)throw readError;
- if(existing)return existing;
- const {data:created,error}=await supabaseClient.from('player_profiles').insert({user_id:cloudUserId,display_name:fallback}).select('user_id,display_name').single();
- if(error)throw error;
- return created;
+ let profile=existing;
+ if(!profile){
+  const {data:created,error}=await supabaseClient.from('player_profiles').insert({user_id:cloudUserId,display_name:fallback}).select('user_id,display_name').single();
+  if(error&&error.code!=='23505')throw error;
+  profile=created;
+  if(!profile){const retry=await supabaseClient.from('player_profiles').select('user_id,display_name').eq('user_id',cloudUserId).single();if(retry.error)throw retry.error;profile=retry.data;}
+ }
+ const {error:rankError}=await supabaseClient.from('player_rankings').upsert({user_id:cloudUserId},{onConflict:'user_id',ignoreDuplicates:true});
+ if(rankError)throw rankError;
+ return profile;
 }
 function startCommunityPresence(profile){
  if(!cloudUserId||communityChannel)return;
@@ -434,8 +440,31 @@ async function renderCommunityFriends(){
  else{
   const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',unique);
   if(p.error)friendBox.textContent=p.error.message;
-  else friendBox.innerHTML=(p.data||[]).map(x=>{const isOnline=!!onlineUsers[x.user_id];return `<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between"><b>${escapeHtml(x.display_name)}</b><span>${isOnline?'🟢 EN LÍNEA':'⚫ DESCONECTADO'}</span></div>`}).join('');
+  else friendBox.innerHTML=(p.data||[]).map(x=>{const isOnline=!!onlineUsers[x.user_id];return `<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escapeHtml(x.display_name)} <small>${isOnline?'🟢':'⚫'}</small></b><button data-profile="${x.user_id}">VER PERFIL</button></div>`}).join('');
+  friendBox.querySelectorAll('[data-profile]').forEach(btn=>btn.onclick=()=>renderPublicPlayerProfile(btn.dataset.profile));
  }
+}
+async function renderPublicPlayerProfile(playerId){
+ const box=document.getElementById('communityContent');if(!box)return;
+ box.innerHTML='Cargando perfil...';
+ if(!cloudUserId||playerId===cloudUserId){box.textContent='Este perfil no está disponible.';return;}
+ const {data:sent,error:e1}=await supabaseClient.from('friend_requests').select('id').eq('from_user',cloudUserId).eq('to_user',playerId).eq('status','accepted').maybeSingle();
+ const {data:received,error:e2}=await supabaseClient.from('friend_requests').select('id').eq('from_user',playerId).eq('to_user',cloudUserId).eq('status','accepted').maybeSingle();
+ if(e1||e2){box.textContent='No se pudo comprobar la amistad.';return;}
+ if(!sent&&!received){box.textContent='Solo los amigos aceptados pueden consultar este perfil.';return;}
+ const [{data:profile,error:pe},{data:ranking,error:re},{data:save,error:se}]=await Promise.all([
+  supabaseClient.from('player_profiles').select('display_name').eq('user_id',playerId).single(),
+  supabaseClient.from('player_rankings').select('total_wins,total_gold').eq('user_id',playerId).maybeSingle(),
+  supabaseClient.from('player_saves').select('save_data').eq('user_id',playerId).maybeSingle()
+ ]);
+ if(pe||re||se){box.textContent='No se pudieron cargar todos los datos del perfil. Comprueba las políticas de lectura de amigos.';return;}
+ const data=save?.save_data||{},careerData=data.career||{},wins=careerData.wins||{},scores=data.bestScores||{},achievements=careerData.achievements||{};
+ const victories=Object.keys(wins).filter(k=>!!wins[k]).length;
+ const best=Object.values(scores).reduce((m,v)=>Math.max(m,Number(v)||0),0);
+ const achievementDefs=getAchievementDefs();
+ const achievementNames=achievementDefs.filter(a=>achievements[a.id]).map(a=>a.title);
+ box.innerHTML=`<h3>🧑 PERFIL DE ${escapeHtml(profile.display_name)}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0"><div class="shopItem"><b>${victories}</b><p>Victorias registradas</p></div><div class="shopItem"><b>${Number(ranking?.total_gold||data.gold||0)}</b><p>Fragmentos</p></div><div class="shopItem"><b>${best}%</b><p>Mejor puntuación</p></div><div class="shopItem"><b>${achievementNames.length}</b><p>Logros desbloqueados</p></div></div><h3>🏅 LOGROS</h3>${achievementNames.length?achievementNames.map(n=>`<div style="padding:6px;border-bottom:1px solid #625c66">🏆 ${escapeHtml(n)}</div>`).join(''):'<p>Este jugador todavía no tiene logros guardados.</p>'}<h3>⚔️ JEFES DERROTADOS</h3><p>${Object.keys(wins).filter(k=>wins[k]).map(k=>escapeHtml(k)).join(' · ')||'Todavía no hay victorias registradas.'}</p><button id="profileBack">VOLVER A AMIGOS</button>`;
+ box.querySelector('#profileBack').onclick=renderCommunityFriends;
 }
 async function renderCommunityProfile(){
  const box=document.getElementById('communityContent');if(!box)return;
