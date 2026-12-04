@@ -158,8 +158,9 @@ addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
 let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 const keys={},mouse={x:W/2,y:H/2};
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function isTypingTarget(target){return !!(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))}
+addEventListener('keydown',e=>{if(isTypingTarget(e.target))return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k>='1'&&k<='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop()}});
+addEventListener('keyup',e=>{if(isTypingTarget(e.target))return;keys[e.key.toLowerCase()]=false});
 canvas.addEventListener('pointermove',e=>{if(deviceMode!=='mobile'){mouse.x=e.clientX;mouse.y=e.clientY}});
 canvas.addEventListener('pointerdown',e=>{if(deviceMode!=='mobile'&&e.button===0)attack()});
 const defs=[
@@ -1232,7 +1233,10 @@ function showAuth(view='login',withBack=true,message=''){
    cloudSaveReady=true;saveCareer();
    panel.className='panel';document.body.classList.toggle('mobile-mode',deviceMode==='mobile');buildMenu();
   }catch(e){
-   feedback.textContent=e.message||'No se pudo conectar con Supabase.';
+   const authMessage=String(e.message||'');
+   feedback.textContent=/rate limit|email rate exceeded|too many requests/i.test(authMessage)
+    ?'Supabase ha limitado temporalmente los correos de registro. No sigas pulsando CREAR CUENTA: espera a que se restablezca el límite o configura un proveedor SMTP propio en Supabase. Tu cuenta no se crea de nuevo por reintentar.'
+    :authMessage||'No se pudo conectar con Supabase.';
    btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';
   }
  };
