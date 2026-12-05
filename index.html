@@ -1922,11 +1922,16 @@ function showAuth(view='login',withBack=true,message=''){
    if(accountNotice)msg(accountNotice);
   }catch(e){
    const authMessage=String(e.message||'');
-   feedback.textContent=/rate limit|email rate exceeded|too many requests/i.test(authMessage)
-    ?'Supabase todavía está intentando enviar correos y alcanzó su límite. Comprueba que Confirm email esté desactivado en Authentication → Providers → Email. No pulses varias veces.'
-    :/already registered|already exists|user exists|duplicate/i.test(authMessage)
-     ?'Este correo ya tiene una cuenta. Cambia a INICIAR SESIÓN.'
-     :authMessage||'No se pudo conectar con Supabase.';
+   const networkFailure=e instanceof TypeError||/failed to fetch|networkerror|load failed|fetch failed/i.test(authMessage);
+   feedback.textContent=!navigator.onLine
+    ?'Tu dispositivo aparece sin conexión a Internet. Recupera la conexión e inténtalo de nuevo.'
+    :networkFailure
+     ?'No se pudo alcanzar el servidor de cuentas de UMBRA (Supabase). No es un error de contraseña. Comprueba que el proyecto de Supabase esté activo y que su URL siga siendo la configurada en el juego. Espera un momento y vuelve a intentarlo.'
+     :/rate limit|email rate exceeded|too many requests/i.test(authMessage)
+      ?'Supabase alcanzó temporalmente su límite de solicitudes. Espera un poco antes de volver a intentarlo.'
+      :/already registered|already exists|user exists|duplicate/i.test(authMessage)
+       ?'Este correo ya tiene una cuenta. Cambia a INICIAR SESIÓN.'
+       :authMessage||'No se pudo conectar con Supabase.';
    btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authSubmitting=false;
   }
  };
