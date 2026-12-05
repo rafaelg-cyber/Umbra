@@ -761,6 +761,51 @@ async function renderCommunityProfile(){
  };
 }
 
+
+async function openFriendChat(friendId,friendName){
+ const box=document.getElementById('communityContent');if(!box)return;
+ if(friendChatChannel){try{await supabaseClient.removeChannel(friendChatChannel)}catch(e){}friendChatChannel=null}
+ friendChatPeer=friendId;
+ const room='umbra-dm-'+[cloudUserId,friendId].sort().join('-');
+ box.innerHTML='<h3>💬 CHAT CON '+escapeHtml(friendName)+'</h3><div class="friendChat"><div class="small">Mensajes en tiempo real. Esta primera versión no guarda el historial.</div><div id="friendChatLog" class="friendChatLog"></div><form id="friendChatForm" style="display:flex;gap:7px"><input id="friendChatInput" maxlength="300" placeholder="Escribe un mensaje..." style="flex:1;min-width:0;padding:10px;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button>ENVIAR</button></form></div><button id="friendChatBack" class="secondaryAction">VOLVER A AMIGOS</button>';
+ const log=box.querySelector('#friendChatLog'),form=box.querySelector('#friendChatForm'),input=box.querySelector('#friendChatInput');
+ const append=(m)=>{const el=document.createElement('div');el.className='friendChatMsg'+(m.user_id===cloudUserId?' mine':'');el.textContent=(m.display_name||'Jugador')+': '+m.text;log.appendChild(el);log.scrollTop=log.scrollHeight};
+ friendChatChannel=supabaseClient.channel(room,{config:{broadcast:{self:false}}});
+ friendChatChannel.on('broadcast',{event:'message'},({payload})=>{if(payload&&payload.user_id!==cloudUserId&&typeof payload.text==='string')append(payload)});
+ friendChatChannel.subscribe(status=>{if(status==='SUBSCRIBED'){}});
+ form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value||!friendChatChannel)return;const {data}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).maybeSingle();const message={user_id:cloudUserId,display_name:data?.display_name||'Jugador',text:value.slice(0,300),sent_at:Date.now()};append(message);await friendChatChannel.send({type:'broadcast',event:'message',payload:message});input.value=''};
+ box.querySelector('#friendChatBack').onclick=()=>renderCommunityFriends();
+}
+async function openSocialPlaza(){
+ const box=document.getElementById('communityContent');if(!box)return;
+ if(socialChannel){try{await supabaseClient.removeChannel(socialChannel)}catch(e){}socialChannel=null}
+ socialRoomActive=true;socialPos={x:0,y:0};socialPeers={};socialChatHistory=[];
+ box.innerHTML='<h3>🌳 PLAZA DE UMBRA</h3><p class="small">Un lugar tranquilo para caminar y conversar. Aquí no hay armas ni combates.</p><canvas id="socialCanvas" class="socialCanvas"></canvas><div class="socialControls"><button data-social="up">▲</button><button data-social="left">◀</button><button data-social="down">▼</button><button data-social="right">▶</button></div><div id="socialChatLog" class="socialChatLog"></div><form id="socialChatForm" style="display:flex;gap:7px;margin-top:7px"><input id="socialChatInput" maxlength="180" placeholder="Habla con quienes están en la plaza..." style="flex:1;min-width:0;padding:9px;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button>ENVIAR</button></form><button id="socialExit" class="secondaryAction">SALIR DE LA PLAZA</button>';
+ const c=box.querySelector('#socialCanvas'),g=c.getContext('2d');let cw=0,ch=0,lastSend=0,lastFrame=0;
+ const resize=()=>{const r=c.getBoundingClientRect();c.width=Math.max(1,Math.floor(r.width*devicePixelRatio));c.height=Math.max(1,Math.floor(r.height*devicePixelRatio));cw=r.width;ch=r.height;g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);socialPos.x=clamp(socialPos.x||cw/2,22,cw-22);socialPos.y=clamp(socialPos.y||ch/2,22,ch-22)};
+ resize();const ro=window.ResizeObserver?new ResizeObserver(resize):null;if(ro)ro.observe(c);
+ const nameResult=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).maybeSingle(),myName=nameResult.data?.display_name||'Jugador';
+ socialChannel=supabaseClient.channel('umbra-social-plaza',{config:{presence:{key:cloudUserId},broadcast:{self:false}}});
+ socialChannel.on('presence',{event:'sync'},()=>{const state=socialChannel.presenceState();socialPeers={};Object.values(state).flat().forEach(p=>{if(p.user_id&&p.user_id!==cloudUserId)socialPeers[p.user_id]=p})});
+ socialChannel.on('broadcast',{event:'position'},({payload})=>{if(payload&&payload.user_id!==cloudUserId)socialPeers[payload.user_id]=payload});
+ socialChannel.on('broadcast',{event:'say'},({payload})=>{if(payload&&payload.user_id!==cloudUserId)addSocialMessage(payload)});
+ const addSocialMessage=m=>{socialChatHistory.push(m);socialChatHistory=socialChatHistory.slice(-30);const log=box.querySelector('#socialChatLog');if(log){log.innerHTML=socialChatHistory.map(x=>'<div><b>'+escapeHtml(x.display_name)+':</b> '+escapeHtml(x.text)+'</div>').join('');log.scrollTop=log.scrollHeight}};
+ await new Promise(resolve=>{socialChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await socialChannel.track({user_id:cloudUserId,display_name:myName,x:socialPos.x,y:socialPos.y});resolve()}});setTimeout(resolve,2500)});
+ const keys={up:false,down:false,left:false,right:false};
+ const keyMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+ const kd=e=>{if(!socialRoomActive)return;const k=keyMap[e.code];if(k){keys[k]=true;e.preventDefault()}};const ku=e=>{const k=keyMap[e.code];if(k)keys[k]=false};
+ addEventListener('keydown',kd);addEventListener('keyup',ku);
+ box.querySelectorAll('[data-social]').forEach(btn=>{const k=btn.dataset.social;btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,()=>keys[k]=false))});
+ const draw=now=>{if(!socialRoomActive)return;const dt=Math.min(.04,(now-lastFrame)/1000||.016);lastFrame=now;const speed=155*dt;socialPos.x=clamp(socialPos.x+(keys.right-keys.left)*speed,22,cw-22);socialPos.y=clamp(socialPos.y+(keys.down-keys.up)*speed,22,ch-22);
+  g.clearRect(0,0,cw,ch);g.fillStyle='#b9b08f';g.fillRect(0,0,cw,ch);g.fillStyle='#87966c';for(let i=0;i<14;i++){const x=(i*97+35)%cw,y=(i*61+22)%ch;g.beginPath();g.arc(x,y,13+(i%3)*3,0,Math.PI*2);g.fill()}g.fillStyle='#d7c49b';g.fillRect(cw*.12,ch*.46,cw*.76,ch*.12);g.fillStyle='#806e55';g.fillRect(cw*.47,ch*.08,cw*.06,ch*.84);
+  const drawPerson=(x,y,n,color)=>{g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.ellipse(x,y+13,12,5,0,0,Math.PI*2);g.fill();g.fillStyle=color;g.beginPath();g.arc(x,y,12,0,Math.PI*2);g.fill();g.strokeStyle='#28232f';g.lineWidth=2;g.stroke();g.fillStyle='#fff';g.font='bold 10px Nunito';g.textAlign='center';g.fillText(String(n||'Jugador').slice(0,12),x,y-19)};
+  Object.values(socialPeers).forEach(p=>drawPerson(Number(p.x)||cw/2,Number(p.y)||ch/2,p.display_name,'#8d9bc0'));drawPerson(socialPos.x,socialPos.y,myName,'#d6a85f');
+  if(now-lastSend>1200&&socialChannel){lastSend=now;socialChannel.send({type:'broadcast',event:'position',payload:{user_id:cloudUserId,display_name:myName,x:socialPos.x,y:socialPos.y}});socialChannel.track({user_id:cloudUserId,display_name:myName,x:socialPos.x,y:socialPos.y})}
+  socialRAF=requestAnimationFrame(draw)};
+ socialRAF=requestAnimationFrame(draw);
+ box.querySelector('#socialChatForm').onsubmit=async e=>{e.preventDefault();const input=box.querySelector('#socialChatInput'),value=input.value.trim();if(!value)return;const m={user_id:cloudUserId,display_name:myName,text:value.slice(0,180)};addSocialMessage(m);await socialChannel.send({type:'broadcast',event:'say',payload:m});input.value=''};
+ box.querySelector('#socialExit').onclick=async()=>{socialRoomActive=false;cancelAnimationFrame(socialRAF);removeEventListener('keydown',kd);removeEventListener('keyup',ku);if(ro)ro.disconnect();if(socialChannel){await supabaseClient.removeChannel(socialChannel);socialChannel=null}renderCommunityRanking()};
+}
 function showTutorial(){
  startTraining();
 }
