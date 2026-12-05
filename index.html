@@ -387,7 +387,7 @@ function startMinigame(type){
  if(type==='luck'){showLuckTrial();return;}
  miniGame=type;miniMode=true;trainingMode=false;ended=false;active=true;t=0;abilityCD=0;shake=0;flash=0;particles=[];floaters=[];rings=[];projectiles=[];minions=[];pickups=[];hazards=[];obstacles=[];crystals=[];setArena();
  const endless=type==='survival'||type==='hunter'||type==='maze'||type==='tower',duration=type==='hazard'?55:type==='explore'?90:0;
- miniState={endless,time:duration,elapsed:0,score:0,kills:0,dodges:0,damageTaken:0,enemies:[],traps:[],targets:[],grenades:[],goldBags:[],champions:[],spawn:0,trapSpawn:.7,targetSpawn:.35,level:1,wave:1,perfect:true,objective:4,randomSeed:Math.floor(Math.random()*999999),arenaVariant:Math.floor(Math.random()*5),baseHp:10,mazeFloors:0};
+ miniState={endless,time:duration,elapsed:0,score:0,kills:0,dodges:0,damageTaken:0,enemies:[],traps:[],targets:[],grenades:[],goldBags:[],champions:[],spawn:0,trapSpawn:.7,targetSpawn:.35,level:1,wave:1,perfect:true,objective:4,randomSeed:Math.floor(Math.random()*999999),arenaVariant:Math.floor(Math.random()*5),baseHp:10,mazeFloors:0,goldFound:0};
  if(type==='explore'){
   miniState.objective=4;
   for(let i=0;i<4;i++)miniState.goldBags.push({x:arena.x+rand(-arena.rx*.65,arena.rx*.65),y:arena.y+rand(-arena.ry*.58,arena.ry*.58),r:13,found:false});
