@@ -127,7 +127,7 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
- <div class="playerHud"><div class="label">TU CORAZÓN</div><div class="hearts" id="hearts">♥ ♥ ♥ ♥ ♥ ♥</div><div id="weaponTag">⚔ ESPADA</div><div id="status"></div><div id="economy">✦ 0 fragmentos</div></div>
+ <div class="playerHud"><div class="label">TU CORAZÓN</div><div class="hearts" id="hearts">♥ ♥ ♥ ♥ ♥ ♥</div><div id="weaponTag">⚔ ESPADA</div><div id="status"></div><div id="economy">✦ 0 oro</div></div>
  <div class="bossHud"><div id="bossName">JEFE</div><div class="bar"><div id="bossFill"></div></div><div id="bossMeta"></div><div id="bossIntent" aria-live="polite"></div></div>
  <div class="controls">WASD / FLECHAS · MOVER<br>CLICK · ATACAR<br>1-7 · CAMBIAR ARMA<br>ESPACIO · ESQUIVAR · Q · HABILIDAD<br>B · TIENDA</div>
  <div id="bottom">OBSERVA EL ESCENARIO. APROVECHA CADA VENTANA. · Q HABILIDAD</div><div id="message"></div>
@@ -158,10 +158,11 @@ addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
 let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 let shopTab='mejoras',equippedSkin='default',ownedSkins=['default'],activeSuper='pulse',ownedSupers=['pulse'];
+let miniMode=false,miniGame=null,miniState={};
 let trainingMode=false,training={step:0,hits:0,dodges:0,weaponChanged:false,abilityUsed:false,dummyHp:100,dummyMax:100,dummyX:0,dummyY:0,checkpointX:0,checkpointY:0,wave:0,waveTimer:0,lastPlayerX:0,lastPlayerY:0};
 const keys={},mouse={x:W/2,y:H/2};
 function isTypingTarget(target){return !!(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))}
-addEventListener('keydown',e=>{if(isTypingTarget(e.target))return;const overlay=document.getElementById('overlay'),shop=document.getElementById('shopPanel');if(!active||overlay.style.display!=='none'||shop.style.display==='flex')return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k==='1'||k==='2'||k==='3'||k==='4'||k==='5'||k==='6'||k==='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop();if(k==='escape'&&trainingMode){trainingMode=false;active=false;document.getElementById('touchControls').style.display='none';document.getElementById('overlay').style.display='flex';buildMenu()}}});
+addEventListener('keydown',e=>{if(isTypingTarget(e.target))return;const overlay=document.getElementById('overlay'),shop=document.getElementById('shopPanel');if(!active||overlay.style.display!=='none'||shop.style.display==='flex')return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(!e.repeat){if(k==='1'||k==='2'||k==='3'||k==='4'||k==='5'||k==='6'||k==='7')setWeapon(+k-1);if(e.code==='Space')dodge();if(k==='q')useAbility();if(k==='b')openShop();if(k==='escape'&&miniMode){miniMode=false;active=false;document.getElementById('touchControls').style.display='none';document.getElementById('overlay').style.display='flex';showMinigames()}if(k==='escape'&&trainingMode){trainingMode=false;active=false;document.getElementById('touchControls').style.display='none';document.getElementById('overlay').style.display='flex';buildMenu()}}});
 addEventListener('keyup',e=>{if(isTypingTarget(e.target))return;keys[e.key.toLowerCase()]=false});
 addEventListener('wheel',e=>{if(deviceMode!=='pc'||!active||ended||trainingMode===false&&document.getElementById('overlay').style.display!=='none'||document.getElementById('shopPanel').style.display==='flex')return;e.preventDefault();cycleWeapon(e.deltaY>0?1:-1)},{passive:false});
 canvas.addEventListener('pointermove',e=>{if(deviceMode!=='mobile'){mouse.x=e.clientX;mouse.y=e.clientY}});
@@ -184,7 +185,7 @@ let selected=0,mode=1,chosenWeapon=0,active=false,ended=false,last=0,t=0,shake=0
 let gold=0,owned=[true,true,true,false,false,false,false],upgrades={damage:0,speed:0,heart:0},abilityCD=0,musicOn=true,sfxOn=true,audioCtx=null,musicClock=0;
 let fightStats={started:0,damageTaken:0,dodges:0,hits:0,shots:0};let bestScores={},loopToken=0;
 const SAVE_KEY='umbra_arena_profile_v2';
-let career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{}};
+let career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0}};
 let legacyProfileAvailable=false;
 try{
  const raw=localStorage.getItem(SAVE_KEY);
@@ -194,7 +195,7 @@ try{
   owned[0]=owned[1]=owned[2]=true;
   if(saved.upgrades&&typeof saved.upgrades==='object')upgrades={damage:clamp(Math.floor(Number(saved.upgrades.damage)||0),0,3),speed:clamp(Math.floor(Number(saved.upgrades.speed)||0),0,3),heart:clamp(Math.floor(Number(saved.upgrades.heart)||0),0,3)};
   if(saved.bestScores&&typeof saved.bestScores==='object')bestScores=saved.bestScores;
-  if(saved.career&&typeof saved.career==='object')career={wins:saved.career.wins||{},bossRecords:saved.career.bossRecords||{},noDamage:saved.career.noDamage||{},fastestTimes:saved.career.fastestTimes||{},achievements:saved.career.achievements||{}};
+  if(saved.career&&typeof saved.career==='object')career={wins:saved.career.wins||{},bossRecords:saved.career.bossRecords||{},noDamage:saved.career.noDamage||{},fastestTimes:saved.career.fastestTimes||{},achievements:saved.career.achievements||{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,...(saved.career.minigames||{})}};
   if(typeof saved.musicOn==='boolean')musicOn=saved.musicOn;if(typeof saved.sfxOn==='boolean')sfxOn=saved.sfxOn;
  }}
 }catch(e){console.warn('No se pudo leer el guardado local de UMBRA',e)}
@@ -223,7 +224,7 @@ function renderShop(){
  if(shopTab==='armas')items=weapons.map((w,i)=>({id:'weapon'+i,name:w.icon+' '+w.name,desc:owned[i]?'Ya forma parte de tu colección.':'Desbloquea esta opción para tus combates.',cost:[0,0,0,100,115,130,165][i],level:owned[i]?1:0,max:1}));
  if(shopTab==='habilidades')items=[{id:'super-pulse',name:'Pulso Umbral',desc:'Equilibrado: escudo breve e impacto cercano.',cost:0,level:ownedSupers.includes('pulse')?1:0,max:1},{id:'super-nova',name:'Nova',desc:'Mayor alcance y daño moderado.',cost:180,level:ownedSupers.includes('nova')?1:0,max:1},{id:'super-aegis',name:'Égida',desc:'Protección prolongada y onda corta.',cost:200,level:ownedSupers.includes('aegis')?1:0,max:1},{id:'super-lance',name:'Lanza astral',desc:'Impacto concentrado de gran alcance.',cost:230,level:ownedSupers.includes('lance')?1:0,max:1}];
  if(shopTab==='skins')items=[{id:'skin-default',name:'Viajero original',desc:'Apariencia clásica del avatar.',cost:0,level:ownedSkins.includes('default')?1:0,max:1},{id:'skin-ember',name:'Ascua',desc:'Apariencia cálida para tu avatar.',cost:120,level:ownedSkins.includes('ember')?1:0,max:1},{id:'skin-frost',name:'Escarcha',desc:'Tonos fríos y brillo de cristal.',cost:140,level:ownedSkins.includes('frost')?1:0,max:1},{id:'skin-royal',name:'Regio',desc:'Tonos violetas para tu avatar.',cost:170,level:ownedSkins.includes('royal')?1:0,max:1}];
- c.innerHTML=`<h1>TIENDA DE UMBRA</h1><div class="shopTop"><div class="sub">Fragmentos: ✦ ${gold}</div><div><button id="musicToggle">♫ ${musicOn?'ON':'OFF'}</button> <button id="sfxToggle">🔊 ${sfxOn?'ON':'OFF'}</button></div></div><div class="menuActions shopTabs">${tabs.map(([id,label])=>`<button data-shop-tab="${id}" class="${shopTab===id?'primaryAction':'secondaryAction'}">${label}</button>`).join('')}</div><div class="shopGrid" id="shopGrid"></div><p class="small">Las compras y selecciones se guardan en tu progreso.</p><button id="closeShop">VOLVER</button>`;
+ c.innerHTML=`<h1>TIENDA DE UMBRA</h1><div class="shopTop"><div class="sub">Oro: ✦ ${gold}</div><div><button id="musicToggle">♫ ${musicOn?'ON':'OFF'}</button> <button id="sfxToggle">🔊 ${sfxOn?'ON':'OFF'}</button></div></div><div class="menuActions shopTabs">${tabs.map(([id,label])=>`<button data-shop-tab="${id}" class="${shopTab===id?'primaryAction':'secondaryAction'}">${label}</button>`).join('')}</div><div class="shopGrid" id="shopGrid"></div><p class="small">Las compras y selecciones se guardan en tu progreso.</p><button id="closeShop">VOLVER</button>`;
  c.querySelectorAll('[data-shop-tab]').forEach(b=>b.onclick=()=>{shopTab=b.dataset.shopTab;renderShop()});const g=c.querySelector('#shopGrid');
  items.forEach(it=>{const el=document.createElement('div');el.className='shopItem';const done=it.level>=it.max,isSuper=it.id.startsWith('super-'),isSkin=it.id.startsWith('skin-'),equipped=(isSuper&&activeSuper===it.id.slice(6))||(isSkin&&equippedSkin===it.id.slice(5));el.innerHTML=`<h3>${it.name}</h3><p>${it.desc}<br><b>${equipped?'EQUIPADO':isSuper||isSkin?'Colección: '+(done?'desbloqueada':'bloqueada'):'Nivel: '+it.level+'/'+it.max}</b></p><button ${equipped||(!done&&gold<it.cost)?'disabled':''}>${equipped?'EQUIPADO':done?(isSuper||isSkin?'EQUIPAR':'COMPLETO'):'Desbloquear · ✦ '+it.cost}</button>`;
  el.querySelector('button').onclick=()=>{if(equipped)return;if(!done){if(gold<it.cost)return;gold-=it.cost;if(it.id.startsWith('weapon'))owned[+it.id.slice(6)]=true;else if(isSuper)ownedSupers.push(it.id.slice(6));else if(isSkin)ownedSkins.push(it.id.slice(5));else{upgrades[it.id]++;if(it.id==='heart'&&player){player.max++;player.hp=player.max}}}if(isSuper)activeSuper=it.id.slice(6);if(isSkin)equippedSkin=it.id.slice(5);sfx('buy');checkAchievements();saveCareer();renderShop()};g.appendChild(el)});
@@ -233,7 +234,7 @@ function openShop(){if(!active||document.getElementById('overlay').style.display
 function closeShop(){document.getElementById('shopPanel').style.display='none';if(shopReturn==='menu'){buildMenu();return;}if(shopReturn==='fight'&&document.getElementById('overlay').style.display==='none'&&!ended){active=true;document.getElementById('touchControls').style.display=deviceMode==='mobile'?'block':'none';last=performance.now();loopToken++;requestAnimationFrame(n=>loop(n,loopToken))}}
 document.getElementById('shopBtn').onclick=openShop;
 
-function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements}},musicOn,sfxOn}}
+function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements},minigames:{...career.minigames}},musicOn,sfxOn}}
 function saveCareer(){
  try{
   const snapshot=JSON.stringify(saveSnapshot());
@@ -272,6 +273,15 @@ function getAchievementDefs(){
  list.push({id:'no-damage-any',icon:'🛡️',title:'Intocable',desc:'Derrota a un jefe sin recibir daño.',category:'DESAFÍOS',test:()=>Object.values(career.noDamage).some(Boolean)});
  defs.forEach(b=>list.push({id:'no-damage-'+b.id,icon:'🛡️',title:'Intocable · '+b.name,desc:'Derrota a este jefe sin recibir daño.',category:'DESAFÍOS',test:()=>!!career.noDamage[b.id]}));
  list.push({id:'no-damage-all',icon:'💠',title:'Piel de sombra',desc:'Derrota a los doce jefes sin recibir daño, al menos una vez cada uno.',category:'DESAFÍOS',test:()=>defs.every(b=>!!career.noDamage[b.id])});
+ const mg=career.minigames||{};
+ list.push({id:'mini-survival-30',icon:'⏳',title:'Aguante de sombra',desc:'Sobrevive 30 segundos en El último aliento.',category:'MINIJUEGOS',test:()=>mg.survivalBest>=30});
+ list.push({id:'mini-survival-60',icon:'☠',title:'El último en pie',desc:'Completa los 60 segundos de El último aliento.',category:'MINIJUEGOS',test:()=>mg.survivalBest>=60});
+ list.push({id:'mini-hazard-30',icon:'⚠️',title:'Paso fantasma',desc:'Sobrevive 30 segundos en Zona de peligro.',category:'MINIJUEGOS',test:()=>mg.hazardBest>=30});
+ list.push({id:'mini-hazard-clear',icon:'🌀',title:'Ni una grieta',desc:'Completa Zona de peligro sin recibir daño.',category:'MINIJUEGOS',test:()=>!!mg.hazardPerfect});
+ list.push({id:'mini-hunter-10',icon:'🎯',title:'Ojo certero',desc:'Consigue 10 impactos en Cazador.',category:'MINIJUEGOS',test:()=>mg.hunterBest>=10});
+ list.push({id:'mini-hunter-25',icon:'🏹',title:'Cazador umbral',desc:'Consigue 25 impactos en Cazador.',category:'MINIJUEGOS',test:()=>mg.hunterBest>=25});
+ list.push({id:'mini-play-all',icon:'🗝️',title:'Probador de la arena',desc:'Juega al menos una partida de cada minijuego.',category:'MINIJUEGOS',test:()=>mg.survivalRuns>0&&mg.hazardRuns>0&&mg.hunterRuns>0});
+ list.push({id:'mini-master',icon:'🏆',title:'Maestro de pruebas',desc:'Completa los tres minijuegos al menos una vez.',category:'MINIJUEGOS',test:()=>mg.survivalBest>=60&&mg.hazardBest>=45&&mg.hunterBest>=1});
  return list;
 }
 function checkAchievements(){
@@ -296,7 +306,7 @@ function applySaveData(data){
  gold=Math.max(0,Math.floor(Number(data.gold)||0));owned=Array.from({length:7},(_,i)=>!!data.owned[i]);owned[0]=owned[1]=owned[2]=true;ownedSkins=Array.isArray(data.ownedSkins)?['default',...data.ownedSkins.filter(x=>['ember','frost','royal'].includes(x))]:['default'];equippedSkin=ownedSkins.includes(data.equippedSkin)?data.equippedSkin:'default';ownedSupers=Array.isArray(data.ownedSupers)?['pulse',...data.ownedSupers.filter(x=>['nova','aegis','lance'].includes(x))]:['pulse'];activeSuper=ownedSupers.includes(data.activeSuper)?data.activeSuper:'pulse';
  upgrades={damage:clamp(Math.floor(Number(data.upgrades.damage)||0),0,3),speed:clamp(Math.floor(Number(data.upgrades.speed)||0),0,3),heart:clamp(Math.floor(Number(data.upgrades.heart)||0),0,3)};
  bestScores={};for(const [k,v] of Object.entries(data.bestScores||{})){const n=Number(v);if(Number.isFinite(n))bestScores[k]=clamp(Math.round(n),0,100)}
- const c=data.career||{};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{}};
+ const c=data.career||{};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,...(c.minigames||{})}};
  for(const [k,v] of Object.entries(c.wins||{}))if(v)career.wins[k]=true;
  for(const [k,v] of Object.entries(c.bossRecords||{})){const n=Number(v);if(Number.isFinite(n))career.bossRecords[k]=clamp(Math.round(n),0,100)}
  for(const [k,v] of Object.entries(c.noDamage||{}))if(v)career.noDamage[k]=true;
@@ -318,22 +328,81 @@ function showSaveManager(){
 }
 
 function buildMenu(){
+ miniMode=false;trainingMode=false;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  const wins=Object.keys(career.wins).filter(k=>career.wins[k]).length;
- panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle" style="font-size:clamp(48px,9vw,78px)">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><p class="intro">Tu refugio entre combates. Revisa tu progreso, personaliza tu avatar y explora todo lo que ofrece UMBRA.</p><div class="profileStrip"><span>✦ ${gold} FRAGMENTOS</span><span>🏅 ${Object.keys(career.achievements).length} LOGROS</span><span>⚔ ${wins} VICTORIAS</span></div><div class="homeActions"><button id="mainPlay" class="primaryAction">JUGAR</button><button id="mainShop" class="secondaryAction">TIENDA</button></div><div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="tutorialBtn">🎓 APRENDER</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button></div><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')} · UMBRA 1.5</p><p class="small">HECHO POR RAFAEL GUARÍN</p>`;
+ panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle" style="font-size:clamp(48px,9vw,78px)">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><p class="intro">Tu refugio entre combates. Revisa tu progreso, personaliza tu avatar y explora todo lo que ofrece UMBRA.</p><div class="profileStrip"><span>✦ ${gold} ORO</span><span>🏅 ${Object.keys(career.achievements).length} LOGROS</span><span>⚔ ${wins} VICTORIAS</span></div><div class="homeActions"><button id="mainPlay" class="primaryAction">JUGAR</button><button id="mainShop" class="secondaryAction">TIENDA</button></div><div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="tutorialBtn">🎓 APRENDER</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button></div><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')} · UMBRA 1.5</p><p class="small">HECHO POR RAFAEL GUARÍN</p>`;
  panel.querySelector('#mainPlay').onclick=showPlayMenu;panel.querySelector('#mainShop').onclick=()=>{shopReturn='menu';shopTab='mejoras';document.getElementById('shopPanel').style.display='flex';renderShop()};
  panel.querySelector('#bestiaryBtn').onclick=showBestiary;panel.querySelector('#tutorialBtn').onclick=showTutorial;panel.querySelector('#achievementsBtn').onclick=showAchievements;panel.querySelector('#saveManagerBtn').onclick=showSaveManager;panel.querySelector('#socialBtn').onclick=showCommunity;
  document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('overlay').style.display='flex';
 }
+
+function showMinigames(){
+ const panel=document.getElementById('panel');panel.className='panel homePanel';const m=career.minigames||{};
+ const cards=[['survival','⏳','EL ÚLTIMO ALIENTO','Sobrevive 60 segundos a oleadas de criaturas. Cada oleada aprieta más.','Récord: '+(m.survivalBest||0)+' s'],['hazard','⚠️','ZONA DE PELIGRO','Esquiva trampas que aparecen por toda la arena durante 45 segundos.','Récord: '+(m.hazardBest||0)+' s'],['hunter','🎯','CAZADOR','Golpea tantos objetivos como puedas antes de que termine el tiempo.','Récord: '+(m.hunterBest||0)+' impactos']];
+ panel.innerHTML='<h1>MINIJUEGOS</h1><div class="sub">PRUEBAS DE LA ARENA · RECOMPENSAS EN ORO</div><div class="deviceChoices">'+cards.map(c=>'<div class="deviceCard" data-mini="'+c[0]+'"><span class="deviceIcon">'+c[1]+'</span><strong>'+c[2]+'</strong><p>'+c[3]+'</p><p class="recordLine">'+c[4]+'</p></div>').join('')+'</div><p class="small">Las recompensas son moderadas. Los récords y logros se guardan en tu cuenta.</p><button id="miniBack" class="secondaryAction">VOLVER</button>';
+ panel.querySelectorAll('[data-mini]').forEach(b=>b.onclick=()=>startMinigame(b.dataset.mini));panel.querySelector('#miniBack').onclick=showPlayMenu;document.getElementById('overlay').style.display='flex';
+}
+function startMinigame(type){
+ miniGame=type;miniMode=true;trainingMode=false;ended=false;active=true;t=0;abilityCD=0;shake=0;flash=0;particles=[];floaters=[];rings=[];projectiles=[];minions=[];pickups=[];hazards=[];obstacles=[];crystals=[];setArena();
+ miniState={time:type==='survival'?60:45,elapsed:0,score:0,kills:0,dodges:0,damageTaken:0,enemies:[],traps:[],targets:[],spawn:0,trapSpawn:1.2,targetSpawn:.35};
+ Object.assign(player,{x:arena.x,y:arena.y+arena.ry*.45,vx:0,vy:0,hp:6+upgrades.heart,max:6+upgrades.heart,inv:1,cd:0,dash:0,slow:0,poison:0,burn:0,haste:0,shield:0,statusTick:0});
+ document.getElementById('overlay').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('shopBtn').style.display='none';document.getElementById('touchControls').style.display=deviceMode==='mobile'?'block':'none';
+ document.getElementById('bossIntent').style.display='none';document.getElementById('bossName').textContent=({survival:'EL ÚLTIMO ALIENTO',hazard:'ZONA DE PELIGRO',hunter:'CAZADOR'})[type];document.getElementById('bossMeta').textContent='PRUEBA DE LA ARENA';document.getElementById('weaponTag').textContent=weapons[player.weapon].icon+' '+(player.weapon+1)+' · '+weapons[player.weapon].name;document.getElementById('bottom').textContent=deviceMode==='mobile'?'JOYSTICK · ATACAR · ESQUIVAR · Q SÚPER':'WASD · CLICK ATACAR · ESPACIO ESQUIVAR · Q SÚPER';
+ last=performance.now();loopToken++;audioStart();msg('¡COMIENZA LA PRUEBA!');requestAnimationFrame(n=>loop(n,loopToken));
+}
+function miniDash(){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}const l=Math.hypot(x,y)||1;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);sfx('dash')}
+function miniAttack(){
+ const w=weapons[player.weapon];let target=null,a=player.face;if(deviceMode==='mobile'){const pool=miniGame==='hunter'?miniState.targets:miniState.enemies;target=(pool||[]).filter(e=>e.life>0&&e.hp>0).sort((u,v)=>Math.hypot(u.x-player.x,u.y-player.y)-Math.hypot(v.x-player.x,v.y-player.y))[0];if(target)a=Math.atan2(target.y-player.y,target.x-player.x)}else a=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+ player.face=a;player.cd=w.cd*(player.haste>0?.72:1);sfx('player');miniState.shots=(miniState.shots||0)+1;const pool=miniGame==='hunter'?miniState.targets:miniState.enemies;let best=null,dist=Infinity;
+ for(const e of pool||[]){if(e.life<=0||e.hp<=0)continue;const dx=e.x-player.x,dy=e.y-player.y,d=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(ang-a),Math.cos(ang-a));if(d<w.range+e.r&&Math.abs(diff)<(w.kind==='thrust'?.48:.82)&&d<dist){best=e;dist=d}}
+ if(best){best.hp-=Math.max(1,w.damage*(1+upgrades.damage*.12));best.hit=.14;miniState.hits=(miniState.hits||0)+1;burst(best.x,best.y,7,100);rings.push({x:best.x,y:best.y,life:.18,max:.18,range:w.range,kind:'slash'});if(best.hp<=0){best.life=0;miniState.score+=miniGame==='hunter'?1:2;miniState.kills++;if(miniGame==='hunter')miniState.hunterHits=(miniState.hunterHits||0)+1;msg(miniGame==='hunter'?'¡OBJETIVO!':'¡CRIATURA DERROTADA!')}}else msg('FUERA DE ALCANCE');
+}
+function updateMinigame(dt){
+ t+=dt;miniState.elapsed+=dt;miniState.time=Math.max(0,miniState.time-dt);player.cd=Math.max(0,player.cd-dt);player.inv=Math.max(0,player.inv-dt);player.dash=Math.max(0,player.dash-dt);player.shield=Math.max(0,player.shield-dt);abilityCD=Math.max(0,abilityCD-dt);
+ const mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y,l=Math.hypot(mx,my)||1;if(mx||my)player.face=Math.atan2(my,mx);
+ if(player.dash>0){player.x+=player.vx*dt;player.y+=player.vy*dt;addP(player.x,player.y,rand(-10,10),rand(-10,10),.2,3)}else{const sp=220*(1+upgrades.speed*.08);player.vx+=(mx/l*sp-player.vx)*Math.min(1,dt*12);player.vy+=(my/l*sp-player.vy)*Math.min(1,dt*12);player.x+=player.vx*dt;player.y+=player.vy*dt}keepInside(player);
+ if(miniGame==='survival'){miniState.spawn-=dt;if(miniState.spawn<=0&&miniState.enemies.length<18){miniState.spawn=Math.max(.55,2.65-miniState.elapsed*.025);const a=rand(0,TAU),edge=rand(.78,.9);miniState.enemies.push({x:arena.x+Math.cos(a)*arena.rx*edge,y:arena.y+Math.sin(a)*arena.ry*edge,r:rand(11,15),hp:miniState.elapsed>30?2:1,life:30,speed:rand(58,85)+miniState.elapsed*.75,cd:rand(.2,.8),hit:0})}}
+ if(miniGame==='hazard'){miniState.trapSpawn-=dt;if(miniState.trapSpawn<=0&&miniState.traps.length<8){miniState.trapSpawn=Math.max(.48,1.45-miniState.elapsed*.012);miniState.traps.push({x:arena.x+rand(-arena.rx*.68,arena.rx*.68),y:arena.y+rand(-arena.ry*.62,arena.ry*.62),r:rand(34,49),warning:.82,active:.48})}}
+ if(miniGame==='hunter'){miniState.targetSpawn-=dt;if(miniState.targetSpawn<=0&&miniState.targets.length<7){miniState.targetSpawn=.48;miniState.targets.push({x:arena.x+rand(-arena.rx*.72,arena.rx*.72),y:arena.y+rand(-arena.ry*.66,arena.ry*.66),r:13,hp:1,life:2.1,hit:0})}}
+ for(const e of miniState.enemies){e.life-=dt;e.cd-=dt;e.hit=Math.max(0,e.hit-dt);const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.speed*dt;e.y+=dy/d*e.speed*dt;if(d<player.r+e.r+3&&e.cd<=0){damagePlayer(1);e.cd=1.05}}
+ miniState.enemies=miniState.enemies.filter(e=>e.life>0&&e.hp>0);
+ for(const h of miniState.traps){if(h.warning>0)h.warning-=dt;else if(h.active>0){h.active-=dt;if(Math.hypot(player.x-h.x,player.y-h.y)<h.r+player.r)damagePlayer(1)}}
+ miniState.traps=miniState.traps.filter(h=>h.warning>0||h.active>0);
+ for(const q of miniState.targets){q.life-=dt;q.hit=Math.max(0,q.hit-dt)}miniState.targets=miniState.targets.filter(q=>q.life>0&&q.hp>0);
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.05,dt);p.vy*=Math.pow(.05,dt);p.life-=dt}particles=particles.filter(p=>p.life>0);for(const f of floaters){f.y-=34*dt;f.life-=dt}floaters=floaters.filter(f=>f.life>0);for(const r of rings)r.life-=dt;rings=rings.filter(r=>r.life>0);
+ const duration=miniGame==='survival'?60:45;document.getElementById('bossFill').style.width=(miniState.time/duration*100)+'%';document.getElementById('bossMeta').textContent=Math.ceil(miniState.time)+' s · PUNTOS '+miniState.score+' · BAJAS '+miniState.kills;document.getElementById('hearts').textContent=Array.from({length:player.max},(_,i)=>i<player.hp?'♥':'♡').join(' ');document.getElementById('status').textContent=player.shield>0?'◇ ESCUDO':'';document.getElementById('economy').textContent='✦ '+gold+' oro · Q '+(abilityCD>0?abilityCD.toFixed(1)+'s':'LISTA');
+ if(miniState.time<=0){finishMinigame(true);return}
+}
+function drawMinigame(){
+ ctx.save();const bg=ctx.createRadialGradient(W*.5,H*.4,15,W*.5,H*.5,Math.max(W,H)*.8);bg.addColorStop(0,miniGame==='hazard'?'#40333b':miniGame==='hunter'?'#34394a':'#34303a');bg.addColorStop(.65,'#222129');bg.addColorStop(1,'#101015');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx,arena.ry,0,0,TAU);ctx.fillStyle='#e9e5da';ctx.fill();ctx.lineWidth=30;ctx.strokeStyle='#17161b';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#c5bcae';ctx.stroke();ctx.save();ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx-17,arena.ry-17,0,0,TAU);ctx.clip();const floor=ctx.createRadialGradient(arena.x,arena.y,10,arena.x,arena.y,arena.rx);floor.addColorStop(0,'#fffdf3');floor.addColorStop(1,'#c9c2b5');ctx.fillStyle=floor;ctx.fillRect(arena.x-arena.rx,arena.y-arena.ry,arena.rx*2,arena.ry*2);for(let x=arena.x-arena.rx;x<arena.x+arena.rx;x+=38){ctx.strokeStyle='rgba(45,39,43,.08)';ctx.beginPath();ctx.moveTo(x,arena.y-arena.ry);ctx.lineTo(x,arena.y+arena.ry);ctx.stroke()}ctx.restore();
+ for(const h of miniState.traps||[]){ctx.save();ctx.globalAlpha=h.warning>0?.42:.8;ctx.fillStyle=h.warning>0?'rgba(194,74,66,.15)':'rgba(184,55,48,.32)';ctx.strokeStyle=h.warning>0?'#c36b5d':'#8c2525';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,h.r*(h.warning>0?1+Math.sin(t*15)*.05:1),0,TAU);ctx.fill();ctx.stroke();ctx.setLineDash([5,6]);ctx.beginPath();ctx.arc(h.x,h.y,h.r+8,0,TAU);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
+ for(const e of miniState.enemies||[]){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.hit>0?'#f4d8c7':'#38313d';ctx.strokeStyle='#17171b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,e.r,0,TAU);ctx.fill();ctx.stroke();ctx.fillStyle='#f6e8d6';ctx.fillRect(-5,-3,3,3);ctx.fillRect(3,-3,3,3);ctx.restore()}
+ for(const q of miniState.targets||[]){ctx.save();ctx.translate(q.x,q.y);ctx.fillStyle='#f1dfad';ctx.strokeStyle='#29242d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,q.r+Math.sin(t*9)*2,0,TAU);ctx.fill();ctx.stroke();ctx.strokeStyle='#7d5d2e';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(7,0);ctx.moveTo(0,-7);ctx.lineTo(0,7);ctx.stroke();ctx.restore()}
+ drawRings();drawPlayer();drawParticles();ctx.restore();
+}
+function finishMinigame(won){
+ if(!miniMode)return;miniMode=false;active=false;ended=true;document.getElementById('touchControls').style.display='none';document.getElementById('overlay').style.display='flex';
+ const key=miniGame,mg=career.minigames||(career.minigames={survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0});const elapsed=Math.floor(miniState.elapsed),score=miniState.score||0;let reward=0;
+ if(key==='survival'){mg.survivalRuns++;mg.survivalBest=Math.max(mg.survivalBest,Math.min(60,elapsed));reward=won?Math.min(12,5+Math.floor(score/5)):Math.min(4,Math.floor(elapsed/12))}
+ if(key==='hazard'){mg.hazardRuns++;mg.hazardBest=Math.max(mg.hazardBest,Math.min(45,elapsed));if(won&&miniState.damageTaken===0)mg.hazardPerfect=true;reward=won?8:Math.min(3,Math.floor(elapsed/15))}
+ if(key==='hunter'){mg.hunterRuns++;mg.hunterBest=Math.max(mg.hunterBest,miniState.hunterHits||0);mg.hunterKills+=miniState.hunterHits||0;reward=Math.min(12,Math.floor((miniState.hunterHits||0)/3))}
+ gold+=reward;checkAchievements();saveCareer();sfx(won?'win':'hurt');const title=({survival:'EL ÚLTIMO ALIENTO',hazard:'ZONA DE PELIGRO',hunter:'CAZADOR'})[key];
+ document.getElementById('panel').className='panel';document.getElementById('panel').innerHTML='<h1>'+(won?'PRUEBA SUPERADA':'PRUEBA FALLIDA')+'</h1><div class="sub">'+title+'</div><div style="font:42px Patrick Hand;margin:12px">✦ '+reward+' ORO</div><p class="intro">Tiempo: '+elapsed+' s · Puntos: '+score+' · Objetivos: '+(miniState.hunterHits||miniState.kills||0)+'<br>Récord actualizado y progreso guardado.</p><button id="miniAgain">REPETIR</button> <button id="miniList" class="secondaryAction">MINIJUEGOS</button><button id="miniMenu" class="secondaryAction">MENÚ</button>';
+ document.getElementById('miniAgain').onclick=()=>startMinigame(key);document.getElementById('miniList').onclick=showMinigames;document.getElementById('miniMenu').onclick=buildMenu;
+}
+
 function showPlayMenu(){
+ miniMode=false;trainingMode=false;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  panel.innerHTML=`<h1>JUGAR</h1><div class="sub">Elige tu aventura</div><div class="deviceChoices"><div class="deviceCard" id="playMini"><span class="deviceIcon">🎮</span><strong>MINIJUEGOS</strong><p>Apartado en desarrollo</p></div><div class="deviceCard" id="playBoss"><span class="deviceIcon">☠</span><strong>JEFES</strong><p>Enfréntate a los guardianes de UMBRA</p></div></div><button id="playBack" class="secondaryAction">VOLVER AL MENÚ</button>`;
- panel.querySelector('#playMini').onclick=()=>{panel.innerHTML=`<h1>MINIJUEGOS</h1><div class="sub">Apartado en desarrollo</div><p class="intro">Estamos preparando nuevos desafíos para esta sección.</p><button id="miniBack" class="secondaryAction">VOLVER AL MENÚ</button>`;panel.querySelector('#miniBack').onclick=buildMenu};
+ panel.querySelector('#playMini').onclick=showMinigames;
  panel.querySelector('#playBoss').onclick=showBossSelect;panel.querySelector('#playBack').onclick=buildMenu;document.getElementById('overlay').style.display='flex';
 }
 function showBossSelect(){
  const panel=document.getElementById('panel');panel.className='panel';
- panel.innerHTML=`<h1>JEFES</h1><div class="sub">Elige tu desafío</div><div class="grid" id="bossGrid"></div><div class="settings"><label for="difficulty">DIFICULTAD</label><select id="difficulty"><option value="0">Aprendiz</option><option value="1" selected>Caballero</option><option value="2">Pesadilla</option></select><label for="weapon">ARMA INICIAL</label><select id="weapon">${weapons.map((w,i)=>`<option value="${i}" ${owned[i]?'':'disabled'}>${owned[i]?w.name:'BLOQUEADO · '+w.name}</option>`).join('')}</select></div><div class="profileStrip"><span>✦ ${gold} FRAGMENTOS</span><span>Medallas: 🥉 🥈 🥇</span></div><button id="startBtn">ENTRAR EN LA ARENA</button><div class="screenActions"><button id="bossBack" class="secondaryAction">VOLVER</button></div>`;
+ panel.innerHTML=`<h1>JEFES</h1><div class="sub">Elige tu desafío</div><div class="grid" id="bossGrid"></div><div class="settings"><label for="difficulty">DIFICULTAD</label><select id="difficulty"><option value="0">Aprendiz</option><option value="1" selected>Caballero</option><option value="2">Pesadilla</option></select><label for="weapon">ARMA INICIAL</label><select id="weapon">${weapons.map((w,i)=>`<option value="${i}" ${owned[i]?'':'disabled'}>${owned[i]?w.name:'BLOQUEADO · '+w.name}</option>`).join('')}</select></div><div class="profileStrip"><span>✦ ${gold} ORO</span><span>Medallas: 🥉 🥈 🥇</span></div><button id="startBtn">ENTRAR EN LA ARENA</button><div class="screenActions"><button id="bossBack" class="secondaryAction">VOLVER</button></div>`;
  const grid=panel.querySelector('#bossGrid');defs.forEach((b,i)=>{const el=document.createElement('div');el.className='bossCard'+(i===selected?' selected':'');const record=getBossRecord(b.id);const recordText=record?`RÉCORD: ${record.score}% · ${['APRENDIZ','CABALLERO','PESADILLA'][record.mode]}`:'SIN VICTORIAS';el.innerHTML=`<div class="portrait">${b.icon}</div><h3>${b.name}</h3><div class="diff">${b.difficulty}</div><p>${b.desc}</p><p class="recordLine">${recordText}</p>`;el.onclick=()=>{selected=i;showBossSelect()};grid.appendChild(el)});
  panel.querySelector('#startBtn').onclick=startFight;panel.querySelector('#bossBack').onclick=showPlayMenu;document.getElementById('overlay').style.display='flex';
 }
@@ -454,7 +523,7 @@ async function renderPublicPlayerProfile(playerId){
  const best=Object.values(scores).reduce((m,v)=>Math.max(m,Number(v)||0),0);
  const achievementDefs=getAchievementDefs();
  const achievementNames=achievementDefs.filter(a=>achievements[a.id]).map(a=>a.title);
- box.innerHTML=`<h3>🧑 PERFIL DE ${escapeHtml(profile.display_name)}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0"><div class="shopItem"><b>${victories}</b><p>Victorias registradas</p></div><div class="shopItem"><b>${Number(ranking?.total_gold||data.gold||0)}</b><p>Fragmentos</p></div><div class="shopItem"><b>${best}%</b><p>Mejor puntuación</p></div><div class="shopItem"><b>${achievementNames.length}</b><p>Logros desbloqueados</p></div></div><h3>🏅 LOGROS</h3>${achievementNames.length?achievementNames.map(n=>`<div style="padding:6px;border-bottom:1px solid #625c66">🏆 ${escapeHtml(n)}</div>`).join(''):'<p>Este jugador todavía no tiene logros guardados.</p>'}<h3>⚔️ JEFES DERROTADOS</h3><p>${Object.keys(wins).filter(k=>wins[k]).map(k=>escapeHtml(k)).join(' · ')||'Todavía no hay victorias registradas.'}</p><button id="profileBack">VOLVER A AMIGOS</button>`;
+ box.innerHTML=`<h3>🧑 PERFIL DE ${escapeHtml(profile.display_name)}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0"><div class="shopItem"><b>${victories}</b><p>Victorias registradas</p></div><div class="shopItem"><b>${Number(ranking?.total_gold||data.gold||0)}</b><p>Oro</p></div><div class="shopItem"><b>${best}%</b><p>Mejor puntuación</p></div><div class="shopItem"><b>${achievementNames.length}</b><p>Logros desbloqueados</p></div></div><h3>🏅 LOGROS</h3>${achievementNames.length?achievementNames.map(n=>`<div style="padding:6px;border-bottom:1px solid #625c66">🏆 ${escapeHtml(n)}</div>`).join(''):'<p>Este jugador todavía no tiene logros guardados.</p>'}<h3>⚔️ JEFES DERROTADOS</h3><p>${Object.keys(wins).filter(k=>wins[k]).map(k=>escapeHtml(k)).join(' · ')||'Todavía no hay victorias registradas.'}</p><button id="profileBack">VOLVER A AMIGOS</button>`;
  box.querySelector('#profileBack').onclick=renderCommunityFriends;
 }
 async function renderCommunityProfile(){
@@ -576,6 +645,7 @@ function getBossTargets(){
 }
 function attack(){
  if(!active||ended||player.cd>0)return;
+ if(miniMode){miniAttack();return;}
  if(trainingMode){const a=deviceMode==='mobile'?Math.atan2(training.dummyY-player.y,training.dummyX-player.x):Math.atan2(mouse.y-player.y,mouse.x-player.x),w=weapons[player.weapon],d=Math.hypot(training.dummyX-player.x,training.dummyY-player.y);player.face=a;player.cd=w.cd;sfx('player');if(Math.abs(Math.atan2(Math.sin(Math.atan2(training.dummyY-player.y,training.dummyX-player.x)-a),Math.cos(Math.atan2(training.dummyY-player.y,training.dummyX-player.x)-a)))<.65&&d<w.range+50){training.hits++;training.dummyHp-=Math.max(10,w.damage);burst(training.dummyX,training.dummyY,7,90);rings.push({x:training.dummyX,y:training.dummyY,life:.2,max:.2,range:w.range,kind:'slash'});msg('¡IMPACTO! '+training.hits+'/3');if(training.hits>=3&&training.step===1)trainingAdvance()}else msg('ACÉRCATE AL MUÑECO Y APUNTA HACIA ÉL');return;}
  const w=weapons[player.weapon];let a;
  if(deviceMode==='mobile'){
@@ -595,7 +665,7 @@ function attack(){
   for(const c of crystals)if(c.alive){const cd=Math.hypot(c.x-player.x,c.y-player.y),ca=Math.atan2(c.y-player.y,c.x-player.x),cf=Math.atan2(Math.sin(ca-a),Math.cos(ca-a));if(cd<w.range+c.r&&Math.abs(cf)<.9&&cd<crystalDist){crystalTarget=c;crystalDist=cd}}
   const targets=getBossTargets();let target=null,targetDist=Infinity;
   for(const b of targets){const dx=b.x-player.x,dy=b.y-player.y,dist=Math.hypot(dx,dy),da=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(da-a),Math.cos(da-a));if(dist<w.range+b.r&&Math.abs(diff)<(w.kind==='thrust'?.42:.9)&&dist<targetDist){target=b;targetDist=dist}}
-  if(crystalTarget&&crystalDist<targetDist){crystalTarget.hp-=w.damage;if(crystalTarget.hp<=0){crystalTarget.alive=false;burst(crystalTarget.x,crystalTarget.y,22,170);gold+=12;msg('¡CRISTAL DESTRUIDO!')}}
+  if(crystalTarget&&crystalDist<targetDist){crystalTarget.hp-=w.damage;if(crystalTarget.hp<=0){crystalTarget.alive=false;burst(crystalTarget.x,crystalTarget.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!')}}
   else if(target)hitBoss(w.damage,a,target);
   for(const m of minions)if(Math.hypot(m.x-player.x,m.y-player.y)<w.range&&Math.abs(Math.atan2(Math.sin(Math.atan2(m.y-player.y,m.x-player.x)-a),Math.cos(Math.atan2(m.y-player.y,m.x-player.x)-a)))<1)m.hp=0;
  }
@@ -617,16 +687,17 @@ function hitBoss(d,a,target=null){
   d=Math.max(1,Math.round(d*crystalShield*(1+(player.weapon===1?.12:0))*(1+upgrades.damage*.12)));
   boss.hp=Math.max(0,boss.hp-d);boss.hit=.16;
  }
- fightStats.hits++;gold+=1;sfx('hit');shake=4;
+ fightStats.hits++;sfx('hit');shake=4;
  const bx=target?target.x:boss.x,by=target?target.y:boss.y;
  burst(bx-Math.cos(a)*17,by-Math.sin(a)*17,8,135);textPop(bx+rand(-15,15),by-42,'-'+Math.round(d));
  if(!boss.phase&&boss.hp<boss.max*.5){boss.phase=1;if(boss.id!=='mantis')boss.speed*=1.18;msg(boss.id==='ender'?'¡EL DRAGÓN SE DESATA!':boss.id==='mantis'?'¡LAS MANTIS SE VUELVEN MÁS AGRESIVAS!':'¡SEGUNDA FASE!');burst(boss.x,boss.y,35,190)}
  if(boss.hp<=0)finish(true);
 }
-function damagePlayer(d=1,effect=''){if(player.inv>0||ended)return;if(player.shield>0){player.shield=0;player.inv=.35;msg('¡ESCUDO!');burst(player.x,player.y,9,100);return}player.hp-=d;fightStats.damageTaken+=d;player.inv=.9;shake=9;flash=.18;burst(player.x,player.y,14,160);if(effect==='slow')player.slow=2.4;if(effect==='poison')player.poison=4;if(effect==='burn')player.burn=3;textPop(player.x,player.y-22,effect==='slow'?'LENTO':effect==='poison'?'TOXINA':effect==='burn'?'ARDOR':'-'+d);if(player.hp<=0)finish(false);sfx('hurt')}
-function dodge(){if(!active||player.dash>0||player.inv>.15)return;if(trainingMode){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);if(training.step===2){if(training.waveActive>0){training.dodges++;msg('¡ESQUIVA PERFECTA! '+training.dodges+'/2');if(training.dodges>=2)trainingAdvance()}else msg('ESPERA A QUE LA ONDA ROJA SE ACTIVE')}return;}let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;fightStats.dodges++;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);sfx('dash')}
+function damagePlayer(d=1,effect=''){if(player.inv>0||ended)return;if(miniMode){if(player.shield>0){player.shield=0;player.inv=.35;burst(player.x,player.y,9,100);msg('¡ESCUDO!');return;}player.hp-=d;miniState.damageTaken=(miniState.damageTaken||0)+d;player.inv=.85;shake=8;flash=.16;burst(player.x,player.y,12,145);if(player.hp<=0)finishMinigame(false);return;}if(player.shield>0){player.shield=0;player.inv=.35;msg('¡ESCUDO!');burst(player.x,player.y,9,100);return}player.hp-=d;fightStats.damageTaken+=d;player.inv=.9;shake=9;flash=.18;burst(player.x,player.y,14,160);if(effect==='slow')player.slow=2.4;if(effect==='poison')player.poison=4;if(effect==='burn')player.burn=3;textPop(player.x,player.y-22,effect==='slow'?'LENTO':effect==='poison'?'TOXINA':effect==='burn'?'ARDOR':'-'+d);if(player.hp<=0)finish(false);sfx('hurt')}
+function dodge(){if(!active||player.dash>0||player.inv>.15)return;if(miniMode){miniState.dodges=(miniState.dodges||0)+1;miniDash();return;}if(trainingMode){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);if(training.step===2){if(training.waveActive>0){training.dodges++;msg('¡ESQUIVA PERFECTA! '+training.dodges+'/2');if(training.dodges>=2)trainingAdvance()}else msg('ESPERA A QUE LA ONDA ROJA SE ACTIVE')}return;}let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;fightStats.dodges++;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);sfx('dash')}
 function useAbility(){
  if(!active||ended||abilityCD>0)return;
+ if(miniMode){abilityCD=8;player.shield=1.7;for(const e of miniState.enemies||[])if(Math.hypot(e.x-player.x,e.y-player.y)<155){e.hp=0;miniState.score+=2;}burst(player.x,player.y,28,220);rings.push({x:player.x,y:player.y,life:.45,max:.45,range:155,kind:'bosswave'});msg('¡SÚPER ACTIVADA!');return;}
  if(trainingMode){abilityCD=3;player.shield=1.8;training.abilityUsed=true;rings.push({x:player.x,y:player.y,life:.45,max:.45,range:145,kind:'bosswave'});burst(player.x,player.y,28,220);msg('¡SÚPER ACTIVADA!');if(training.step===4)trainingAdvance();return;}
  const config={pulse:{cd:8,shield:1.6,radius:145,damage:48},nova:{cd:10,shield:.8,radius:205,damage:38},aegis:{cd:12,shield:3.8,radius:92,damage:25},lance:{cd:9,shield:1.1,radius:260,damage:68}}[activeSuper]||{cd:8,shield:1.6,radius:145,damage:48};abilityCD=config.cd;player.shield=Math.max(player.shield,config.shield);const radius=config.radius;
  rings.push({x:player.x,y:player.y,life:.45,max:.45,range:radius,kind:'bosswave'});
@@ -1053,7 +1124,7 @@ function update(dt){
     const crystal=crystals.find(c=>c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<p.r+c.r);
     const obstacle=obstacles.some(o=>Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r);
     if(target){p.hitIds.push(String(target.id));hitBoss(p.damage,Math.atan2(p.vy,p.vx),target);p.phase='return'}
-    else if(crystal){crystal.hp-=p.damage;if(crystal.hp<=0){crystal.alive=false;burst(crystal.x,crystal.y,22,170);gold+=12;msg('¡CRISTAL DESTRUIDO!')}p.phase='return'}
+    else if(crystal){crystal.hp-=p.damage;if(crystal.hp<=0){crystal.alive=false;burst(crystal.x,crystal.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!')}p.phase='return'}
     else if(obstacle||!inside(p.x,p.y,0)||Math.hypot(p.x-p.originX,p.y-p.originY)>weapons[6].range||p.life<=0)p.phase='return';
    }else{
     const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*590;p.vy=dy/d*590;p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -1067,7 +1138,7 @@ function update(dt){
   if(p.from==='boss'&&Math.hypot(p.x-player.x,p.y-player.y)<p.r+player.r){damagePlayer(1,p.kind==='hex'?'poison':p.kind==='thorn'?'slow':p.kind==='needle'?'slow':'');p.life=0;}
   if(p.from==='player'){
    const crystalHit=crystals.find(c=>c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<p.r+c.r);
-   if(crystalHit){crystalHit.hp-=p.damage;p.life=0;if(crystalHit.hp<=0){crystalHit.alive=false;burst(crystalHit.x,crystalHit.y,22,170);gold+=12;msg('¡CRISTAL DESTRUIDO!');}}
+   if(crystalHit){crystalHit.hp-=p.damage;p.life=0;if(crystalHit.hp<=0){crystalHit.alive=false;burst(crystalHit.x,crystalHit.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!');}}
    else{const target=getBossTargets().find(b=>Math.hypot(p.x-b.x,p.y-b.y)<p.r+b.r);if(target){hitBoss(p.damage,Math.atan2(p.vy,p.vx),target);p.life=0;}}
   }
   if(p.kind==='die'&&p.from==='boss'&&p.life>0){if(confine(p)){p.bounces--;if(p.bounces<=0)p.life=0;}}
@@ -1100,7 +1171,7 @@ function update(dt){
  shake=Math.max(0,shake-dt*20);flash=Math.max(0,flash-dt);
  document.querySelector('#hearts').textContent=Array.from({length:player.max},(_,i)=>i<player.hp?'♥':'♡').join(' ');
  document.querySelector('#bossFill').style.width=(boss.hp/boss.max*100)+'%';
- let st=[];if(player.slow>0)st.push('❄ LENTO');if(player.poison>0)st.push('☠ TOXINA');if(player.burn>0)st.push('♨ ARDIENDO');if(player.shield>0)st.push('◇ ESCUDO');if(player.haste>0)st.push('» RAPIDEZ');document.querySelector('#status').textContent=st.join('  ');document.querySelector('#economy').textContent='✦ '+gold+' fragmentos · Q '+(abilityCD>0?abilityCD.toFixed(1)+'s':'LISTA');
+ let st=[];if(player.slow>0)st.push('❄ LENTO');if(player.poison>0)st.push('☠ TOXINA');if(player.burn>0)st.push('♨ ARDIENDO');if(player.shield>0)st.push('◇ ESCUDO');if(player.haste>0)st.push('» RAPIDEZ');document.querySelector('#status').textContent=st.join('  ');document.querySelector('#economy').textContent='✦ '+gold+' oro · Q '+(abilityCD>0?abilityCD.toFixed(1)+'s':'LISTA');
 }
 function draw(){
  ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));
@@ -1223,9 +1294,9 @@ function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);if(deviceMode=
 function drawParticles(){for(let p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle='#29282e';ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,TAU);ctx.fill()}ctx.globalAlpha=1;for(let f of floaters){ctx.globalAlpha=clamp(f.life/.8,0,1);ctx.font='900 15px Nunito';ctx.textAlign='center';ctx.fillStyle='#17171b';ctx.fillText(f.txt,f.x,f.y)}ctx.globalAlpha=1}
 function calculateScore(){let seconds=Math.max(1,(performance.now()-fightStats.started)/1000),timeScore=clamp(100-seconds/3.2,0,100),healthScore=clamp(100-fightStats.damageTaken*12,0,100),dodgeScore=clamp(fightStats.dodges*5,0,100),accuracy=fightStats.shots?clamp(fightStats.hits/fightStats.shots*100,0,100):0;let score=Math.round(timeScore*.28+healthScore*.34+dodgeScore*.18+accuracy*.20);return {score,seconds:Math.round(seconds),timeScore:Math.round(timeScore),healthScore:Math.round(healthScore),dodgeScore:Math.round(dodgeScore),accuracy:Math.round(accuracy)}}
 function finish(win){
- ended=true;active=false;document.querySelector('#shopBtn').style.display='none';document.querySelector('#touchControls').style.display='none';document.querySelector('#overlay').style.display='flex';let panel=document.querySelector('#panel');let result=win?calculateScore():null;
+ miniMode=false;ended=true;active=false;document.querySelector('#shopBtn').style.display='none';document.querySelector('#touchControls').style.display='none';document.querySelector('#overlay').style.display='flex';let panel=document.querySelector('#panel');let result=win?calculateScore():null;
  if(win){
-  gold+=100;sfx('win');const key=boss.id+'-'+mode;bestScores[key]=Math.max(Number(bestScores[key]||0),result.score);career.wins[key]=true;
+  gold+=35;sfx('win');const key=boss.id+'-'+mode;bestScores[key]=Math.max(Number(bestScores[key]||0),result.score);career.wins[key]=true;
   career.bossRecords[boss.id]=Math.max(Number(career.bossRecords[boss.id]||0),result.score);
   const prior=Number(career.fastestTimes[boss.id]||0);if(!prior||result.seconds<prior)career.fastestTimes[boss.id]=result.seconds;
   if(fightStats.damageTaken===0)career.noDamage[boss.id]=true;
@@ -1235,7 +1306,7 @@ function finish(win){
  panel.innerHTML=`<h1>${win?'VICTORIA':'DERROTA'}</h1><div class="sub">${win?boss.name+' ha caído':'La arena reclama otro viajero'}</div>${win?`<div style="font:48px 'Patrick Hand';margin:8px">🏆 ${result.score}%</div><p class="intro">Evaluación de combate · ${result.score>=90?'LEYENDA':result.score>=75?'MAESTRO':result.score>=55?'GUERRERO':'SUPERVIVIENTE'}<br>Tiempo: ${result.seconds}s · Daño recibido: ${fightStats.damageTaken}<br>Esquivas: ${fightStats.dodges} · Precisión: ${result.accuracy}%<br><small>Velocidad ${result.timeScore} · Defensa ${result.healthScore} · Esquivas ${result.dodgeScore} · Precisión ${result.accuracy}</small><br>${fightStats.damageTaken===0?'🛡️ VICTORIA SIN DAÑO':'Récord guardado automáticamente'}</p>`:`<p class="intro">Estudia sus señales, cambia de arma y vuelve a intentarlo.</p>`}<button id="again">REINTENTAR JEFE</button> <button id="menuBtn">ELEGIR OTRO JEFE</button>`;
  document.querySelector('#again').onclick=()=>{document.querySelector('#overlay').style.display='none';startFight()};document.querySelector('#menuBtn').onclick=()=>{buildMenu()};
 }
-function loop(now,token=loopToken){if(token!==loopToken||!active)return;let dt=Math.min((now-last)/1000,.032);last=now;if(!ended){if(trainingMode){updateTraining(dt);drawTraining()}else{update(dt);draw()}}requestAnimationFrame(n=>loop(n,token))}
+function loop(now,token=loopToken){if(token!==loopToken||!active)return;let dt=Math.min((now-last)/1000,.032);last=now;if(!ended){if(miniMode){updateMinigame(dt);drawMinigame()}else if(trainingMode){updateTraining(dt);drawTraining()}else{update(dt);draw()}}requestAnimationFrame(n=>loop(n,token))}
 checkAchievements();saveCareer();
 const ACCOUNTS_KEY='umbra_local_accounts_v1';
 const ACCOUNT_SAVE_PREFIX='umbra_account_save_';
