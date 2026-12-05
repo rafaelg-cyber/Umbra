@@ -1289,6 +1289,7 @@ function updateBossIntent(){
 }
 function bossAI(dt){
  if(boss.id==='mantis'){mantisAI(dt);return;}
+ const dx=player.x-boss.x,dy=player.y-boss.y,dist=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),phase=boss.phase;
  if(boss.id==='happyball'){
   boss.hit=Math.max(0,boss.hit-dt);boss.bounceClock=(boss.bounceClock||0)-dt;boss.bounceA??=.83;
   boss.x+=Math.cos(boss.bounceA)*boss.speed*dt;boss.y+=Math.sin(boss.bounceA)*boss.speed*.72*dt;
@@ -1334,7 +1335,7 @@ function bossAI(dt){
   else if(boss.state==='recover'&&boss.timer<=0){boss.state='idle';boss.timer=1.05}return;
  }
  boss.hit=Math.max(0,boss.hit-dt);boss.orbit+=dt;boss.timer-=dt;
- const dx=player.x-boss.x,dy=player.y-boss.y,dist=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),phase=boss.phase;
+
  // 1. EL CABALLERO HUECO: heavy, readable sword lanes, committed charges and jump impacts.
  if(boss.id==='knight'){
   if(boss.state==='idle'){
