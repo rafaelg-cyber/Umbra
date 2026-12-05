@@ -551,7 +551,7 @@ function localizeElement(root=document.body){
   for(const attr of ['placeholder','title','aria-label']){
    if(!el.hasAttribute(attr))continue;const k='data-original-'+attr;
    if(!el.hasAttribute(k))el.setAttribute(k,el.getAttribute(attr));
-   el.setAttribute(attr,translateGameText(el.getAttribute(k)));
+   const next=gameLanguage==='es'?el.getAttribute(k):translateGameText(el.getAttribute(k));if(el.getAttribute(attr)!==next)el.setAttribute(attr,next);
   }
  });
 }
@@ -561,7 +561,7 @@ function setGameLanguage(lang){
  localizeElement(document.body);
  const select=document.getElementById('languageSelect');if(select)select.value=lang;
 }
-const languageObserver=new MutationObserver(records=>{if(gameLanguage==='es')return;for(const rec of records){if(rec.type==='childList')rec.addedNodes.forEach(n=>{if(n.nodeType===1)localizeElement(n);else if(n.nodeType===3&&n.nodeValue.trim()){if(!originalLanguageNodes.has(n))originalLanguageNodes.set(n,n.nodeValue);n.nodeValue=translateGameText(originalLanguageNodes.get(n));}});else if(rec.type==='characterData'){const n=rec.target;if(!originalLanguageNodes.has(n))originalLanguageNodes.set(n,n.nodeValue);n.nodeValue=translateGameText(originalLanguageNodes.get(n));}}});
+const languageObserver=new MutationObserver(records=>{if(gameLanguage==='es')return;for(const rec of records){if(rec.type==='childList')rec.addedNodes.forEach(n=>{if(n.nodeType===1)localizeElement(n);else if(n.nodeType===3&&n.nodeValue.trim()){if(!originalLanguageNodes.has(n))originalLanguageNodes.set(n,n.nodeValue);n.nodeValue=translateGameText(originalLanguageNodes.get(n));}});else if(rec.type==='characterData'){const n=rec.target;if(!originalLanguageNodes.has(n))originalLanguageNodes.set(n,n.nodeValue);const next=gameLanguage==='es'?originalLanguageNodes.get(n):translateGameText(originalLanguageNodes.get(n));if(n.nodeValue!==next)n.nodeValue=next;}}});
 languageObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
 
 function buildMenu(){
