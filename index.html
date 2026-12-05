@@ -237,6 +237,22 @@ function getAvatarPartItems(category){
  };
  return (catalog[category]||[]).map(([value,name,desc,cost])=>({id:'part-'+category+'-'+value,name,desc,cost:['head','hair','shirt'].includes(category)?0:cost,level:(ownedAvatarParts[category]||[]).includes(value)?1:0,max:1,partCategory:category,partValue:value}));
 }
+
+function renderAvatarCreator(container){
+ const groups=[['head','FORMA DE CABEZA',getAvatarPartItems('head')],['hair','PEINADO',getAvatarPartItems('hair')],['shirt','CAMISA BASE',getAvatarPartItems('shirt')],['mask','MÁSCARA',getAvatarPartItems('mask').filter(x=>ownedAvatarParts.mask.includes(x.partValue))],['cape','CAPA',getAvatarPartItems('cape').filter(x=>ownedAvatarParts.cape.includes(x.partValue))],['jacket','CHAQUETA',getAvatarPartItems('jacket').filter(x=>ownedAvatarParts.jacket.includes(x.partValue))]];
+ const colorRows=[['skin','Tono de piel'],['hair','Color del cabello'],['shirt','Color de camisa'],['pants','Color de pantalón'],['eyes','Color de ojos']];
+ container.innerHTML='<h1>CREADOR DE AVATAR</h1><div class="sub">Construye tu personaje pieza por pieza</div><div class="shopPreviewBar" style="justify-content:center">'+avatarPreviewMarkup()+'<div><b>Tu personaje</b><p>Todo lo básico es gratis. Las piezas especiales se consiguen en la tienda.</p></div></div><div class="shopGrid" id="avatarPartsGrid"></div><h3>🎨 COLORES PERSONALIZADOS</h3><p class="small">Elige cualquier tono del espectro para cada parte.</p><div id="avatarColorGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:12px 0"></div><div class="screenActions"><button id="avatarCreatorDone">GUARDAR Y VOLVER</button></div>';
+ const grid=container.querySelector('#avatarPartsGrid');
+ groups.forEach(([category,label,items])=>{
+  if(['mask','cape','jacket'].includes(category)&&!items.length)items=[{partValue:'none',name:'Ninguno'}];
+  const wrap=document.createElement('label');wrap.className='shopItem';wrap.innerHTML='<b>'+label+'</b><select data-avatar-part="'+category+'" style="width:100%;margin-top:9px;padding:10px;background:#17161c;color:white;border:1px solid #777;border-radius:8px">'+items.map(it=>'<option value="'+it.partValue+'" '+(avatarParts[category]===it.partValue?'selected':'')+'>'+it.name+'</option>').join('')+'</select>';grid.appendChild(wrap);
+ });
+ const colors=container.querySelector('#avatarColorGrid');
+ colorRows.forEach(([key,label])=>{const wrap=document.createElement('label');wrap.className='shopItem';wrap.innerHTML='<span>'+label+'</span><input type="color" data-avatar-color="'+key+'" value="'+(avatarColors[key]||'#ffffff')+'" style="width:100%;height:42px;margin-top:8px;background:#17161c;border:1px solid #777;border-radius:8px">';colors.appendChild(wrap)});
+ container.querySelectorAll('[data-avatar-part]').forEach(el=>el.onchange=()=>{const category=el.dataset.avatarPart,value=el.value;avatarParts[category]=value;ownedAvatarParts[category]=ownedAvatarParts[category]||[];if(!ownedAvatarParts[category].includes(value))ownedAvatarParts[category].push(value);saveCareer();renderAvatarCreator(container)});
+ container.querySelectorAll('[data-avatar-color]').forEach(el=>el.oninput=()=>{avatarColors[el.dataset.avatarColor]=el.value;const preview=container.querySelector('.shopPreviewBar');if(preview)preview.innerHTML=avatarPreviewMarkup()+'<div><b>Tu personaje</b><p>Todo lo básico es gratis. Las piezas especiales se consiguen en la tienda.</p></div>'});
+ container.querySelector('#avatarCreatorDone').onclick=()=>{saveCareer();renderShop()};
+}
 function renderShop(){
  const c=document.getElementById('shopContent'),tabs=[['mejoras','MEJORAS'],['armas','ARMAS'],['habilidades','HABILIDADES'],['skins','SKINS'],['mask','MÁSCARAS EXCLUSIVAS'],['cape','CAPAS EXCLUSIVAS'],['avatar','CREADOR DE AVATAR']];let items=[];
  if(shopTab==='mejoras')items=[{id:'damage',name:'Filo afilado',desc:'+12% de daño por nivel.',cost:65,level:upgrades.damage,max:3,art:'⚔️'},{id:'speed',name:'Botas de sombra',desc:'+8% de velocidad por nivel.',cost:55,level:upgrades.speed,max:3,art:'🥾'},{id:'heart',name:'Corazón extra',desc:'+1 vida máxima y curación completa.',cost:85,level:upgrades.heart,max:3,art:'❤️'}];
