@@ -1507,15 +1507,17 @@ async function hashPassword(password,salt){
 }
 function resetProgress(){gold=0;owned=[true,true,true,false,false,false,false];upgrades={damage:0,speed:0,heart:0};bestScores={};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,exploreRuns:0,executionRuns:0}};avatarParts={head:'round',hair:'crest',shirt:'tunic',mask:'none',cape:'none',jacket:'none'};ownedAvatarParts={head:['round'],hair:['crest'],shirt:['tunic'],mask:['none'],cape:['none'],jacket:['none']};musicOn=true;sfxOn=true}
 function showIntro(){
+ const returnTo=document.getElementById('mainPlay')?buildMenu:showHome;
  const panel=document.getElementById('panel');panel.className='panel homePanel introCinematic';
  panel.innerHTML=`<div class="homeMark introMoon">☾</div><div class="homeMeta">UNA HISTORIA DE UMBRA</div><h1 class="homeTitle">CUANDO LA LUZ<br>SE EXTINGUIÓ</h1><div class="homeRule"></div><p class="intro">Bajo las ruinas duerme una fuerza antigua. Los guardianes cayeron, las rutas se cerraron y la oscuridad aprendió a caminar. Ahora solo queda una arena, y cada combate revela un fragmento de lo que ocurrió.</p><p class="recordLine">UMBRA 2.0 · LA ARENA DE LOS OLVIDADOS</p><button id="introContinue" class="primaryAction">ENTRAR EN UMBRA</button><button id="introSkip" class="secondaryAction">SALTAR INTRODUCCIÓN</button>`;
- const done=()=>{localStorage.setItem('umbra_intro_seen_v2','1');showHome()};
+ const done=()=>{localStorage.setItem('umbra_intro_seen_v2','1');returnTo()};
  panel.querySelector('#introContinue').onclick=done;panel.querySelector('#introSkip').onclick=done;document.getElementById('overlay').style.display='flex';
 }
 function showLore(){
+ const returnTo=document.getElementById('mainPlay')?buildMenu:showHome;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  panel.innerHTML=`<div class="homeMark">📜</div><h1>LORE DE UMBRA</h1><div class="sub">Crónicas de la Arena de los Olvidados</div><div class="saveBox"><h3>I. EL PRIMER SILENCIO</h3><p>Mucho antes de los desafíos actuales, la Arena era un lugar de equilibrio. Los guardianes mantenían selladas las grietas que separaban el mundo de aquello que aguardaba debajo.</p><h3>II. LOS DOCE GUARDIANES</h3><p>Cada guardián protegía una parte del sello. Cuando la oscuridad los alcanzó, sus juramentos se fragmentaron y sus recuerdos quedaron atrapados en sus dominios.</p><h3>III. EL VIAJERO</h3><p>No eres el elegido de una profecía. Eres quien decidió entrar. Cada arma, cada victoria y cada secreto recuperado reconstruye la historia de la caída.</p><h3>IV. LOS FRAGMENTOS</h3><p>Las criaturas de la arena no son todas iguales: algunas obedecen a los guardianes, otras protegen tesoros y otras solo buscan escapar de la oscuridad.</p></div><button id="loreBack" class="secondaryAction">VOLVER AL MENÚ</button>`;
- panel.querySelector('#loreBack').onclick=buildMenu;document.getElementById('overlay').style.display='flex';
+ panel.querySelector('#loreBack').onclick=returnTo;document.getElementById('overlay').style.display='flex';
 }
 function showHome(){
  active=false;ended=false;document.body.classList.remove('mobile-mode');document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
