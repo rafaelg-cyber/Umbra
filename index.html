@@ -108,7 +108,7 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
 .touchAbility{right:94px;bottom:0;width:58px;height:58px;background:linear-gradient(145deg,#eee5ff,#bca9d8)}
 .touchPrev{left:5px;top:0;width:48px;height:48px;font-size:10px}
 .touchNext{left:60px;top:0;width:48px;height:48px;font-size:10px}
- .touchEsc{background:#47323a;border-color:#c58c80;color:#fff;min-width:48px;min-height:42px}.touchShop{right:0;top:2px;width:56px;height:45px;border-radius:12px;font-size:9px}
+ .touchEsc{right:62px;top:2px;border-radius:12px;background:#47323a;border-color:#c58c80;color:#fff;min-width:48px;min-height:42px}.touchShop{right:0;top:2px;width:56px;height:45px;border-radius:12px;font-size:9px}
 .mobile-mode #hud .controls{display:none}
 .mobile-mode .playerHud{left:9px;top:8px;max-width:43vw}
 .mobile-mode .hearts{font-size:18px}
@@ -191,17 +191,17 @@ let selected=0,mode=1,chosenWeapon=0,active=false,ended=false,last=0,t=0,shake=0
 let gold=0,owned=[true,true,true,false,false,false,false,false],upgrades={damage:0,speed:0,heart:0},abilityCD=0,musicOn=true,sfxOn=true,audioCtx=null,musicClock=0;
 let fightStats={started:0,damageTaken:0,dodges:0,hits:0,shots:0},shieldInFlight=false;let bestScores={},loopToken=0;
 const SAVE_KEY='umbra_arena_profile_v2';
-let career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,exploreRuns:0,executionRuns:0}};
+let career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},konamiClaimed:false,minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,exploreRuns:0,executionRuns:0}};
 let legacyProfileAvailable=false;
 try{
  const raw=localStorage.getItem(SAVE_KEY);
- if(raw){legacyProfileAvailable=true;const saved=JSON.parse(raw);if(saved&&(saved.version===2||saved.version===3)){
+ if(raw){legacyProfileAvailable=true;const saved=JSON.parse(raw);if(saved&&(saved.version===2||saved.version===3||saved.version===4)){
   gold=Math.max(0,Math.floor(Number(saved.gold)||0));
   if(Array.isArray(saved.owned))owned=Array.from({length:8},(_,i)=>!!saved.owned[i]);
   owned[0]=owned[1]=owned[2]=true;
   if(saved.upgrades&&typeof saved.upgrades==='object')upgrades={damage:clamp(Math.floor(Number(saved.upgrades.damage)||0),0,3),speed:clamp(Math.floor(Number(saved.upgrades.speed)||0),0,3),heart:clamp(Math.floor(Number(saved.upgrades.heart)||0),0,3)};
   if(saved.bestScores&&typeof saved.bestScores==='object')bestScores=saved.bestScores;
-  if(saved.career&&typeof saved.career==='object')career={wins:saved.career.wins||{},bossRecords:saved.career.bossRecords||{},noDamage:saved.career.noDamage||{},fastestTimes:saved.career.fastestTimes||{},achievements:saved.career.achievements||{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,...(saved.career.minigames||{})}};
+  if(saved.career&&typeof saved.career==='object')career={wins:saved.career.wins||{},bossRecords:saved.career.bossRecords||{},noDamage:saved.career.noDamage||{},fastestTimes:saved.career.fastestTimes||{},achievements:saved.career.achievements||{},konamiClaimed:!!saved.career.konamiClaimed,minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,...(saved.career.minigames||{})}};
   if(typeof saved.musicOn==='boolean')musicOn=saved.musicOn;if(typeof saved.sfxOn==='boolean')sfxOn=saved.sfxOn;
  }}
 }catch(e){console.warn('No se pudo leer el guardado local de UMBRA',e)}
@@ -260,7 +260,7 @@ function openShop(){if(!active||document.getElementById('overlay').style.display
 function closeShop(){document.getElementById('shopPanel').style.display='none';if(shopReturn==='profile'){showCommunity('profile');return;}if(shopReturn==='menu'){buildMenu();return;}if(shopReturn==='fight'&&document.getElementById('overlay').style.display==='none'&&!ended){active=true;document.getElementById('touchControls').style.display=deviceMode==='mobile'?'block':'none';last=performance.now();loopToken++;requestAnimationFrame(n=>loop(n,loopToken))}}
 document.getElementById('shopBtn').onclick=openShop;
 
-function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,avatarParts:{...avatarParts},ownedAvatarParts:{head:ownedAvatarParts.head.slice(),hair:ownedAvatarParts.hair.slice(),shirt:ownedAvatarParts.shirt.slice(),mask:ownedAvatarParts.mask.slice(),cape:ownedAvatarParts.cape.slice(),jacket:ownedAvatarParts.jacket.slice()},upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements},minigames:{...career.minigames}},musicOn,sfxOn}}
+function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,avatarParts:{...avatarParts},ownedAvatarParts:{head:ownedAvatarParts.head.slice(),hair:ownedAvatarParts.hair.slice(),shirt:ownedAvatarParts.shirt.slice(),mask:ownedAvatarParts.mask.slice(),cape:ownedAvatarParts.cape.slice(),jacket:ownedAvatarParts.jacket.slice()},upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements},konamiClaimed:!!career.konamiClaimed,minigames:{...career.minigames}},musicOn,sfxOn}}
 function saveCareer(){
  try{
   const snapshot=JSON.stringify(saveSnapshot());
@@ -340,7 +340,7 @@ function applySaveData(data){
  ownedAvatarParts={head:['round',...((data.ownedAvatarParts?.head||[]).filter(x=>['mask','skull','hood','hoodgreen','hoodroyal','doomhood'].includes(x)))],hair:['crest',...((data.ownedAvatarParts?.hair||[]).filter(x=>['messy','helmet','crown','short','fade','slick','curly','longman','undercut','ponytail','braid','bob','pixie','twin','fringe','waves','bun','afro'].includes(x)))],shirt:['tunic',...((data.ownedAvatarParts?.shirt||[]).filter(x=>['armor','robe','jacket'].includes(x)))],mask:['none',...((data.ownedAvatarParts?.mask||[]).filter(x=>['plague','bandit','oni','visor','fang','doomface'].includes(x)))],cape:['none',...((data.ownedAvatarParts?.cape||[]).filter(x=>['shadow','royal','frost','ranger','ember','doomcape'].includes(x)))],jacket:['none',...((data.ownedAvatarParts?.jacket||[]).filter(x=>['leather','hunter','longcoat','royal','frost','doomarmor'].includes(x)))]};
  upgrades={damage:clamp(Math.floor(Number(data.upgrades.damage)||0),0,3),speed:clamp(Math.floor(Number(data.upgrades.speed)||0),0,3),heart:clamp(Math.floor(Number(data.upgrades.heart)||0),0,3)};
  bestScores={};for(const [k,v] of Object.entries(data.bestScores||{})){const n=Number(v);if(Number.isFinite(n))bestScores[k]=clamp(Math.round(n),0,100)}
- const c=data.career||{};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,exploreRuns:0,executionRuns:0,...(c.minigames||{})}};
+ const c=data.career||{};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},konamiClaimed:!!c.konamiClaimed,minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0,exploreRuns:0,executionRuns:0,...(c.minigames||{})}};
  for(const [k,v] of Object.entries(c.wins||{}))if(v)career.wins[k]=true;
  for(const [k,v] of Object.entries(c.bossRecords||{})){const n=Number(v);if(Number.isFinite(n))career.bossRecords[k]=clamp(Math.round(n),0,100)}
  for(const [k,v] of Object.entries(c.noDamage||{}))if(v)career.noDamage[k]=true;
