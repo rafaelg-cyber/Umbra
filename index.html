@@ -571,7 +571,7 @@ async function renderCommunityRanking(offset=0){
 }
 async function renderCommunityFriends(){
  const box=document.getElementById('communityContent');if(!box)return;
- box.innerHTML='<h3>🤝 AMIGOS</h3><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
+ box.innerHTML='<h3>🤝 AMIGOS</h3><h3>⚔️ DESAFÍOS RECIBIDOS</h3><div id="duelInvites">Cargando desafíos...</div><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
  box.querySelector('#friendSearchBtn').onclick=async()=>{
   const q=box.querySelector('#friendSearch').value.trim(),out=box.querySelector('#friendSearchResults');
   if(q.length<3){out.textContent='Escribe al menos 3 caracteres.';return;}
@@ -595,6 +595,7 @@ async function renderCommunityFriends(){
   };
   await loadPage(0,false);
  };
+ await loadDuelInvites();
  const {data:req,error:reqError}=await supabaseClient.from('friend_requests').select('id,from_user,to_user,status').eq('to_user',cloudUserId).eq('status','pending');
  const incoming=box.querySelector('#incomingRequests');
  if(reqError)incoming.textContent=reqError.message;
@@ -637,6 +638,7 @@ async function renderPublicPlayerProfile(playerId){
  const achievementNames=achievementDefs.filter(a=>achievements[a.id]).map(a=>a.title);
  box.innerHTML=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div>${avatarPreviewMarkup(avatar,data.equippedSkin||'default')}</div><div><h3>🧑 ${escapeHtml(profile.display_name)}</h3><p>AVATAR DE UMBRA</p></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0"><div class="shopItem"><b>${victories}</b><p>Victorias registradas</p></div><div class="shopItem"><b>${Number(ranking?.total_gold||data.gold||0)}</b><p>Oro</p></div><div class="shopItem"><b>${best}%</b><p>Mejor puntuación</p></div><div class="shopItem"><b>${achievementNames.length}</b><p>Logros desbloqueados</p></div></div><h3>🏅 LOGROS</h3>${achievementNames.length?achievementNames.map(n=>`<div style="padding:6px;border-bottom:1px solid #625c66">🏆 ${escapeHtml(n)}</div>`).join(''):'<p>Este jugador todavía no tiene logros guardados.</p>'}<h3>⚔️ JEFES DERROTADOS</h3><p>${Object.keys(wins).filter(k=>wins[k]).map(k=>escapeHtml(k)).join(' · ')||'Todavía no hay victorias registradas.'}</p><button id="profileBack">VOLVER A AMIGOS</button>`;
  box.querySelector('#profileBack').onclick=renderCommunityFriends;
+ const duelBtn=document.createElement('button');duelBtn.id='challengePlayerBtn';duelBtn.className='primaryAction';duelBtn.textContent='⚔ DESAFIAR A DUELO';duelBtn.style.width='100%';duelBtn.style.marginTop='12px';box.insertBefore(duelBtn,box.querySelector('#profileBack'));duelBtn.onclick=()=>sendDuelChallenge(playerId,profile.display_name,duelBtn);
 }
 function avatarPreviewMarkup(parts=avatarParts,skin=equippedSkin){
  const safe={head:['round','mask','skull','hood','hoodgreen','hoodroyal','doomhood'].includes(parts?.head)?parts.head:'round',hair:['crest','messy','helmet','crown','short','fade','slick','curly','longman','undercut','ponytail','braid','bob','pixie','twin','fringe','waves','bun','afro'].includes(parts?.hair)?parts.hair:'crest',shirt:['tunic','armor','robe','jacket'].includes(parts?.shirt)?parts.shirt:'tunic',mask:['none','plague','bandit','oni','visor','fang','doomface'].includes(parts?.mask)?parts.mask:'none',cape:['none','shadow','royal','frost','ranger','ember','doomcape'].includes(parts?.cape)?parts.cape:'none',jacket:['none','leather','hunter','longcoat','royal','frost','doomarmor'].includes(parts?.jacket)?parts.jacket:'none'};
@@ -646,6 +648,103 @@ function avatarPreviewMarkup(parts=avatarParts,skin=equippedSkin){
  const hair=safe.hair==='afro'?'<path d="M27 36 Q18 9 36 12 Q42 1 51 10 Q65 1 68 16 Q83 20 73 39Z" fill="#29232b" stroke="#17171b" stroke-width="3"/>':safe.hair==='bun'?'<path d="M31 31 Q30 11 50 12 Q70 11 69 31 L67 40 L33 40Z" fill="#302c35" stroke="#17171b" stroke-width="3"/><circle cx="50" cy="9" r="9" fill="#302c35" stroke="#17171b" stroke-width="3"/>':safe.hair==='twin'?'<path d="M30 33 Q25 10 50 13 Q75 10 70 33Z" fill="#302c35" stroke="#17171b" stroke-width="3"/><path d="M31 28 Q20 34 25 53 M69 28 Q80 34 75 53" fill="none" stroke="#302c35" stroke-width="7" stroke-linecap="round"/>':safe.hair==='ponytail'||safe.hair==='braid'?'<path d="M31 32 Q28 10 50 12 Q72 10 69 32Z" fill="#302c35" stroke="#17171b" stroke-width="3"/><path d="M68 28 Q85 42 75 64" fill="none" stroke="#302c35" stroke-width="7" stroke-linecap="round"/>':safe.hair==='bob'||safe.hair==='longman'||safe.hair==='waves'?'<path d="M29 40 Q23 8 50 10 Q77 8 71 40 L74 70 Q64 76 62 53 L38 53 Q36 76 26 70Z" fill="#302c35" stroke="#17171b" stroke-width="3"/>':safe.hair==='pixie'||safe.hair==='short'||safe.hair==='fade'||safe.hair==='slick'||safe.hair==='undercut'||safe.hair==='fringe'||safe.hair==='curly'?'<path d="M30 34 Q25 10 50 12 Q75 10 70 34 L63 40 L37 40Z" fill="#302c35" stroke="#17171b" stroke-width="3"/>':safe.hair==='helmet'?'<path d="M27 34 Q25 8 50 8 Q75 8 73 34 L66 39 L34 39Z" fill="#89909b" stroke="#17171b" stroke-width="3"/>':safe.hair==='crown'?'<path d="M31 30 L30 13 L43 23 L50 5 L57 23 L70 13 L69 31Z" fill="#e1bd62" stroke="#17171b" stroke-width="3"/>':safe.hair==='messy'?'<path d="M30 32 L29 15 L43 23 L50 6 L57 23 L72 13 L69 36Z" fill="#29232b" stroke="#17171b" stroke-width="3"/>':'<path d="M31 31 L31 17 L43 24 L50 7 L57 24 L69 16 L69 33Z" fill="'+palette[1]+'" stroke="#17171b" stroke-width="3"/>';
  return '<svg viewBox="0 0 100 110" width="112" height="120" role="img" aria-label="Vista previa del personaje"><ellipse cx="50" cy="102" rx="28" ry="5" fill="#111018" opacity=".4"/>'+(safe.cape!=='none'?'<path d="M28 67 Q12 80 18 106 L39 101 L50 85 L61 101 L82 106 Q88 80 72 67Z" fill="'+capes[safe.cape]+'" stroke="#17171b" stroke-width="3"/>':'')+'<path d="M25 100 Q25 70 50 70 Q75 70 75 100Z" fill="'+({tunic:'#6d5544',armor:'#777c88',robe:'#5c4a72',jacket:'#77543f'}[safe.shirt])+'" stroke="#17171b" stroke-width="3"/>'+(safe.jacket!=='none'?'<path d="M28 72 L22 101 L42 102 L50 83 L58 102 L78 101 L72 72 L61 68 L50 79 L39 68Z" fill="'+jackets[safe.jacket]+'" stroke="#17171b" stroke-width="3"/>':'')+'<path d="M37 74 L50 91 L63 74" fill="none" stroke="#d7c5a4" stroke-width="3"/><path d="'+(safe.head==='skull'?'M32 47 Q29 18 50 18 Q71 18 68 47 L63 69 Q50 81 37 69Z':['hood','hoodgreen','hoodroyal','doomhood'].includes(safe.head)?'M24 49 Q20 13 50 12 Q80 13 76 49 L67 73 L33 73Z':'M31 30 Q50 13 69 30 L68 69 Q50 82 32 69Z')+'" fill="'+palette[3]+'" stroke="#17171b" stroke-width="3"/><path d="M35 45 L45 45 M55 45 L65 45" stroke="#17171b" stroke-width="4" stroke-linecap="round"/>'+mask+hair+'</svg>';
 }
+
+let duelPollTimer=null,duelActive=null,duelKeys={},duelLastAttack=0,duelRemoteAttack=0,duelLastPush=0,duelLastFetch=0,duelFrame=0;
+const DUEL_COVERS=[{x:.28,y:.27,w:.13,h:.09},{x:.59,y:.27,w:.13,h:.09},{x:.28,y:.64,w:.13,h:.09},{x:.59,y:.64,w:.13,h:.09},{x:.46,y:.43,w:.08,h:.14}];
+async function sendDuelChallenge(playerId,playerName,button){
+ if(!cloudUserId){alert('Inicia sesión para desafiar.');return;}
+ button.disabled=true;button.textContent='ENVIANDO...';
+ const {data,error}=await supabaseClient.from('duel_challenges').insert({challenger_id:cloudUserId,opponent_id:playerId,status:'pending'}).select('id').single();
+ if(error){button.disabled=false;button.textContent='⚔ DESAFIAR A DUELO';alert(error.message);return;}
+ button.textContent='DESAFÍO ENVIADO';
+ alert('Desafío enviado a '+playerName+'. Cuando acepte, el duelo comenzará.');
+ watchDuelChallenge(data.id);
+}
+async function loadDuelInvites(){
+ const box=document.getElementById('duelInvites');if(!box||!cloudUserId)return;
+ const {data,error}=await supabaseClient.from('duel_challenges').select('id,challenger_id,created_at').eq('opponent_id',cloudUserId).eq('status','pending').order('created_at',{ascending:false}).limit(12);
+ if(error){box.textContent='No se pudieron cargar los desafíos. Ejecuta la configuración SQL de duelos.';return;}
+ if(!data?.length){box.innerHTML='<p class="small">No tienes desafíos pendientes.</p>';return;}
+ const ids=data.map(x=>x.challenger_id),p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',ids),names=Object.fromEntries((p.data||[]).map(x=>[x.user_id,x.display_name]));
+ box.innerHTML=data.map(d=>'<div class="shopItem" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>'+escapeHtml(names[d.challenger_id]||'Jugador')+'</b><span><button data-duel-accept="'+d.id+'">ACEPTAR</button> <button class="secondaryAction" data-duel-reject="'+d.id+'">RECHAZAR</button></span></div>').join('');
+ box.querySelectorAll('[data-duel-accept]').forEach(b=>b.onclick=async()=>{b.disabled=true;const id=b.dataset.duelAccept,{error:e}=await supabaseClient.from('duel_challenges').update({status:'accepted'}).eq('id',id).eq('opponent_id',cloudUserId).eq('status','pending');if(e){alert(e.message);b.disabled=false}else launchDuel(id)});
+ box.querySelectorAll('[data-duel-reject]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error:e}=await supabaseClient.from('duel_challenges').update({status:'rejected'}).eq('id',b.dataset.duelReject).eq('opponent_id',cloudUserId).eq('status','pending');if(e)alert(e.message);else loadDuelInvites()});
+}
+async function watchDuelChallenge(id){
+ const started=Date.now();if(duelPollTimer)clearInterval(duelPollTimer);
+ duelPollTimer=setInterval(async()=>{const {data,error}=await supabaseClient.from('duel_challenges').select('status').eq('id',id).maybeSingle();if(error)return;if(data?.status==='accepted'){clearInterval(duelPollTimer);duelPollTimer=null;launchDuel(id)}else if(data?.status==='rejected'||data?.status==='cancelled'){clearInterval(duelPollTimer);duelPollTimer=null;alert('El desafío no fue aceptado.')}else if(Date.now()-started>120000){clearInterval(duelPollTimer);duelPollTimer=null;await supabaseClient.from('duel_challenges').update({status:'cancelled'}).eq('id',id).eq('challenger_id',cloudUserId).eq('status','pending');alert('El desafío expiró.') }},1800);
+}
+function duelArenaMarkup(){return '<div id="duelLayer" style="position:fixed;inset:0;z-index:10000;background:#111018;color:#f6eee0;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;font-family:system-ui"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b style="letter-spacing:3px">UMBRA · DUELO</b><div id="duelStatus" style="font-size:12px;color:#cbbd9e">Conectando...</div></div><button id="duelExit" class="secondaryAction">SALIR</button></div><div style="display:flex;justify-content:space-around;padding:8px;font-weight:bold"><span id="duelMe">TÚ · ♥♥♥♥♥</span><span id="duelThem">RIVAL · ♥♥♥♥♥</span></div><canvas id="duelCanvas" style="width:100%;flex:1;min-height:220px;border:2px solid #625746;border-radius:12px;background:#292631;touch-action:none"></canvas><div style="display:flex;justify-content:center;gap:10px;padding:10px"><button id="duelAttack">ATACAR</button><button id="duelDash">ESQUIVAR</button></div><div style="text-align:center;font-size:11px;color:#b9ad9c">WASD / FLECHAS · CLIC O ESPACIO PARA ATACAR · SIN RECOMPENSAS</div></div>'}
+async function launchDuel(id){
+ if(duelActive?.id===id)return;
+ if(duelPollTimer){clearInterval(duelPollTimer);duelPollTimer=null;}
+ const {data:match,error}=await supabaseClient.from('duel_challenges').select('id,challenger_id,opponent_id,status').eq('id',id).single();
+ if(error||!match||match.status!=='accepted'){alert('No se pudo iniciar el duelo.');return;}
+ const opponentId=match.challenger_id===cloudUserId?match.opponent_id:match.challenger_id;
+ const {data:opponent}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',opponentId).maybeSingle();
+ duelActive={id,opponentId,opponentName:opponent?.display_name||'Rival',me:{x:match.challenger_id===cloudUserId?.18:.82,y:.5,hp:5,face:0,attack_seq:0,dash_until:0},them:{x:match.challenger_id===cloudUserId?.82:.18,y:.5,hp:5,face:Math.PI,attack_seq:0},lastThemAttack:0,started:false,finished:false,lastTick:performance.now()};
+ const {error:up}=await supabaseClient.from('duel_states').upsert({duel_id:id,user_id:cloudUserId,x:duelActive.me.x,y:duelActive.me.y,hp:5,face:0,attack_seq:0,updated_at:new Date().toISOString()},{onConflict:'duel_id,user_id'});
+ if(up){alert('Falta configurar las tablas de duelos en Supabase: '+up.message);duelActive=null;return;}
+ document.body.insertAdjacentHTML('beforeend',duelArenaMarkup());
+ document.getElementById('duelThem').textContent=duelActive.opponentName+' · ♥♥♥♥♥';
+ document.getElementById('duelExit').onclick=()=>leaveDuel(true);
+ document.getElementById('duelAttack').onclick=duelAttack;
+ document.getElementById('duelDash').onclick=duelDash;
+ const c=document.getElementById('duelCanvas');c.addEventListener('pointerdown',e=>{if(e.target===c){const r=c.getBoundingClientRect();duelActive.me.face=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);duelAttack()}});
+ duelKeys={};duelKeyDown=e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){duelKeys[k]=true;if(k===' ')duelAttack();if(k==='shift')duelDash();e.preventDefault()}};duelKeyUp=e=>{duelKeys[e.key.toLowerCase()]=false};addEventListener('keydown',duelKeyDown);addEventListener('keyup',duelKeyUp);
+ duelActive.started=true;document.getElementById('duelStatus').textContent='¡COMBATE! · PRIMERO EN AGOTAR LOS 5 PUNTOS DE VIDA PIERDE';
+ duelFrame=requestAnimationFrame(duelLoop);
+ duelPollTimer=setInterval(pollDuel,140);
+}
+let duelKeyDown=null,duelKeyUp=null;
+function duelAttack(){if(!duelActive||duelActive.finished||duelActive.me.attack_cd>Date.now())return;duelActive.me.attack_cd=Date.now()+520;duelActive.me.attack_seq++;duelActive.me.attack_face=duelActive.me.face;duelActive.me.attack_flash=.2}
+function duelDash(){if(!duelActive||duelActive.finished||duelActive.me.dash_until>Date.now())return;duelActive.me.dash_until=Date.now()+900;duelActive.me.dash_time=Date.now()+180}
+function duelBlocked(x,y){return DUEL_COVERS.some(o=>x>o.x-o.w/2-.025&&x<o.x+o.w/2+.025&&y>o.y-o.h/2-.025&&y<o.y+o.h/2+.025)}
+function duelLoop(now){
+ if(!duelActive||duelActive.finished)return;
+ const d=duelActive,dt=Math.min(.04,(now-d.lastTick)/1000);d.lastTick=now;
+ let mx=(duelKeys.d||duelKeys.arrowright?1:0)-(duelKeys.a||duelKeys.arrowleft?1:0),my=(duelKeys.s||duelKeys.arrowdown?1:0)-(duelKeys.w||duelKeys.arrowup?1:0),l=Math.hypot(mx,my)||1;
+ if(mx||my)d.me.face=Math.atan2(my,mx);
+ const speed=d.me.dash_time>Date.now()?1.9:.62,nx=clamp(d.me.x+mx/l*speed*dt,.055,.945),ny=clamp(d.me.y+my/l*speed*dt,.08,.92);
+ if(!duelBlocked(nx,ny)){d.me.x=nx;d.me.y=ny}
+ if(d.me.attack_flash>0)d.me.attack_flash-=dt;
+ const them=d.them,me=d.me;
+ if(them.attack_seq!==d.lastThemAttack){d.lastThemAttack=them.attack_seq;const dx=me.x-them.x,dy=me.y-them.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(ang-them.face),Math.cos(ang-them.face));if(dist<.19&&Math.abs(diff)<.9&&me.dash_time<Date.now()){me.hp=Math.max(0,me.hp-1);document.getElementById('duelStatus').textContent='¡TE HAN ALCANZADO!';}}
+ if(me.attack_seq!==d.lastPushedAttack){d.lastPushedAttack=me.attack_seq;}
+ if(now-d.lastPush>100){d.lastPush=now;supabaseClient.from('duel_states').upsert({duel_id:d.id,user_id:cloudUserId,x:me.x,y:me.y,hp:me.hp,face:me.face,attack_seq:me.attack_seq,updated_at:new Date().toISOString()},{onConflict:'duel_id,user_id'}).then(({error})=>{if(error)console.warn('Duel sync:',error.message)})}
+ drawDuelArena();
+ if(me.hp<=0){finishDuel(false);return}
+ duelFrame=requestAnimationFrame(duelLoop);
+}
+async function pollDuel(){
+ const d=duelActive;if(!d||d.finished)return;
+ const {data:match}=await supabaseClient.from('duel_challenges').select('status').eq('id',d.id).maybeSingle();
+ if(!match||match.status==='cancelled'||match.status==='rejected'){leaveDuel(false);return}
+ if(match.status==='finished'){d.finished=true;document.getElementById('duelStatus').textContent='EL DUELO HA TERMINADO';return}
+ const {data}=await supabaseClient.from('duel_states').select('x,y,hp,face,attack_seq,updated_at').eq('duel_id',d.id).eq('user_id',d.opponentId).maybeSingle();
+ if(data){d.them={...d.them,...data};document.getElementById('duelThem').textContent=d.opponentName+' · '+'♥'.repeat(Math.max(0,data.hp))+'♡'.repeat(Math.max(0,5-data.hp));}
+ document.getElementById('duelMe').textContent='TÚ · '+'♥'.repeat(d.me.hp)+'♡'.repeat(5-d.me.hp);
+}
+function drawDuelArena(){
+ const c=document.getElementById('duelCanvas');if(!c||!duelActive)return;const r=c.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2),w=Math.max(1,r.width),h=Math.max(1,r.height);if(c.width!==Math.round(w*ratio)||c.height!==Math.round(h*ratio)){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}const g=c.getContext('2d');g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
+ const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#4a4145');bg.addColorStop(1,'#211f29');g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.strokeStyle='rgba(230,215,190,.08)';g.lineWidth=1;for(let x=0;x<w;x+=36){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<h;y+=36){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+ DUEL_COVERS.forEach((o,i)=>{const x=o.x*w,y=o.y*h,ww=o.w*w,hh=o.h*h;g.fillStyle=i===4?'#655d6c':'#544d4a';g.strokeStyle='#b49b78';g.lineWidth=3;g.fillRect(x-ww/2,y-hh/2,ww,hh);g.strokeRect(x-ww/2,y-hh/2,ww,hh);g.fillStyle='rgba(0,0,0,.22)';g.fillRect(x-ww/2+5,y-hh/2+5,ww-10,hh-10)});
+ const drawF=(p,color)=>{const x=p.x*w,y=p.y*h;g.save();g.translate(x,y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,11,15,7,0,0,Math.PI*2);g.fill();g.rotate(p.face||0);g.fillStyle=color;g.strokeStyle='#15131a';g.lineWidth=3;g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#f5e9d4';g.fillRect(3,-5,5,3);g.fillRect(3,3,5,3);g.strokeStyle='#e6c37d';g.lineWidth=4;g.beginPath();g.moveTo(10,0);g.lineTo(22,0);g.stroke();if(p.attack_flash>0){g.strokeStyle='#f4d28d';g.lineWidth=3;g.beginPath();g.arc(0,0,28, -.7,.7);g.stroke()}g.restore()};
+ drawF(duelActive.them,'#9a6470');drawF(duelActive.me,'#6f91a8');
+}
+async function finishDuel(won){
+ if(!duelActive||duelActive.finished)return;const d=duelActive;d.finished=true;
+ await supabaseClient.from('duel_challenges').update({status:'finished'}).eq('id',d.id);
+ const status=document.getElementById('duelStatus');if(status)status.textContent=won?'¡VICTORIA!':'DERROTA · EL RIVAL GANÓ';
+ const exit=document.getElementById('duelExit');if(exit)exit.textContent='CERRAR';
+}
+async function leaveDuel(cancel){
+ if(!duelActive)return;const d=duelActive;d.finished=true;cancelAnimationFrame(duelFrame);if(duelPollTimer){clearInterval(duelPollTimer);duelPollTimer=null}removeEventListener('keydown',duelKeyDown);removeEventListener('keyup',duelKeyUp);
+ if(cancel)await supabaseClient.from('duel_challenges').update({status:'cancelled'}).eq('id',d.id).in('status',['pending','accepted']);
+ document.getElementById('duelLayer')?.remove();duelActive=null;duelKeys={};
+}
+
 async function renderCommunityProfile(){
  const box=document.getElementById('communityContent');if(!box)return;
  const {data:profile,error}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).single();
@@ -1427,7 +1526,7 @@ function finish(win){
  panel.innerHTML=`<h1>${win?'VICTORIA':'DERROTA'}</h1><div class="sub">${win?boss.name+' ha caído':'La arena reclama otro viajero'}</div>${win?`<div style="font:48px 'Patrick Hand';margin:8px">🏆 ${result.score}%</div><p class="intro">Evaluación de combate · ${result.score>=90?'LEYENDA':result.score>=75?'MAESTRO':result.score>=55?'GUERRERO':'SUPERVIVIENTE'}<br>Tiempo: ${result.seconds}s · Daño recibido: ${fightStats.damageTaken}<br>Esquivas: ${fightStats.dodges} · Precisión: ${result.accuracy}%<br><small>Velocidad ${result.timeScore} · Defensa ${result.healthScore} · Esquivas ${result.dodgeScore} · Precisión ${result.accuracy}</small><br>${fightStats.damageTaken===0?'🛡️ VICTORIA SIN DAÑO':'Récord guardado automáticamente'}</p>`:`<p class="intro">Estudia sus señales, cambia de arma y vuelve a intentarlo.</p>`}<button id="again">REINTENTAR JEFE</button> <button id="menuBtn">ELEGIR OTRO JEFE</button>`;
  document.querySelector('#again').onclick=()=>{document.querySelector('#overlay').style.display='none';startFight()};document.querySelector('#menuBtn').onclick=()=>{buildMenu()};
 }
-function loop(now,token=loopToken){if(token!==loopToken||!active)return;let dt=Math.min((now-last)/1000,.032);last=now;if(!ended){if(miniMode){updateMinigame(dt);drawMinigame()}else if(trainingMode){updateTraining(dt);drawTraining()}else{update(dt);draw()}}requestAnimationFrame(n=>loop(n,token))}
+function loop(now,token=loopToken){if(token!==loopToken||!active)return;let dt=Math.min((now-last)/1000,.032);last=now;if(!ended){if(duelActive){return}else if(miniMode){updateMinigame(dt);drawMinigame()}else if(trainingMode){updateTraining(dt);drawTraining()}else{update(dt);draw()}}requestAnimationFrame(n=>loop(n,token))}
 checkAchievements();saveCareer();
 const ACCOUNTS_KEY='umbra_local_accounts_v1';
 const ACCOUNT_SAVE_PREFIX='umbra_account_save_';
