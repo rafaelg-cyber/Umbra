@@ -1609,12 +1609,12 @@ function update(dt){
    p.life-=dt;
    if(p.phase==='out'){
     p.x+=p.vx*dt;p.y+=p.vy*dt;
-    const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):getBossTargets();
+    const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):[...getBossTargets(),...minions.filter(m=>m.hp>0)];
     const target=targets.find(e=>!p.hitIds.includes(String(e.id??(e.shieldUid||(e.shieldUid='shield-'+Math.random()))))&&Math.hypot(p.x-e.x,p.y-e.y)<p.r+e.r);
-    if(target){p.hitIds.push(String(target.id??(target.shieldUid||(target.shieldUid='shield-'+Math.random()))));if(miniMode){target.hp-=20;target.hit=.2;miniState.hits=(miniState.hits||0)+1;if(target.hp<=0){target.life=0;miniState.kills++;miniState.score+=miniGame==='hunter'?1:2;burst(target.x,target.y,12,130)}}else hitBoss(35,Math.atan2(p.vy,p.vx),target);p.phase='chain';p.chainClock=.12;burst(p.x,p.y,12,130)}
+    if(target){p.hitIds.push(String(target.id??(target.shieldUid||(target.shieldUid='shield-'+Math.random()))));if(miniMode){target.hp-=20;target.hit=.2;miniState.hits=(miniState.hits||0)+1;if(target.hp<=0){target.life=0;miniState.kills++;miniState.score+=miniGame==='hunter'?1:2;burst(target.x,target.y,12,130)}}else if(minions.includes(target))damageMinion(target,35);else hitBoss(35,Math.atan2(p.vy,p.vx),target);p.phase='chain';p.chainClock=.12;burst(p.x,p.y,12,130)}
     if(p.phase==='out'&&(p.life<=0||!inside(p.x,p.y,0)||Math.hypot(p.x-p.originX,p.y-p.originY)>500))p.phase='return';
    }else if(p.phase==='chain'){
-    p.chainClock-=dt;if(p.chainClock<=0){const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):getBossTargets();const target=targets.find(e=>!p.hitIds.includes(String(e.id??e))&&Math.hypot(e.x-p.x,e.y-p.y)<190);if(target){const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*610;p.vy=dy/d*610;p.phase='out';p.chainClock=.1}else p.phase='return'}
+    p.chainClock-=dt;if(p.chainClock<=0){const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):[...getBossTargets(),...minions.filter(m=>m.hp>0)];const target=targets.find(e=>!p.hitIds.includes(String(e.id??e))&&Math.hypot(e.x-p.x,e.y-p.y)<190);if(target){const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*610;p.vy=dy/d*610;p.phase='out';p.chainClock=.1}else p.phase='return'}
    }else{
     const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*650;p.vy=dy/d*650;p.x+=p.vx*dt;p.y+=p.vy*dt;if(d<24||p.life<=0){p.life=0;shieldInFlight=false;player.cd=weapons[player.weapon].cd;msg('ESCUDO RECUPERADO')}
    }
@@ -1633,7 +1633,7 @@ function update(dt){
    }else{
     const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*590;p.vy=dy/d*590;p.x+=p.vx*dt;p.y+=p.vy*dt;
     const target=getBossTargets().find(b=>!p.hitIds.includes(String(b.id))&&Math.hypot(p.x-b.x,p.y-b.y)<p.r+b.r);
-    if(target){p.hitIds.push(String(target.id));hitBoss(p.damage,Math.atan2(p.vy,p.vx),target)}
+    if(target){p.hitIds.push(String(target.id??target.shieldUid));if(minions.includes(target))damageMinion(target,p.damage);else hitBoss(p.damage,Math.atan2(p.vy,p.vx),target)}
     if(d<24||p.life<=0)p.life=0;
    }
    continue;
