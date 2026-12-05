@@ -239,18 +239,88 @@ function getAvatarPartItems(category){
 }
 
 function renderAvatarCreator(container){
- const groups=[['head','FORMA DE CABEZA',getAvatarPartItems('head').filter(x=>x.partValue!=='santahat'||ownedAvatarParts.head.includes('santahat'))],['hair','PEINADO',getAvatarPartItems('hair')],['shirt','CAMISA BASE',getAvatarPartItems('shirt')],['mask','MÁSCARA',getAvatarPartItems('mask').filter(x=>ownedAvatarParts.mask.includes(x.partValue))],['cape','CAPA',getAvatarPartItems('cape').filter(x=>ownedAvatarParts.cape.includes(x.partValue))],['jacket','CHAQUETA',getAvatarPartItems('jacket').filter(x=>ownedAvatarParts.jacket.includes(x.partValue))]];
- const colorRows=[['skin','Tono de piel'],['hair','Color del cabello'],['shirt','Color de camisa'],['pants','Color de pantalón'],['eyes','Color de ojos']];
- container.innerHTML='<h1>CREADOR DE AVATAR</h1><div class="sub">Construye tu personaje pieza por pieza</div><div class="shopPreviewBar" style="justify-content:center">'+avatarPreviewMarkup()+'<div><b>Tu personaje</b><p>Todo lo básico es gratis. Las piezas especiales se consiguen en la tienda.</p></div></div><div class="shopGrid" id="avatarPartsGrid"></div><h3>🎨 COLORES PERSONALIZADOS</h3><p class="small">Elige cualquier tono del espectro para cada parte.</p><div id="avatarColorGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:12px 0"></div><div class="screenActions"><button id="avatarCreatorDone">GUARDAR Y VOLVER</button></div>';
- const grid=container.querySelector('#avatarPartsGrid');
- groups.forEach(([category,label,items])=>{
-  if(['mask','cape','jacket'].includes(category)&&!items.length)items=[{partValue:'none',name:'Ninguno'}];
-  const wrap=document.createElement('label');wrap.className='shopItem';wrap.innerHTML='<b>'+label+'</b><select data-avatar-part="'+category+'" style="width:100%;margin-top:9px;padding:10px;background:#17161c;color:white;border:1px solid #777;border-radius:8px">'+items.map(it=>'<option value="'+it.partValue+'" '+(avatarParts[category]===it.partValue?'selected':'')+'>'+it.name+'</option>').join('')+'</select>';grid.appendChild(wrap);
+ const groups=[
+  ['head','Rostro',['head']],
+  ['hair','Peinados',['hair']],
+  ['brows','Cejas y ojos',['face']],
+  ['shirt','Ropa base',['shirt']],
+  ['mask','Máscaras',['mask']],
+  ['cape','Capas',['cape']],
+  ['jacket','Chaquetas',['jacket']]
+ ];
+ const labels={head:'FORMAS DE ROSTRO',hair:'PEINADOS',shirt:'ROPA BASE',mask:'MÁSCARAS Y VISERAS',cape:'CAPAS',jacket:'CHAQUETAS'};
+ const colorRows=[['skin','Piel'],['hair','Cabello'],['shirt','Camisa'],['pants','Pantalón'],['eyes','Ojos']];
+ const adjustments=window.avatarAdjustments||(window.avatarAdjustments={faceX:0,faceY:0,eyeGap:0,eyeY:0,mouthY:0});
+ let activeCategory='head';
+ const allItems=category=>getAvatarPartItems(category).filter(x=>!['head','hair','shirt'].includes(category)?(ownedAvatarParts[category]||[]).includes(x.partValue):x.partValue!=='santahat'||(ownedAvatarParts.head||[]).includes('santahat'));
+ const thumb=(category,value)=>{
+  const parts={...avatarParts,[category]:value};
+  return avatarPreviewMarkup(parts).replace('<svg','<svg aria-hidden="true"');
+ };
+ container.innerHTML=`
+ <style>
+ #avatarStudio{color:#f4f1ec}#avatarStudio .avTop{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:18px;align-items:center;background:linear-gradient(135deg,#252932,#171a20);border:1px solid #424956;border-radius:18px;padding:15px;margin:12px 0 16px}
+ #avatarStudio .avHero{background:#d9d9d9;border-radius:14px;min-height:180px;display:grid;place-items:center;overflow:hidden}
+ #avatarStudio .avHero svg{width:100%;max-width:220px;height:190px}
+ #avatarStudio .avTabs{display:flex;gap:7px;overflow-x:auto;padding:5px 0 12px}
+ #avatarStudio .avTab{flex:0 0 auto;border:1px solid #505866;background:#252a33;color:#dce2ea;border-radius:12px;padding:10px 13px;font-weight:800}
+ #avatarStudio .avTab.active{background:#1d6d76;border-color:#57d7d4;color:white}
+ #avatarStudio .avGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+ #avatarStudio .avTile{border:2px solid #3a414c;background:#20252d;border-radius:14px;padding:7px;color:#f4f1ec;min-width:0;text-align:center}
+ #avatarStudio .avTile.selected{border-color:#55d9d1;background:#26383c;box-shadow:0 0 0 2px #55d9d133}
+ #avatarStudio .avThumb{height:105px;background:#d8d8d8;border-radius:9px;display:grid;place-items:center;overflow:hidden}
+ #avatarStudio .avThumb svg{width:100%;height:100%;max-width:110px}
+ #avatarStudio .avTile b{display:block;font-size:12px;margin:7px 0 2px}
+ #avatarStudio .avSection{background:#1c2129;border:1px solid #39414d;border-radius:15px;padding:13px;margin:14px 0}
+ #avatarStudio .avSwatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin-top:9px}
+ #avatarStudio .avSwatch{height:39px;border-radius:10px;border:2px solid #68717d;overflow:hidden;padding:0}
+ #avatarStudio .avSwatch input{width:100%;height:100%;border:0;padding:0;background:none}
+ #avatarStudio .avRange{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:10px 0}
+ #avatarStudio input[type=range]{grid-column:1/-1;width:100%;accent-color:#4bcac5}
+ #avatarStudio .avRange small{color:#aab4c1}
+ @media(max-width:560px){#avatarStudio .avTop{grid-template-columns:1fr}#avatarStudio .avHero{min-height:145px}#avatarStudio .avHero svg{height:150px}#avatarStudio .avGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+ </style>
+ <div id="avatarStudio">
+  <h1>CREA TU AVATAR</h1><div class="sub">Un personaje que se siente tuyo. Cada pieza tiene su propia ilustración.</div>
+  <div class="avTop"><div class="avHero" id="avHeroPreview">${avatarPreviewMarkup()}</div><div><h2 style="margin:0 0 8px">Tu personaje</h2><p class="small">Combina rasgos, peinados, ropa y accesorios. Lo esencial es gratis; los objetos especiales se desbloquean en la tienda.</p><button id="avRandom" type="button">🎲 Sorpréndeme</button></div></div>
+  <nav class="avTabs" id="avTabs"></nav>
+  <div class="avSection"><h3 id="avCategoryTitle">FORMAS DE ROSTRO</h3><div class="avGrid" id="avTiles"></div></div>
+  <div class="avSection"><h3>🎨 PALETA DE COLOR</h3><p class="small">Tonos libres y una selección rápida de colores.</p><div id="avColors"></div></div>
+  <div class="avSection"><h3>📐 POSICIÓN Y PROPORCIONES</h3><p class="small">Ajusta los rasgos como en un editor Mii.</p><div id="avSliders"></div></div>
+  <div class="screenActions"><button id="avatarCreatorDone">GUARDAR Y VOLVER</button></div>
+ </div>`;
+ const tabs=container.querySelector('#avTabs'),tiles=container.querySelector('#avTiles');
+ const drawTabs=()=>{tabs.innerHTML='';groups.forEach(([key,label])=>{const b=document.createElement('button');b.className='avTab'+(activeCategory===key?' active':'');b.textContent=label;b.onclick=()=>{activeCategory=key;drawTabs();drawTiles()};tabs.appendChild(b)})};
+ const drawTiles=()=>{
+  const category=activeCategory==='brows'?'face':activeCategory;
+  container.querySelector('#avCategoryTitle').textContent=activeCategory==='brows'?'OJOS Y EXPRESIÓN':labels[category];
+  tiles.innerHTML='';
+  if(activeCategory==='brows'){
+   [['eyes','Ojos clásicos'],['eyes','Ojos grandes'],['eyes','Ojos tranquilos'],['eyes','Ojos expresivos']].forEach(([v,n],i)=>{const b=document.createElement('button');b.className='avTile'+(i===0?' selected':'');b.innerHTML='<div class="avThumb">👀</div><b>'+n+'</b>';b.onclick=()=>{adjustments.eyeGap=[0,3,-2,1][i];adjustments.eyeY=[0,-2,2,-1][i];drawSliders()};tiles.appendChild(b)});return;
+  }
+  let items=allItems(category);
+  if(!items.length)items=[{partValue:'none',name:'Ninguno'}];
+  items.forEach(it=>{
+   const b=document.createElement('button');b.type='button';b.className='avTile'+(avatarParts[category]===it.partValue?' selected':'');
+   b.innerHTML='<div class="avThumb">'+thumb(category,it.partValue)+'</div><b>'+it.name+'</b><small>'+(it.cost>0?'Exclusivo':'Gratis')+'</small>';
+   b.onclick=()=>{avatarParts[category]=it.partValue;ownedAvatarParts[category]=ownedAvatarParts[category]||[];if(!ownedAvatarParts[category].includes(it.partValue))ownedAvatarParts[category].push(it.partValue);saveCareer();refreshPreview();drawTiles()};
+   tiles.appendChild(b);
+  });
+ };
+ const refreshPreview=()=>{const hero=container.querySelector('#avHeroPreview');hero.innerHTML=avatarPreviewMarkup()};
+ const colorPalette=['#171717','#ffffff','#f1c7a5','#9b5738','#63351f','#d9a27e','#f3d6b8','#e5b48d','#e4b52f','#f06b36','#d83f58','#9e4b91','#744bc2','#3559b8','#3b9bd1','#48b9a0','#4f9b47','#8baf42','#78634f','#aeb6c1','#e8a9bd','#75d5d0'];
+ const colors=container.querySelector('#avColors');
+ colorRows.forEach(([key,label])=>{
+  const wrap=document.createElement('div');wrap.style.margin='13px 0';wrap.innerHTML='<b>'+label+'</b><div class="avSwatches"></div>';
+  const sw=wrap.querySelector('.avSwatches');
+  colorPalette.forEach(c=>{const btn=document.createElement('button');btn.className='avSwatch';btn.style.background=c;btn.title=c;btn.onclick=()=>{avatarColors[key]=c;refreshPreview();wrap.querySelector('input').value=c};sw.appendChild(btn)});
+  const custom=document.createElement('input');custom.type='color';custom.value=avatarColors[key]||'#ffffff';custom.style.cssText='width:100%;height:34px;margin-top:8px';custom.oninput=()=>{avatarColors[key]=custom.value;refreshPreview()};wrap.appendChild(custom);colors.appendChild(wrap);
  });
- const colors=container.querySelector('#avatarColorGrid');
- colorRows.forEach(([key,label])=>{const wrap=document.createElement('label');wrap.className='shopItem';wrap.innerHTML='<span>'+label+'</span><input type="color" data-avatar-color="'+key+'" value="'+(avatarColors[key]||'#ffffff')+'" style="width:100%;height:42px;margin-top:8px;background:#17161c;border:1px solid #777;border-radius:8px">';colors.appendChild(wrap)});
- container.querySelectorAll('[data-avatar-part]').forEach(el=>el.onchange=()=>{const category=el.dataset.avatarPart,value=el.value;avatarParts[category]=value;ownedAvatarParts[category]=ownedAvatarParts[category]||[];if(!ownedAvatarParts[category].includes(value))ownedAvatarParts[category].push(value);saveCareer();renderAvatarCreator(container)});
- container.querySelectorAll('[data-avatar-color]').forEach(el=>el.oninput=()=>{avatarColors[el.dataset.avatarColor]=el.value;const preview=container.querySelector('.shopPreviewBar');if(preview)preview.innerHTML=avatarPreviewMarkup()+'<div><b>Tu personaje</b><p>Todo lo básico es gratis. Las piezas especiales se consiguen en la tienda.</p></div>'});
+ const sliderDefs=[['faceX','Rostro: izquierda / derecha',-5,5],['faceY','Rostro: arriba / abajo',-5,5],['eyeGap','Separación de ojos',-4,6],['eyeY','Altura de ojos',-5,5],['mouthY','Altura de boca',-5,5]];
+ const sliderBox=container.querySelector('#avSliders');
+ function drawSliders(){sliderBox.innerHTML='';sliderDefs.forEach(([key,label,min,max])=>{const row=document.createElement('label');row.className='avRange';row.innerHTML='<span>'+label+'</span><small>'+((adjustments[key]||0)>0?'+':'')+(adjustments[key]||0)+'</small>';const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=1;input.value=adjustments[key]||0;input.oninput=()=>{adjustments[key]=+input.value;row.querySelector('small').textContent=(adjustments[key]>0?'+':'')+adjustments[key];refreshPreview()};row.appendChild(input);sliderBox.appendChild(row)})}
+ drawTabs();drawTiles();drawSliders();
+ container.querySelector('#avRandom').onclick=()=>{['head','hair','shirt'].forEach(cat=>{const opts=allItems(cat);if(opts.length)avatarParts[cat]=opts[Math.floor(Math.random()*opts.length)].partValue});const palette=colorPalette;avatarColors.skin=palette[Math.floor(Math.random()*palette.length)];avatarColors.hair=palette[Math.floor(Math.random()*palette.length)];avatarColors.shirt=palette[Math.floor(Math.random()*palette.length)];refreshPreview();drawTabs();drawTiles()};
  container.querySelector('#avatarCreatorDone').onclick=()=>{saveCareer();renderShop()};
 }
 function renderShop(){
@@ -278,7 +348,7 @@ function openShop(){if(!active||document.getElementById('overlay').style.display
 function closeShop(){document.getElementById('shopPanel').style.display='none';if(shopReturn==='profile'){showCommunity('profile');return;}if(shopReturn==='menu'){buildMenu();return;}if(shopReturn==='fight'&&document.getElementById('overlay').style.display==='none'&&!ended){active=true;document.getElementById('touchControls').style.display=deviceMode==='mobile'?'block':'none';last=performance.now();loopToken++;requestAnimationFrame(n=>loop(n,loopToken))}}
 document.getElementById('shopBtn').onclick=openShop;
 
-function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,avatarParts:{...avatarParts},avatarColors:{...avatarColors},ownedAvatarParts:{head:ownedAvatarParts.head.slice(),hair:ownedAvatarParts.hair.slice(),shirt:ownedAvatarParts.shirt.slice(),mask:ownedAvatarParts.mask.slice(),cape:ownedAvatarParts.cape.slice(),jacket:ownedAvatarParts.jacket.slice()},upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements},redeemedCodes:Array.isArray(career.redeemedCodes)?career.redeemedCodes.slice():[],konamiClaimed:!!career.konamiClaimed,minigames:{...career.minigames}},musicOn,sfxOn}}
+function saveSnapshot(){return {version:4,gold,owned:owned.slice(),ownedSkins:ownedSkins.slice(),equippedSkin,ownedSupers:ownedSupers.slice(),activeSuper,avatarParts:{...avatarParts},avatarColors:{...avatarColors},avatarAdjustments:{...(window.avatarAdjustments||{faceX:0,faceY:0,eyeGap:0,eyeY:0,mouthY:0})},ownedAvatarParts:{head:ownedAvatarParts.head.slice(),hair:ownedAvatarParts.hair.slice(),shirt:ownedAvatarParts.shirt.slice(),mask:ownedAvatarParts.mask.slice(),cape:ownedAvatarParts.cape.slice(),jacket:ownedAvatarParts.jacket.slice()},upgrades:{...upgrades},bestScores:{...bestScores},career:{wins:{...career.wins},bossRecords:{...career.bossRecords},noDamage:{...career.noDamage},fastestTimes:{...career.fastestTimes},achievements:{...career.achievements},redeemedCodes:Array.isArray(career.redeemedCodes)?career.redeemedCodes.slice():[],konamiClaimed:!!career.konamiClaimed,minigames:{...career.minigames}},musicOn,sfxOn}}
 function buildRankingStats(){
  const mg=career.minigames||{},wins=career.wins||{},bossWins=Object.values(wins).filter(Boolean).length;
  const difficultyWins=[0,1,2].reduce((n,m)=>n+Object.keys(wins).filter(k=>k.endsWith('-'+m)&&wins[k]).length,0);
