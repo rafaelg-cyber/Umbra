@@ -691,7 +691,7 @@ async function launchDuel(id){
  document.getElementById('duelAttack').onclick=duelAttack;
  document.getElementById('duelDash').onclick=duelDash;
  const c=document.getElementById('duelCanvas');c.addEventListener('pointerdown',e=>{if(e.target===c){const r=c.getBoundingClientRect();duelActive.me.face=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);duelAttack()}});
- duelKeys={};duelKeyDown=e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){duelKeys[k]=true;if(k===' ')duelAttack();if(k==='shift')duelDash();e.preventDefault()}};duelKeyUp=e=>{duelKeys[e.key.toLowerCase()]=false};addEventListener('keydown',duelKeyDown);addEventListener('keyup',duelKeyUp);
+ duelKeys={};duelKeyDown=e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift'].includes(k)){duelKeys[k]=true;if(k===' ')duelAttack();if(k==='shift')duelDash();e.preventDefault()}};duelKeyUp=e=>{duelKeys[e.key.toLowerCase()]=false};addEventListener('keydown',duelKeyDown);addEventListener('keyup',duelKeyUp);
  duelActive.started=true;document.getElementById('duelStatus').textContent='¡COMBATE! · PRIMERO EN AGOTAR LOS 5 PUNTOS DE VIDA PIERDE';
  duelFrame=requestAnimationFrame(duelLoop);
  duelPollTimer=setInterval(pollDuel,140);
@@ -703,7 +703,7 @@ function duelBlocked(x,y){return DUEL_COVERS.some(o=>x>o.x-o.w/2-.025&&x<o.x+o.w
 function duelLoop(now){
  if(!duelActive||duelActive.finished)return;
  const d=duelActive,dt=Math.min(.04,(now-d.lastTick)/1000);d.lastTick=now;
- let mx=(duelKeys.d||duelKeys.arrowright?1:0)-(duelKeys.a||duelKeys.arrowleft?1:0),my=(duelKeys.s||duelKeys.arrowdown?1:0)-(duelKeys.w||duelKeys.arrowup?1:0),l=Math.hypot(mx,my)||1;
+ if(duelKeys.shift)duelDash();let mx=(duelKeys.d||duelKeys.arrowright?1:0)-(duelKeys.a||duelKeys.arrowleft?1:0),my=(duelKeys.s||duelKeys.arrowdown?1:0)-(duelKeys.w||duelKeys.arrowup?1:0),l=Math.hypot(mx,my)||1;
  if(mx||my)d.me.face=Math.atan2(my,mx);
  const speed=d.me.dash_time>Date.now()?1.9:.62,nx=clamp(d.me.x+mx/l*speed*dt,.055,.945),ny=clamp(d.me.y+my/l*speed*dt,.08,.92);
  if(!duelBlocked(nx,ny)){d.me.x=nx;d.me.y=ny}
@@ -720,10 +720,10 @@ async function pollDuel(){
  const d=duelActive;if(!d||d.finished)return;
  const {data:match}=await supabaseClient.from('duel_challenges').select('status').eq('id',d.id).maybeSingle();
  if(!match||match.status==='cancelled'||match.status==='rejected'){leaveDuel(false);return}
- if(match.status==='finished'){d.finished=true;document.getElementById('duelStatus').textContent='EL DUELO HA TERMINADO';return}
  const {data}=await supabaseClient.from('duel_states').select('x,y,hp,face,attack_seq,updated_at').eq('duel_id',d.id).eq('user_id',d.opponentId).maybeSingle();
  if(data){d.them={...d.them,...data};document.getElementById('duelThem').textContent=d.opponentName+' · '+'♥'.repeat(Math.max(0,data.hp))+'♡'.repeat(Math.max(0,5-data.hp));}
  document.getElementById('duelMe').textContent='TÚ · '+'♥'.repeat(d.me.hp)+'♡'.repeat(5-d.me.hp);
+ if(match.status==='finished'){finishDuel(!!data&&data.hp<=0);return}
 }
 function drawDuelArena(){
  const c=document.getElementById('duelCanvas');if(!c||!duelActive)return;const r=c.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2),w=Math.max(1,r.width),h=Math.max(1,r.height);if(c.width!==Math.round(w*ratio)||c.height!==Math.round(h*ratio)){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}const g=c.getContext('2d');g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
