@@ -531,16 +531,22 @@ async function showCommunity(section='ranking'){
   if(box)box.textContent='No se pudo cargar la comunidad: '+(e.message||e);
  }
 }
-async function renderCommunityRanking(){
+async function renderCommunityRanking(offset=0){
  const box=document.getElementById('communityContent');if(!box)return;
- box.innerHTML='Cargando clasificación...';
- const {data,error}=await supabaseClient.from('player_rankings').select('user_id,total_wins,total_gold,updated_at').order('total_wins',{ascending:false}).order('total_gold',{ascending:false}).limit(50);
+ if(offset===0)box.innerHTML='Cargando clasificación...';
+ const pageSize=50;
+ const {data,error}=await supabaseClient.from('player_rankings').select('user_id,total_wins,total_gold,updated_at').order('total_wins',{ascending:false}).order('total_gold',{ascending:false}).order('user_id',{ascending:true}).range(offset,offset+pageSize-1);
  if(error){box.textContent='Error al cargar el ranking: '+error.message;return;}
- const ids=(data||[]).map(x=>x.user_id);
- let profiles=[];
+ const rows=data||[],ids=rows.map(x=>x.user_id);let profiles=[];
  if(ids.length){const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',ids);if(p.error){box.textContent=p.error.message;return;}profiles=p.data||[];}
  const names=Object.fromEntries(profiles.map(p=>[p.user_id,p.display_name]));
- box.innerHTML='<h3>🏆 CLASIFICACIÓN MUNDIAL</h3>'+(data||[]).map((r,i)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:9px;border-bottom:1px solid #625c66;text-align:left"><b>#${i+1} · ${escapeHtml(names[r.user_id]||'Viajero')}</b><span>${r.total_wins} victorias · ${r.total_gold} ✦</span></div>`).join('')||'<p>Aún no hay jugadores clasificados.</p>';
+ if(offset===0)box.innerHTML='<h3>🏆 CLASIFICACIÓN MUNDIAL</h3><div id="rankingRows"></div><p id="rankingStatus" class="small"></p><button id="rankingMore" class="secondaryAction">CARGAR MÁS JUGADORES</button>';
+ const list=box.querySelector('#rankingRows');if(!list)return;
+ list.insertAdjacentHTML('beforeend',rows.map((r,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:9px;border-bottom:1px solid #625c66;text-align:left"><b>#'+(offset+i+1)+' · '+escapeHtml(names[r.user_id]||'Viajero')+'</b><span>'+r.total_wins+' victorias · '+r.total_gold+' ✦</span></div>').join(''));
+ const status=box.querySelector('#rankingStatus');if(status)status.textContent='Mostrando '+Math.min(offset+rows.length,offset+pageSize)+' jugadores de esta clasificación. Puedes seguir cargando.';
+ const more=box.querySelector('#rankingMore');
+ if(rows.length<pageSize){if(more)more.style.display='none';if(status)status.textContent=offset+rows.length?'Se han mostrado todos los jugadores disponibles.':'Aún no hay jugadores clasificados.'}
+ else if(more){more.style.display='inline-block';more.onclick=()=>{more.disabled=true;more.textContent='CARGANDO...';renderCommunityRanking(offset+pageSize)}}
 }
 async function renderCommunityFriends(){
  const box=document.getElementById('communityContent');if(!box)return;
@@ -1444,12 +1450,14 @@ function showAuth(view='login',withBack=true,message=''){
    const user=authResult.data.user,session=authResult.data.session;
    if(!user||!session)throw new Error('No se pudo iniciar la sesión. Confirma tu correo e inténtalo de nuevo.');
    currentUser=email;cloudUserId=user.id;cloudSaveReady=false;
-   await ensureCommunityProfile();
+   let accountNotice='';
+   try{await ensureCommunityProfile()}catch(profileError){console.warn('Perfil de comunidad pendiente:',profileError);accountNotice='Tu cuenta se creó correctamente. El perfil de comunidad se terminará de preparar al entrar en Comunidad.'}
    const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
-   if(loadError)throw loadError;
-   if(remoteSave&&remoteSave.save_data){applySaveData(remoteSave.save_data)}
+   if(loadError){console.warn('No se pudo cargar el guardado en este momento:',loadError);accountNotice+=' No se pudo sincronizar el guardado ahora.'}
+   else if(remoteSave&&remoteSave.save_data){applySaveData(remoteSave.save_data)}
    cloudSaveReady=true;saveCareer();
    panel.className='panel';document.body.classList.toggle('mobile-mode',deviceMode==='mobile');buildMenu();
+   if(accountNotice)msg(accountNotice);
   }catch(e){
    const authMessage=String(e.message||'');
    feedback.textContent=/rate limit|email rate exceeded|too many requests/i.test(authMessage)
