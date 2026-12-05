@@ -362,9 +362,9 @@ function buildMenu(){
  miniMode=false;trainingMode=false;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  const wins=Object.keys(career.wins).filter(k=>career.wins[k]).length;
- panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle" style="font-size:clamp(48px,9vw,78px)">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><p class="intro">Tu refugio entre combates. Revisa tu progreso, personaliza tu avatar y explora todo lo que ofrece UMBRA.</p><div class="profileStrip"><span>✦ ${gold} ORO</span><span>🏅 ${Object.keys(career.achievements).length} LOGROS</span><span>⚔ ${wins} VICTORIAS</span></div><div class="homeActions"><button id="mainPlay" class="primaryAction">JUGAR</button><button id="mainShop" class="secondaryAction">TIENDA</button></div><div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="tutorialBtn">🎓 APRENDER</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button></div><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')} · UMBRA 1.5</p><p class="small">HECHO POR RAFAEL GUARÍN</p>`;
+ panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle" style="font-size:clamp(48px,9vw,78px)">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><p class="intro">Tu refugio entre combates. Revisa tu progreso, personaliza tu avatar y explora todo lo que ofrece UMBRA.</p><div class="profileStrip"><span>✦ ${gold} ORO</span><span>🏅 ${Object.keys(career.achievements).length} LOGROS</span><span>⚔ ${wins} VICTORIAS</span></div><div class="homeActions"><button id="mainPlay" class="primaryAction">JUGAR</button><button id="mainShop" class="secondaryAction">TIENDA</button></div><div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="tutorialBtn">🎓 APRENDER</button><button id="achievementsBtn">🏅 LOGROS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button><button id="mainAnimation">▶ ANIMACIÓN</button><button id="mainLore">📜 LORE</button></div><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')} · GRAN 2.0</p><p class="small">HECHO POR RAFAEL GUARÍN</p>`;
  panel.querySelector('#mainPlay').onclick=showPlayMenu;panel.querySelector('#mainShop').onclick=()=>{shopReturn='menu';shopTab='mejoras';document.getElementById('shopPanel').style.display='flex';renderShop()};
- panel.querySelector('#bestiaryBtn').onclick=showBestiary;panel.querySelector('#tutorialBtn').onclick=showTutorial;panel.querySelector('#achievementsBtn').onclick=showAchievements;panel.querySelector('#saveManagerBtn').onclick=showSaveManager;panel.querySelector('#socialBtn').onclick=showCommunity;
+ panel.querySelector('#bestiaryBtn').onclick=showBestiary;panel.querySelector('#tutorialBtn').onclick=showTutorial;panel.querySelector('#achievementsBtn').onclick=showAchievements;panel.querySelector('#saveManagerBtn').onclick=showSaveManager;panel.querySelector('#socialBtn').onclick=showCommunity;panel.querySelector('#mainAnimation').onclick=showIntro;panel.querySelector('#mainLore').onclick=showLore;
  document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('overlay').style.display='flex';
 }
 
@@ -658,7 +658,6 @@ async function renderCommunityFriends(){
   };
   await loadPage(0,false);
  };
- await loadDuelInvites();
  const {data:req,error:reqError}=await supabaseClient.from('friend_requests').select('id,from_user,to_user,status').eq('to_user',cloudUserId).eq('status','pending');
  const incoming=box.querySelector('#incomingRequests');
  if(reqError)incoming.textContent=reqError.message;
