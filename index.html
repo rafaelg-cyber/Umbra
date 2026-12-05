@@ -1059,6 +1059,9 @@ function cycleWeapon(direction){for(let n=1;n<=weapons.length;n++){const i=(play
 function startFight(){
  shieldInFlight=false;mode=+(document.querySelector('#difficulty')?.value??mode);chosenWeapon=+(document.querySelector('#weapon')?.value??chosenWeapon);if(!owned[chosenWeapon])chosenWeapon=0;let d=defs[selected],scale=[.78,1,1.34][mode];fightStats={started:performance.now(),damageTaken:0,dodges:0,hits:0,shots:0};
  boss={...d,x:arena.x,y:arena.y-arena.ry*.48,r:['beast','devourer'].includes(d.id)?39:34,hp:Math.round(d.hp*scale),max:Math.round(d.hp*scale),speed:d.speed*[.88,1,1.12][mode],damage:d.damage*[.72,1,1.35][mode],state:'idle',timer:1.1,phase:0,hit:0,face:0,attackNo:0,chargeX:0,chargeY:0,tele:0,orbit:0,adds:0,parts:[],blinkX:0,blinkY:0,portalX:0,portalY:0,curseX:0,curseY:0,markPoints:[],rootPoints:[],bloomPoints:[],thornPoints:[],minePoints:[],inkPoints:[]};
+ if(d.id==='blockcrab')setArena();
+ if(d.id==='kitten'){boss.catTimer=40;boss.transformed=false;boss.r=19;}
+ if(d.id==='enigmask'){boss.puzzleIndex=0;boss.puzzleClock=1;boss.finalPhase=false;}
  if(d.id==='mantis'){
   const each=boss.max/3,spots=[[-88,-35],[0,-92],[88,-35]];
   boss.parts=spots.map((p,i)=>({id:i+1,role:i,state:'stalk',x:arena.x+p[0],y:arena.y+p[1],r:20,hp:each,max:each,speed:boss.speed*[1.02,.92,1.10][i],damage:boss.damage,face:Math.PI/2,timer:[1.15,.75,1.65][i],contactCD:0,hit:0,chargeX:0,chargeY:0,alive:true,orbit:i*TAU/3}));
@@ -1614,7 +1617,7 @@ function update(dt){
     if(target){p.hitIds.push(String(target.id??(target.shieldUid||(target.shieldUid='shield-'+Math.random()))));if(miniMode){target.hp-=20;target.hit=.2;miniState.hits=(miniState.hits||0)+1;if(target.hp<=0){target.life=0;miniState.kills++;miniState.score+=miniGame==='hunter'?1:2;burst(target.x,target.y,12,130)}}else if(minions.includes(target))damageMinion(target,35);else hitBoss(35,Math.atan2(p.vy,p.vx),target);p.phase='chain';p.chainClock=.12;burst(p.x,p.y,12,130)}
     if(p.phase==='out'&&(p.life<=0||!inside(p.x,p.y,0)||Math.hypot(p.x-p.originX,p.y-p.originY)>500))p.phase='return';
    }else if(p.phase==='chain'){
-    p.chainClock-=dt;if(p.chainClock<=0){const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):[...getBossTargets(),...minions.filter(m=>m.hp>0)];const target=targets.find(e=>!p.hitIds.includes(String(e.id??e))&&Math.hypot(e.x-p.x,e.y-p.y)<190);if(target){const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*610;p.vy=dy/d*610;p.phase='out';p.chainClock=.1}else p.phase='return'}
+    p.chainClock-=dt;if(p.chainClock<=0){const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):[...getBossTargets(),...minions.filter(m=>m.hp>0)];const target=targets.find(e=>!p.hitIds.includes(String(e.id??e.shieldUid??e))&&Math.hypot(e.x-p.x,e.y-p.y)<190);if(target){const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*610;p.vy=dy/d*610;p.phase='out';p.chainClock=.1}else p.phase='return'}
    }else{
     const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*650;p.vy=dy/d*650;p.x+=p.vx*dt;p.y+=p.vy*dt;if(d<24||p.life<=0){p.life=0;shieldInFlight=false;player.cd=weapons[player.weapon].cd;msg('ESCUDO RECUPERADO')}
    }
