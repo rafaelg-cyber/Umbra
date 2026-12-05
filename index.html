@@ -552,15 +552,27 @@ async function renderCommunityFriends(){
  const box=document.getElementById('communityContent');if(!box)return;
  box.innerHTML='<h3>🤝 AMIGOS</h3><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
  box.querySelector('#friendSearchBtn').onclick=async()=>{
-  const q=box.querySelector('#friendSearch').value.trim();const out=box.querySelector('#friendSearchResults');
+  const q=box.querySelector('#friendSearch').value.trim(),out=box.querySelector('#friendSearchResults');
   if(q.length<3){out.textContent='Escribe al menos 3 caracteres.';return;}
-  const {data,error}=await supabaseClient.from('player_profiles').select('user_id,display_name').ilike('display_name','%'+q+'%').neq('user_id',cloudUserId).limit(10);
-  if(error){out.textContent=error.message;return;}
-  out.innerHTML=(data||[]).map(p=>`<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escapeHtml(p.display_name)}</b><button data-add="${p.user_id}">AÑADIR</button></div>`).join('')||'No encontramos jugadores con ese nombre.';
-  out.querySelectorAll('[data-add]').forEach(btn=>btn.onclick=async()=>{
-   const {error:e}=await supabaseClient.from('friend_requests').insert({from_user:cloudUserId,to_user:btn.dataset.add,status:'pending'});
-   if(e)alert(e.code==='23505'?'Ya enviaste una solicitud a este jugador.':e.message);else btn.textContent='ENVIADA';
-  });
+  out.innerHTML='<p>Buscando jugadores...</p>';
+  const pageSize=20;
+  const loadPage=async(offset,append)=>{
+   const {data,error}=await supabaseClient.from('player_profiles').select('user_id,display_name').ilike('display_name','%'+q+'%').neq('user_id',cloudUserId).order('display_name',{ascending:true}).range(offset,offset+pageSize-1);
+   if(error){out.textContent=error.message;return;}
+   const rows=data||[];
+   if(!append)out.innerHTML='';
+   const html=rows.map(p=>'<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+escapeHtml(p.display_name)+'</b><button data-add="'+p.user_id+'">AÑADIR</button></div>').join('');
+   if(html)out.insertAdjacentHTML('beforeend',html);
+   if(!append&&!rows.length)out.textContent='No encontramos jugadores con ese nombre.';
+   out.querySelectorAll('[data-add]').forEach(btn=>{if(btn.dataset.bound)return;btn.dataset.bound='1';btn.onclick=async()=>{
+    const {error:e}=await supabaseClient.from('friend_requests').insert({from_user:cloudUserId,to_user:btn.dataset.add,status:'pending'});
+    if(e)alert(e.code==='23505'?'Ya enviaste una solicitud a este jugador.':e.message);else btn.textContent='ENVIADA';
+   }});
+   let more=out.querySelector('#friendSearchMore');
+   if(!more){more=document.createElement('button');more.id='friendSearchMore';more.className='secondaryAction';more.textContent='CARGAR MÁS JUGADORES';out.appendChild(more)}
+   if(rows.length===pageSize){more.style.display='inline-block';more.disabled=false;more.onclick=()=>{more.disabled=true;more.textContent='CARGANDO...';loadPage(offset+pageSize,true)}}else more.style.display='none';
+  };
+  await loadPage(0,false);
  };
  const {data:req,error:reqError}=await supabaseClient.from('friend_requests').select('id,from_user,to_user,status').eq('to_user',cloudUserId).eq('status','pending');
  const incoming=box.querySelector('#incomingRequests');
