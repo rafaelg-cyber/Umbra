@@ -701,6 +701,7 @@ let duelKeyDown=null,duelKeyUp=null;
 function duelAttack(){if(!duelActive||duelActive.finished||duelActive.me.attack_cd>Date.now())return;duelActive.me.attack_cd=Date.now()+520;duelActive.me.attack_seq++;duelActive.me.attack_face=duelActive.me.face;duelActive.me.attack_flash=.2}
 function duelDash(){if(!duelActive||duelActive.finished||duelActive.me.dash_until>Date.now())return;duelActive.me.dash_until=Date.now()+900;duelActive.me.dash_time=Date.now()+180}
 function duelBlocked(x,y){return DUEL_COVERS.some(o=>x>o.x-o.w/2-.025&&x<o.x+o.w/2+.025&&y>o.y-o.h/2-.025&&y<o.y+o.h/2+.025)}
+function duelLineBlocked(x1,y1,x2,y2){for(let i=1;i<16;i++){const q=i/16;if(duelBlocked(x1+(x2-x1)*q,y1+(y2-y1)*q))return true}return false}
 function duelLoop(now){
  if(!duelActive||duelActive.finished)return;
  const d=duelActive,dt=Math.min(.04,(now-d.lastTick)/1000);d.lastTick=now;
@@ -710,7 +711,7 @@ function duelLoop(now){
  if(!duelBlocked(nx,ny)){d.me.x=nx;d.me.y=ny}
  if(d.me.attack_flash>0)d.me.attack_flash-=dt;
  const them=d.them,me=d.me;
- if(them.attack_seq!==d.lastThemAttack){d.lastThemAttack=them.attack_seq;const dx=me.x-them.x,dy=me.y-them.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(ang-them.face),Math.cos(ang-them.face));if(dist<.19&&Math.abs(diff)<.9&&me.dash_time<Date.now()){me.hp=Math.max(0,me.hp-1);document.getElementById('duelStatus').textContent='¡TE HAN ALCANZADO!';}}
+ if(them.attack_seq!==d.lastThemAttack){d.lastThemAttack=them.attack_seq;const dx=me.x-them.x,dy=me.y-them.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(ang-them.face),Math.cos(ang-them.face));if(dist<.19&&Math.abs(diff)<.9&&me.dash_time<Date.now()&&!duelLineBlocked(them.x,them.y,me.x,me.y)){me.hp=Math.max(0,me.hp-1);document.getElementById('duelStatus').textContent='¡TE HAN ALCANZADO!';}}
  if(me.attack_seq!==d.lastPushedAttack){d.lastPushedAttack=me.attack_seq;}
  if(now-d.lastPush>100){d.lastPush=now;supabaseClient.from('duel_states').upsert({duel_id:d.id,user_id:cloudUserId,x:me.x,y:me.y,hp:me.hp,face:me.face,attack_seq:me.attack_seq,updated_at:new Date().toISOString()},{onConflict:'duel_id,user_id'}).then(({error})=>{if(error)console.warn('Duel sync:',error.message)})}
  drawDuelArena();
