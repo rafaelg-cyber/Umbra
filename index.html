@@ -396,7 +396,7 @@ function finishMinigame(won){
 function showPlayMenu(){
  miniMode=false;trainingMode=false;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
- panel.innerHTML=`<h1>JUGAR</h1><div class="sub">Elige tu aventura</div><div class="deviceChoices"><div class="deviceCard" id="playMini"><span class="deviceIcon">🎮</span><strong>MINIJUEGOS</strong><p>Apartado en desarrollo</p></div><div class="deviceCard" id="playBoss"><span class="deviceIcon">☠</span><strong>JEFES</strong><p>Enfréntate a los guardianes de UMBRA</p></div></div><button id="playBack" class="secondaryAction">VOLVER AL MENÚ</button>`;
+ panel.innerHTML=`<h1>JUGAR</h1><div class="sub">Elige tu aventura</div><div class="deviceChoices"><div class="deviceCard" id="playMini"><span class="deviceIcon">🎮</span><strong>MINIJUEGOS</strong><p>Supervivencia, reflejos y precisión</p></div><div class="deviceCard" id="playBoss"><span class="deviceIcon">☠</span><strong>JEFES</strong><p>Enfréntate a los guardianes de UMBRA</p></div></div><button id="playBack" class="secondaryAction">VOLVER AL MENÚ</button>`;
  panel.querySelector('#playMini').onclick=showMinigames;
  panel.querySelector('#playBoss').onclick=showBossSelect;panel.querySelector('#playBack').onclick=buildMenu;document.getElementById('overlay').style.display='flex';
 }
@@ -1320,7 +1320,7 @@ async function hashPassword(password,salt){
  if(window.crypto&&crypto.subtle){const key=await crypto.subtle.importKey('raw',data,{name:'PBKDF2'},false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('UMBRA-PASSWORD-'+salt),iterations:90000,hash:'SHA-256'},key,256);return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('')}
  let h=2166136261;for(let round=0;round<12000;round++){for(let i=0;i<data.length;i++)h=Math.imul(h^data[i],16777619);h=Math.imul(h^round,16777619)}return (h>>>0).toString(16).padStart(8,'0')
 }
-function resetProgress(){gold=0;owned=[true,true,true,false,false,false,false];upgrades={damage:0,speed:0,heart:0};bestScores={};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{}};musicOn=true;sfxOn=true}
+function resetProgress(){gold=0;owned=[true,true,true,false,false,false,false];upgrades={damage:0,speed:0,heart:0};bestScores={};career={wins:{},bossRecords:{},noDamage:{},fastestTimes:{},achievements:{},minigames:{survivalBest:0,hazardBest:0,hunterBest:0,survivalRuns:0,hazardRuns:0,hunterRuns:0,hunterKills:0}};musicOn=true;sfxOn=true}
 function showHome(){
  active=false;ended=false;document.body.classList.remove('mobile-mode');document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
  const panel=document.getElementById('panel');panel.className='panel homePanel';
