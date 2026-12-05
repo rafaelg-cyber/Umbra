@@ -190,7 +190,7 @@ const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
 let friendChatChannel=null,friendChatPeer=null;
 const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let supabaseClient=null;try{if(window.supabase&&typeof window.supabase.createClient==='function')supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)}catch(e){console.warn('Nube no disponible; UMBRA seguirá en modo local:',e)}
 let W=innerWidth,H=innerHeight,DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);setArena()}
 addEventListener('resize',resize);
@@ -403,7 +403,7 @@ function buildRankingStats(){
  return {user_id:cloudUserId,total_wins:bossWins,total_gold:goldBalance,ranking_score:rankingScore,boss_wins:bossWins,difficulty_wins:difficultyWins,achievement_count:achievementCount,minigame_runs:minigameRuns,minigame_score:minigameScore,gold_balance:goldBalance,updated_at:new Date().toISOString()};
 }
 async function syncCommunityRanking(){
- if(!cloudUserId||!cloudSaveReady)return;
+ if(!supabaseClient||!cloudUserId||!cloudSaveReady)return;
  const stats=buildRankingStats();
  const {error}=await supabaseClient.from('player_rankings').upsert(stats,{onConflict:'user_id'});
  if(error)console.warn('No se pudo actualizar el ranking global:',error.message);
@@ -413,7 +413,7 @@ function saveCareer(){
   const snapshot=JSON.stringify(saveSnapshot());
   if(currentUser){localStorage.setItem('umbra_account_save_'+normalizeUsername(currentUser),snapshot)}
   else{localStorage.setItem(SAVE_KEY,snapshot)}
-  if(cloudUserId&&cloudSaveReady){
+  if(supabaseClient&&cloudUserId&&cloudSaveReady){
    if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
    const userId=cloudUserId,saveData=JSON.parse(snapshot);
    cloudSaveTimer=setTimeout(async()=>{
@@ -1059,7 +1059,7 @@ function cycleWeapon(direction){for(let n=1;n<=weapons.length;n++){const i=(play
 function startFight(){
  shieldInFlight=false;mode=+(document.querySelector('#difficulty')?.value??mode);chosenWeapon=+(document.querySelector('#weapon')?.value??chosenWeapon);if(!owned[chosenWeapon])chosenWeapon=0;let d=defs[selected],scale=[.78,1,1.34][mode];fightStats={started:performance.now(),damageTaken:0,dodges:0,hits:0,shots:0};
  boss={...d,x:arena.x,y:arena.y-arena.ry*.48,r:['beast','devourer'].includes(d.id)?39:34,hp:Math.round(d.hp*scale),max:Math.round(d.hp*scale),speed:d.speed*[.88,1,1.12][mode],damage:d.damage*[.72,1,1.35][mode],state:'idle',timer:1.1,phase:0,hit:0,face:0,attackNo:0,chargeX:0,chargeY:0,tele:0,orbit:0,adds:0,parts:[],blinkX:0,blinkY:0,portalX:0,portalY:0,curseX:0,curseY:0,markPoints:[],rootPoints:[],bloomPoints:[],thornPoints:[],minePoints:[],inkPoints:[]};
- if(d.id==='blockcrab')setArena();
+ if(d.id==='blockcrab'){setArena();boss.x=arena.x;boss.y=arena.y-arena.ry*.42;boss.r=37;}
  if(d.id==='kitten'){boss.catTimer=40;boss.transformed=false;boss.r=19;}
  if(d.id==='enigmask'){boss.puzzleIndex=0;boss.puzzleClock=1;boss.finalPhase=false;}
  if(d.id==='mantis'){
@@ -1072,6 +1072,7 @@ function startFight(){
 }
 function makeStage(){
  let n=boss.id;
+ if(n==='blockyard'){obstacles=[];for(let i=0;i<4;i++){const side=i%2?1:-1,axis=i<2?'x':'y';obstacles.push({x:arena.x+(axis==='x'?side*arena.rx*.55:0),y:arena.y+(axis==='y'?side*arena.ry*.55:0),r:18,type:'block'})}}
  if(n==='ender'){for(let i=0;i<4;i++){let a=i*TAU/4+Math.PI/4;crystals.push({x:arena.x+Math.cos(a)*arena.rx*.56,y:arena.y+Math.sin(a)*arena.ry*.56,r:17,hp:95,max:95,alive:true})}}
  if(n==='crypt'){obstacles=[{x:arena.x-arena.rx*.48,y:arena.y-arena.ry*.05,r:25,type:'pillar'},{x:arena.x+arena.rx*.48,y:arena.y-arena.ry*.05,r:25,type:'pillar'},{x:arena.x,y:arena.y+arena.ry*.25,r:20,type:'tomb'}]}
  if(n==='chapel'){obstacles=[{x:arena.x-arena.rx*.48,y:arena.y-arena.ry*.34,r:19,type:'bell'},{x:arena.x+arena.rx*.48,y:arena.y-arena.ry*.34,r:19,type:'bell'}];for(let i=0;i<4;i++)hazards.push({x:arena.x+Math.cos(i*Math.PI/2)*arena.rx*.52,y:arena.y+Math.sin(i*Math.PI/2)*arena.ry*.52,r:32,life:999,kind:'rune',phase:i})}
@@ -1083,6 +1084,7 @@ function makeStage(){
  if(n==='library'){for(let i=0;i<4;i++){obstacles.push({x:arena.x+(i-1.5)*arena.rx*.24,y:arena.y-arena.ry*.25,r:18,type:'pillar'},{x:arena.x+(i-1.5)*arena.rx*.24,y:arena.y+arena.ry*.25,r:18,type:'pillar'})}}
 }
 function inside(x,y,r=0){let dx=(x-arena.x)/(arena.rx-r),dy=(y-arena.y)/(arena.ry-r);return dx*dx+dy*dy<=1}
+function confineSquare(o){const pad=(o.r||0)+18,left=arena.x-arena.rx+pad,right=arena.x+arena.rx-pad,top=arena.y-arena.ry+pad,bottom=arena.y+arena.ry-pad;let hit=false;if(o.x<left){o.x=left;hit=true}else if(o.x>right){o.x=right;hit=true}if(o.y<top){o.y=top;hit=true}else if(o.y>bottom){o.y=bottom;hit=true}return hit}
 function confine(o){let rrX=Math.max(24,arena.rx-(o.r||0)-17),rrY=Math.max(24,arena.ry-(o.r||0)-17),dx=o.x-arena.x,dy=o.y-arena.y,q=Math.sqrt((dx/rrX)**2+(dy/rrY)**2);if(q>=.985){let nx=dx/(rrX*rrX),ny=dy/(rrY*rrY),nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;o.x=arena.x+dx/q*.982;o.y=arena.y+dy/q*.982;if('vx'in o){let outward=o.vx*nx+o.vy*ny;if(outward>0){o.vx-=outward*nx*1.35;o.vy-=outward*ny*1.35}}return true}return false}
 function keepInside(o){for(let i=0;i<3;i++){collideObstacles(o);confine(o)}if(!inside(o.x,o.y,(o.r||0)+17)){let dx=o.x-arena.x,dy=o.y-arena.y,q=Math.sqrt((dx/Math.max(1,arena.rx-(o.r||0)-18))**2+(dy/Math.max(1,arena.ry-(o.r||0)-18))**2)||1;o.x=arena.x+dx/q*.97;o.y=arena.y+dy/q*.97}}
 function collideObstacles(o){for(let s of obstacles){let dx=o.x-s.x,dy=o.y-s.y,d=Math.hypot(dx,dy)||1,min=o.r+s.r+2;if(d<min){o.x=s.x+dx/d*min;o.y=s.y+dy/d*min;return s}}return null}
@@ -1221,7 +1223,10 @@ function drawBossTelegraphs(){
   return;
  }
  const lineFull=(axis,x,y,w)=>axis==='horizontal'?drawWarningLine(arena.x-arena.rx*.82,y,arena.x+arena.rx*.82,y,w,'CORTE HORIZONTAL',remaining,c):drawWarningLine(x,arena.y-arena.ry*.82,x,arena.y+arena.ry*.82,w,'CORTE VERTICAL',remaining,c);
- if(boss.id==='knight'){
+ if(boss.id==='kitten'&&!boss.transformed){if(state==='pounceWind')drawWarningLine(boss.x,boss.y,boss.x+boss.chargeX*220,boss.y+boss.chargeY*220,26,'ZARPAZO DEL GATITO',remaining,c);else if(state==='swipeWind')drawWarningCircle(boss.x,boss.y,88,'RASGUÑO',remaining,c);}
+ else if(boss.id==='kitten'&&boss.transformed){if(state==='beamWind')drawWarningLine(boss.x,boss.y,boss.x+Math.cos(boss.beamA)*Math.max(arena.rx,arena.ry)*1.7,boss.y+Math.sin(boss.beamA)*Math.max(arena.rx,arena.ry)*1.7,42,'HIPERRAYO AZUL',remaining,c);else if(state==='slamWind')drawWarningCircle(boss.targetX,boss.targetY,62,'IMPACTO DE COLA',remaining,c);}
+ else if(boss.id==='blockcrab'&&state==='stompWind')drawWarningLine(boss.x,boss.y,boss.x+boss.chargeX*260,boss.y+boss.chargeY*260,46,'ESTOCADA DEL CANGREJO',remaining,c);
+ else if(boss.id==='knight'){
   if(state==='lineWind')lineFull(boss.lineAxis,boss.x,boss.y,34);
   else if(state==='chargeWind')drawWarningLine(boss.x,boss.y,boss.x+boss.chargeX*250,boss.y+boss.chargeY*250,48,'CARGA DEL CABALLERO',remaining,c);
   else if(state==='jumpWind')drawWarningCircle(boss.targetX,boss.targetY,108,'IMPACTO DE SALTO',remaining,c);
@@ -1275,7 +1280,7 @@ function bossIntentText(){
   const tells=(boss.parts||[]).filter(p=>p.alive&&['windup','aim'].includes(p.state)).map(p=>p.role===0?'ATAQUE LATERAL':p.role===1?'ESTOCADA':'AGUJA');
   return tells.length?'⚠ LAS MANTIS PREPARAN: '+[...new Set(tells)].join(' + '):'';
  }
- const labels={lineWind:'CORTE EN LÍNEA',chargeWind:'EMBESTIDA',jumpWind:'SALTO E IMPACTO',bellCast:'CAMPANAS DEL ECO',summonCast:'INVOCACIÓN',portalCast:'TELETRANSPORTE / PORTAL',curseCast:'MALDICIÓN SOBRE TU POSICIÓN',rootWind:'RAÍCES DEL SUELO',curveWind:'EMBESTIDA CURVA',thornWind:'ESPINAS',gravityCast:'POZO GRAVITATORIO',markCast:'SELLOS LUNARES',blinkCast:'TELETRANSPORTE Y RAYO',diveWind:'ZAMBULLIDA AÉREA',columnCast:'COLUMNAS DE LUZ',mineCast:'MINAS DE POLVO',fakeOut:'COPIAS Y SEÑUELOS',inkCast:'CHARCOS DE TINTA',biteWind:'MORDISCO',roarWind:'RUGIDO EXPANSIVO',summonWind:'INVOCACIÓN',guard:'GUARDIA ACTIVA',slashWind:'CORTE DEL CENTINELA',thrustWind:'ESTOCADA',counterWind:'CONTRAATAQUE',petalWind:'BARRIDO DE PÉTALOS',bloomWind:'EXPLOSIÓN DE ESPINAS',breathWind:'ALIENTO DEL VACÍO',shardWind:'LLUVIA DE CRISTALES',rollWind:'TIRADA DE DADOS'};
+ const labels={pounceWind:'ZARPAZO DEL GATITO',swipeWind:'RASGUÑO DEL GATITO',beamWind:'HIPERRAYO AZUL',fanWind:'RÁFAGA DE ENERGÍA',slamWind:'IMPACTO DE COLA',stompWind:'ESTOCADA DEL CANGREJO',lineWind:'CORTE EN LÍNEA',chargeWind:'EMBESTIDA',jumpWind:'SALTO E IMPACTO',bellCast:'CAMPANAS DEL ECO',summonCast:'INVOCACIÓN',portalCast:'TELETRANSPORTE / PORTAL',curseCast:'MALDICIÓN SOBRE TU POSICIÓN',rootWind:'RAÍCES DEL SUELO',curveWind:'EMBESTIDA CURVA',thornWind:'ESPINAS',gravityCast:'POZO GRAVITATORIO',markCast:'SELLOS LUNARES',blinkCast:'TELETRANSPORTE Y RAYO',diveWind:'ZAMBULLIDA AÉREA',columnCast:'COLUMNAS DE LUZ',mineCast:'MINAS DE POLVO',fakeOut:'COPIAS Y SEÑUELOS',inkCast:'CHARCOS DE TINTA',biteWind:'MORDISCO',roarWind:'RUGIDO EXPANSIVO',summonWind:'INVOCACIÓN',guard:'GUARDIA ACTIVA',slashWind:'CORTE DEL CENTINELA',thrustWind:'ESTOCADA',counterWind:'CONTRAATAQUE',petalWind:'BARRIDO DE PÉTALOS',bloomWind:'EXPLOSIÓN DE ESPINAS',breathWind:'ALIENTO DEL VACÍO',shardWind:'LLUVIA DE CRISTALES',rollWind:'TIRADA DE DADOS'};
  return labels[boss.state]?'⚠ PREPÁRATE: '+labels[boss.state]:'';
 }
 function updateBossIntent(){
@@ -1293,20 +1298,29 @@ function bossAI(dt){
   if(Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r)damagePlayer(1);return;
  }
  if(boss.id==='kitten'){
-  boss.hit=Math.max(0,boss.hit-dt);
-  if(!boss.transformed){boss.catTimer-=dt;boss.x+=Math.cos(t*12)*boss.speed*dt;boss.y+=Math.sin(t*15)*boss.speed*.7*dt;if(boss.catTimer<=0){finish(true);return;}if(Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r+8&&Math.sin(t*17)>.7)damagePlayer(1);return;}
-  boss.timer-=dt;boss.x+=Math.cos(t*2.1)*28*dt;boss.y+=Math.sin(t*2.7)*22*dt;
-  if(boss.state==='dragonIdle'&&boss.timer<=0){boss.state='beamWind';boss.timer=.42;boss.beamA=Math.atan2(player.y-boss.y,player.x-boss.x);msg('¡HIPERRAYO AZUL!')}
-  else if(boss.state==='beamWind'&&boss.timer<=0){bossLine('dragonBreath',boss.x,boss.y,boss.x+Math.cos(boss.beamA)*arena.rx*1.8,boss.y+Math.sin(boss.beamA)*arena.ry*1.8,31,.48);boss.state='dragonRecover';boss.timer=.55}
-  else if(boss.state==='dragonRecover'&&boss.timer<=0){boss.state='dragonIdle';boss.timer=.55}
-  if(Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r*.55)damagePlayer(1);return;
+  boss.hit=Math.max(0,boss.hit-dt);boss.timer-=dt;
+  if(!boss.transformed){
+   boss.catTimer-=dt;
+   if(boss.state==='idle'){boss.x+=Math.cos(t*3.2)*38*dt;boss.y+=Math.sin(t*4.1)*25*dt;if(boss.timer<=0){boss.state='pounceWind';boss.timer=.34;boss.chargeX=dx/dist;boss.chargeY=dy/dist;msg('¡EL GATITO PREPARA UN ZARPAZO!')}}
+   else if(boss.state==='pounceWind'&&boss.timer<=0){boss.state='pounce';boss.timer=.27;boss.pounceHit=false}
+   else if(boss.state==='pounce'){boss.x+=boss.chargeX*690*dt;boss.y+=boss.chargeY*690*dt;const wall=confine(boss);if(!boss.pounceHit&&Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r+9){damagePlayer(1);boss.pounceHit=true}if(wall||boss.timer<=0){boss.state='swipeWind';boss.timer=.3}}
+   else if(boss.state==='swipeWind'&&boss.timer<=0){const aa=Math.atan2(player.y-boss.y,player.x-boss.x);bossLine('lineStrike',boss.x,boss.y,boss.x+Math.cos(aa)*150,boss.y+Math.sin(aa)*150,25,.22);boss.state='recover';boss.timer=.42}
+   else if(boss.state==='recover'&&boss.timer<=0){boss.state='idle';boss.timer=.34}
+   if(boss.catTimer<=0){finish(true);return;}return;
+  }
+  if(boss.state==='dragonIdle'&&boss.timer<=0){boss.state='beamWind';boss.timer=.68;boss.beamA=Math.atan2(player.y-boss.y,player.x-boss.x);msg('¡EL DRAGÓN CARGA SU HIPERRAYO!')}
+  else if(boss.state==='beamWind'&&boss.timer<=0){bossLine('dragonBreath',boss.x,boss.y,boss.x+Math.cos(boss.beamA)*Math.max(arena.rx,arena.ry)*1.8,boss.y+Math.sin(boss.beamA)*Math.max(arena.rx,arena.ry)*1.8,35,.48);boss.state='fanWind';boss.timer=.42;msg('¡RÁFAGA DE ENERGÍA!')}
+  else if(boss.state==='fanWind'&&boss.timer<=0){aimedFan(5,.24,330);boss.state='slamWind';boss.timer=.52;boss.targetX=player.x;boss.targetY=player.y;msg('¡IMPACTO DE COLA!')}
+  else if(boss.state==='slamWind'&&boss.timer<=0){bossLine('lightColumn',boss.targetX-52,boss.targetY-52,boss.targetX+52,boss.targetY+52,42,.32);bossLine('lightColumn',boss.targetX-52,boss.targetY+52,boss.targetX+52,boss.targetY-52,42,.32);boss.state='dragonRecover';boss.timer=.72}
+  else if(boss.state==='dragonRecover'&&boss.timer<=0){boss.state='dragonIdle';boss.timer=.48}
+  return;
  }
  if(boss.id==='blockcrab'){
   boss.hit=Math.max(0,boss.hit-dt);boss.timer-=dt;
-  if(boss.state==='idle'){bossMoveToward(dt,190,boss.speed*.45);if(boss.timer<=0){boss.state='stompWind';boss.timer=.58;boss.chargeX=dx/dist;boss.chargeY=dy/dist;msg('¡ESTOCADA INMINENTE!')}}
-  else if(boss.state==='stompWind'&&boss.timer<=0){boss.state='stomp';boss.timer=.55}
-  else if(boss.state==='stomp'){boss.x+=boss.chargeX*650*dt;boss.y+=boss.chargeY*650*dt;const wall=confine(boss);if(wall||boss.timer<=0){boss.state='stun';boss.timer=1.45;burst(boss.x,boss.y,25,180,'#b9d8ed');msg('¡ATURDIDO! ¡AHORA PUEDES GOLPEAR!')}}
-  else if(boss.state==='stun'&&boss.timer<=0){boss.state='idle';boss.timer=1.2;if(obstacles.length<22)obstacles.push({x:clamp(player.x+rand(-130,130),arena.x-arena.rx*.7,arena.x+arena.rx*.7),y:clamp(player.y+rand(-110,110),arena.y-arena.ry*.7,arena.y+arena.ry*.7),r:19,type:'block'})}
+  if(boss.state==='idle'){bossMoveToward(dt,155,boss.speed*.72);confineSquare(boss);if(boss.timer<=0){boss.chargeX=dx/dist;boss.chargeY=dy/dist;boss.state='stompWind';boss.timer=.52;msg('¡EL CANGREJO PREPARA SU ESTOCADA!')}}
+  else if(boss.state==='stompWind'&&boss.timer<=0){boss.state='stomp';boss.timer=.8}
+  else if(boss.state==='stomp'){boss.x+=boss.chargeX*590*dt;boss.y+=boss.chargeY*590*dt;const wall=confineSquare(boss);if(wall||boss.timer<=0){boss.state='stun';boss.timer=1.55;burst(boss.x,boss.y,25,180,'#b9d8ed');msg('¡CHOQUE! ¡EL CAPARAZÓN QUEDÓ ATURDIDO!')}}
+  else if(boss.state==='stun'&&boss.timer<=0){boss.state='idle';boss.timer=.75;const bx=clamp(player.x+rand(-160,160),arena.x-arena.rx*.72,arena.x+arena.rx*.72),by=clamp(player.y+rand(-130,130),arena.y-arena.ry*.72,arena.y+arena.ry*.72);if(obstacles.length<18&&Math.hypot(bx-boss.x,by-boss.y)>95)obstacles.push({x:bx,y:by,r:18,type:'block'})}
   if(boss.state==='stomp'&&Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r)damagePlayer(1);return;
  }
  if(boss.id==='enigmask'){
@@ -1606,7 +1620,7 @@ function update(dt){
  let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y,l=Math.hypot(mx,my)||1;if(mx||my){mx/=l;my/=l;player.face=Math.atan2(my,mx)}
  if(player.dash>0){player.x+=player.vx*dt;player.y+=player.vy*dt;addP(player.x,player.y,rand(-12,12),rand(-12,12),.2,3)}
  else{let sp=(player.weapon===1?174:player.weapon===2?258:235)*(1+upgrades.speed*.08)*(player.slow>0?.62:1)*(player.haste>0?1.18:1);player.vx+=(mx*sp-player.vx)*Math.min(1,dt*13);player.vy+=(my*sp-player.vy)*Math.min(1,dt*13);player.x+=player.vx*dt;player.y+=player.vy*dt}
- keepInside(player);bossAI(dt);updateBossIntent();
+ keepInside(player);bossAI(dt);if(boss.id==='blockcrab')confineSquare(boss);updateBossIntent();
  for(let p of projectiles){
   if(p.from==='player'&&p.kind==='captainShield'){
    p.life-=dt;
@@ -1784,6 +1798,7 @@ function drawMantisParts(){
 function drawBoss(){
  if(boss.id==='mantis'){drawMantisParts();return;}
  if(boss.id==='happyball'){ctx.save();ctx.translate(boss.x,boss.y);ctx.shadowColor='#ffe65b';ctx.shadowBlur=28;const g=ctx.createRadialGradient(-14,-18,2,0,0,43);g.addColorStop(0,'#fff9a8');g.addColorStop(.5,'#ffe13d');g.addColorStop(1,'#c78b13');ctx.fillStyle=g;ctx.strokeStyle='#543d17';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,37,0,TAU);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#3b2b16';ctx.beginPath();ctx.arc(-12,-7,4,0,TAU);ctx.arc(12,-7,4,0,TAU);ctx.fill();ctx.strokeStyle='#3b2b16';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,1,15,.15,Math.PI-.15);ctx.stroke();ctx.restore();return;}
+ if(boss.id==='kitten'&&boss.transformed){ctx.save();ctx.translate(boss.x,boss.y);ctx.shadowColor='#53cfff';ctx.shadowBlur=34;ctx.fillStyle='#172c49';ctx.strokeStyle='#071426';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,4,57,37,0,0,TAU);ctx.fill();ctx.stroke();ctx.fillStyle='#245b91';ctx.beginPath();ctx.moveTo(-30,-10);ctx.lineTo(-76,-62);ctx.lineTo(-58,8);ctx.lineTo(-30,17);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(30,-10);ctx.lineTo(76,-62);ctx.lineTo(58,8);ctx.lineTo(30,17);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#b8edff';ctx.beginPath();ctx.ellipse(0,-25,33,31,0,0,TAU);ctx.fill();ctx.stroke();ctx.fillStyle='#157ed1';ctx.beginPath();ctx.moveTo(-25,-44);ctx.lineTo(-34,-75);ctx.lineTo(-6,-53);ctx.moveTo(25,-44);ctx.lineTo(34,-75);ctx.lineTo(6,-53);ctx.fill();ctx.stroke();ctx.fillStyle='#e8fbff';ctx.beginPath();ctx.ellipse(-12,-29,7,10,-.2,0,TAU);ctx.ellipse(12,-29,7,10,.2,0,TAU);ctx.fill();ctx.fillStyle='#0879d7';ctx.beginPath();ctx.arc(-12,-29,3,0,TAU);ctx.arc(12,-29,3,0,TAU);ctx.fill();ctx.strokeStyle='#b5edff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-43,22);ctx.quadraticCurveTo(-80,50,-58,70);ctx.moveTo(43,22);ctx.quadraticCurveTo(80,50,58,70);ctx.stroke();ctx.restore();return;}
  if(boss.id==='kitten'&&!boss.transformed){ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle='#f5f0e9';ctx.strokeStyle='#34303a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,17,0,TAU);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-13,-9);ctx.lineTo(-18,-26);ctx.lineTo(-3,-16);ctx.moveTo(13,-9);ctx.lineTo(18,-26);ctx.lineTo(3,-16);ctx.stroke();ctx.fillStyle='#20202a';ctx.beginPath();ctx.arc(-6,-2,2.5,0,TAU);ctx.arc(6,-2,2.5,0,TAU);ctx.fill();ctx.restore();return;}
  if(boss.id==='blockcrab'){ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle=boss.state==='stun'?'#b9d8ed':'#bd633f';ctx.strokeStyle='#34251f';ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(-36,-28,72,56,8);ctx.fill();ctx.stroke();ctx.fillStyle='#f5dfb0';ctx.fillRect(-19,-8,10,9);ctx.fillRect(9,-8,10,9);ctx.strokeStyle='#34251f';ctx.lineWidth=7;for(let side of [-1,1]){ctx.beginPath();ctx.moveTo(side*27,-12);ctx.lineTo(side*47,-27);ctx.lineTo(side*54,-13);ctx.moveTo(side*27,12);ctx.lineTo(side*47,27);ctx.lineTo(side*54,13);ctx.stroke()}ctx.restore();return;}
  if(boss.id==='enigmask'){ctx.save();ctx.translate(boss.x,boss.y);ctx.shadowColor='#4ed4a4';ctx.shadowBlur=24;const g=ctx.createLinearGradient(-40,-45,40,45);g.addColorStop(0,'#d8e6df');g.addColorStop(.35,'#627a73');g.addColorStop(.7,'#263d38');g.addColorStop(1,'#111c1b');ctx.fillStyle=g;ctx.strokeStyle='#111';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(-39,-42,78,83,15);ctx.fill();ctx.stroke();ctx.fillStyle='#18211f';ctx.beginPath();ctx.moveTo(-24,-10);ctx.lineTo(-7,-16);ctx.lineTo(-3,-5);ctx.lineTo(-23,-1);ctx.closePath();ctx.moveTo(24,-10);ctx.lineTo(7,-16);ctx.lineTo(3,-5);ctx.lineTo(23,-1);ctx.closePath();ctx.fill();ctx.strokeStyle='#71f0c4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-21,17);ctx.lineTo(0,25);ctx.lineTo(21,17);ctx.stroke();ctx.restore();return;}
@@ -1866,8 +1881,9 @@ function showDeviceSelect(){
 function showAuth(view='login',withBack=true,message=''){
  active=false;document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
  const panel=document.getElementById('panel');panel.className='panel homePanel';const creating=view==='register';let authSubmitting=false;
- panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard">${creating?'<label for="newDisplayName">NOMBRE DE JUGADOR</label><input id="newDisplayName" maxlength="18" minlength="3" autocomplete="nickname" placeholder="Cómo te verán tus amigos">':''}<label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Si la confirmación de correo está desactivada en Supabase, entrarás directamente al crear tu cuenta. Tu progreso se guardará en la nube.</p>`;
+ panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard">${creating?'<label for="newDisplayName">NOMBRE DE JUGADOR</label><input id="newDisplayName" maxlength="18" minlength="3" autocomplete="nickname" placeholder="Cómo te verán tus amigos">':''}<label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button><button id="guestPlay" class="secondaryAction">JUGAR SIN CUENTA · GUARDADO LOCAL</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Si la confirmación de correo está desactivada en Supabase, entrarás directamente al crear tu cuenta. Tu progreso se guardará en la nube.</p>`;
  panel.querySelector('#authSwitch').onclick=()=>showAuth(creating?'login':'register',withBack);
+ panel.querySelector('#guestPlay').onclick=()=>{currentUser='Invitado';cloudUserId=null;cloudSaveReady=false;if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=null;buildMenu();};
  if(withBack)panel.querySelector('#authBack').onclick=showDeviceSelect;
  panel.querySelector('#authSubmit').onclick=async()=>{
   if(authSubmitting)return;
@@ -1877,6 +1893,7 @@ function showAuth(view='login',withBack=true,message=''){
   if(creating&&!/^[a-zA-Z0-9_]{3,18}$/.test(newName)){feedback.textContent='El nombre debe tener entre 3 y 18 caracteres: letras, números o _. ';authSubmitting=false;return}
   if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';authSubmitting=false;return}
   btn.disabled=true;btn.textContent='CONECTANDO...';
+  if(!supabaseClient){feedback.textContent='No se pudo conectar con el servicio de cuentas. Puedes entrar como invitado y jugar con guardado local.';btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authSubmitting=false;return;}
   try{
    let authResult;
    if(creating){
@@ -1930,6 +1947,7 @@ addEventListener('pagehide',()=>{if(currentUser)saveCareer()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentUser)saveCareer()});
 
 async function restoreCloudSession(){
+ if(!supabaseClient)return;
  try{
   const {data,error}=await supabaseClient.auth.getSession();
   if(error||!data.session)return;
