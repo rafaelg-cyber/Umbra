@@ -540,18 +540,20 @@ function translateGameText(value){
  return out;
 }
 function localizeElement(root=document.body){
- if(gameLanguage==='es')return;
+ if(!root)return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let node;while((node=walker.nextNode())){
   if(!node.nodeValue.trim())continue;
   if(!originalLanguageNodes.has(node))originalLanguageNodes.set(node,node.nodeValue);
-  node.nodeValue=translateGameText(originalLanguageNodes.get(node));
+  const next=gameLanguage==='es'?originalLanguageNodes.get(node):translateGameText(originalLanguageNodes.get(node));
+  if(node.nodeValue!==next)node.nodeValue=next;
  }
  root.querySelectorAll?.('input[placeholder],button[title],[aria-label]').forEach(el=>{
   for(const attr of ['placeholder','title','aria-label']){
    if(!el.hasAttribute(attr))continue;const k='data-original-'+attr;
    if(!el.hasAttribute(k))el.setAttribute(k,el.getAttribute(attr));
-   const next=gameLanguage==='es'?el.getAttribute(k):translateGameText(el.getAttribute(k));if(el.getAttribute(attr)!==next)el.setAttribute(attr,next);
+   const next=gameLanguage==='es'?el.getAttribute(k):translateGameText(el.getAttribute(k));
+   if(el.getAttribute(attr)!==next)el.setAttribute(attr,next);
   }
  });
 }
