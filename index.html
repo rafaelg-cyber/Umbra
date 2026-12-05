@@ -455,8 +455,8 @@ function drawMinigame(){
 function finishMinigame(won){
  if(!miniMode)return;miniMode=false;active=false;ended=true;document.getElementById('touchControls').style.display='none';document.getElementById('overlay').style.display='flex';
  const key=miniGame,mg=career.minigames||(career.minigames={}),elapsed=Math.floor(miniState.elapsed),score=miniState.score||0,kills=miniState.kills||0;let reward=0;
- if(key==='survival'){mg.survivalRuns=(mg.survivalRuns||0)+1;mg.survivalBest=Math.max(mg.survivalBest||0,elapsed);mg.survivalWave=Math.max(mg.survivalWave||0,miniState.level||1);reward=Math.min(24,Math.floor(elapsed/18)+Math.floor(kills/12))}
- if(key==='hunter'){mg.hunterRuns=(mg.hunterRuns||0)+1;mg.hunterBest=Math.max(mg.hunterBest||0,kills);mg.hunterKills=(mg.hunterKills||0)+kills;reward=Math.min(28,Math.floor(kills/5))}
+ if(key==='survival'){mg.survivalRuns=(mg.survivalRuns||0)+1;mg.survivalBest=Math.max(mg.survivalBest||0,elapsed);mg.survivalWave=Math.max(mg.survivalWave||0,miniState.level||1);reward=Math.min(14,Math.floor(elapsed/35)+Math.floor(kills/20))}
+ if(key==='hunter'){mg.hunterRuns=(mg.hunterRuns||0)+1;mg.hunterBest=Math.max(mg.hunterBest||0,kills);mg.hunterKills=(mg.hunterKills||0)+kills;reward=Math.min(16,Math.floor(kills/9))}
  if(key==='hazard'){mg.hazardRuns=(mg.hazardRuns||0)+1;mg.hazardBest=Math.max(mg.hazardBest||0,elapsed);if(won&&miniState.damageTaken===0)mg.hazardPerfect=true;reward=won?7:Math.min(3,Math.floor(elapsed/20))}
  if(key==='explore'){mg.exploreRuns=(mg.exploreRuns||0)+1;if(won&&score>=4)mg.explorePerfect=true;reward=won?9+score*2:Math.min(4,score*2)}
  if(key==='execution'){mg.executionRuns=(mg.executionRuns||0)+1;if(won)mg.executionClear=true;reward=won?18:Math.min(5,kills*2)}
@@ -524,7 +524,7 @@ async function showCommunity(section='ranking'){
   panel.querySelector('#communityBack').onclick=buildMenu;
   panel.querySelector('#tabRanking').onclick=()=>renderCommunityRanking();
   panel.querySelector('#tabFriends').onclick=()=>renderCommunityFriends();
-  panel.querySelector('#tabProfile').onclick=()=>renderCommunityProfile();
+  panel.querySelector('#tabProfile').textContent='👤 MI PERFIL';panel.querySelector('#tabProfile').onclick=()=>renderCommunityProfile();
   if(section==='friends')await renderCommunityFriends();else if(section==='profile')await renderCommunityProfile();else await renderCommunityRanking();
  }catch(e){
   const box=panel.querySelector('.intro')||panel.querySelector('#communityContent');
@@ -777,7 +777,7 @@ function damagePlayer(d=1,effect=''){if(player.inv>0||ended)return;if(miniMode){
 function dodge(){if(!active||player.dash>0||player.inv>.15)return;if(miniMode){miniState.dodges=(miniState.dodges||0)+1;miniDash();return;}if(trainingMode){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);if(training.step===2){if(training.waveActive>0){training.dodges++;msg('¡ESQUIVA PERFECTA! '+training.dodges+'/2');if(training.dodges>=2)trainingAdvance()}else msg('ESPERA A QUE LA ONDA ROJA SE ACTIVE')}return;}let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;if(!x&&!y){x=Math.cos(player.face);y=Math.sin(player.face)}let l=Math.hypot(x,y)||1;fightStats.dodges++;player.vx=x/l*690;player.vy=y/l*690;player.dash=.2;player.inv=.55;burst(player.x,player.y,8,95);sfx('dash')}
 function useAbility(){
  if(!active||ended||abilityCD>0)return;
- if(miniMode){abilityCD=8;player.shield=1.7;for(const e of miniState.enemies||[])if(Math.hypot(e.x-player.x,e.y-player.y)<155){e.hp=0;miniState.score+=2;}burst(player.x,player.y,28,220);rings.push({x:player.x,y:player.y,life:.45,max:.45,range:155,kind:'bosswave'});msg('¡SÚPER ACTIVADA!');return;}
+ if(miniMode){abilityCD=8;player.shield=1.7;for(const e of miniState.enemies||[])if(e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<155){e.hp=0;e.life=0;miniState.score+=2;miniState.kills++;if(miniGame==='hunter')miniState.hunterHits=(miniState.hunterHits||0)+1;burst(e.x,e.y,8,110);}burst(player.x,player.y,28,220);rings.push({x:player.x,y:player.y,life:.45,max:.45,range:155,kind:'bosswave'});sfx('ability');msg('¡SÚPER ACTIVADA!');return;}
  if(trainingMode){abilityCD=3;player.shield=1.8;training.abilityUsed=true;rings.push({x:player.x,y:player.y,life:.45,max:.45,range:145,kind:'bosswave'});burst(player.x,player.y,28,220);msg('¡SÚPER ACTIVADA!');if(training.step===4)trainingAdvance();return;}
  const config={pulse:{cd:8,shield:1.6,radius:145,damage:48},nova:{cd:10,shield:.8,radius:205,damage:38},aegis:{cd:12,shield:3.8,radius:92,damage:25},lance:{cd:9,shield:1.1,radius:260,damage:68}}[activeSuper]||{cd:8,shield:1.6,radius:145,damage:48};abilityCD=config.cd;player.shield=Math.max(player.shield,config.shield);const radius=config.radius;
  rings.push({x:player.x,y:player.y,life:.45,max:.45,range:radius,kind:'bosswave'});
