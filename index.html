@@ -195,7 +195,7 @@ let W=innerWidth,H=innerHeight,DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);setArena()}
 addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
-let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
+let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},communityActivity=[],touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
 let shopTab='mejoras',equippedSkin='default',ownedSkins=['default'],activeSuper='pulse',ownedSupers=['pulse'];
 let avatarParts={head:'round',hair:'crest',shirt:'tunic',mask:'none',cape:'none',jacket:'none'},avatarColors={skin:'#f1eadb',hair:'#302c35',shirt:'#6d5544',pants:'#34313b',eyes:'#17161b'},ownedAvatarParts={head:['round'],hair:['crest'],shirt:['tunic'],mask:['none'],cape:['none'],jacket:['none']};
 let miniMode=false,miniGame=null,miniState={};
@@ -807,13 +807,15 @@ async function sendFriendInvite(friendId,friendName){const room='umbra-dm-'+[clo
 function startCommunityPresence(profile){
  if(!cloudUserId||communityChannel)return;
  communityChannel=supabaseClient.channel('umbra-online',{config:{presence:{key:cloudUserId}}});
- communityChannel.on('presence',{event:'sync'},()=>{onlineUsers=communityChannel.presenceState();if(document.getElementById('friendList'))renderCommunityFriends().catch(e=>console.warn('No se pudo actualizar la lista de amigos:',e));});
+ communityChannel.on('presence',{event:'sync'},()=>{onlineUsers=communityChannel.presenceState();if(document.getElementById('friendList'))renderCommunityFriends().catch(e=>console.warn('No se pudo actualizar la lista de amigos:',e));});communityChannel.on('broadcast',{event:'activity'},({payload})=>{if(payload&&payload.user_id!==cloudUserId){communityActivity.unshift(payload);communityActivity=communityActivity.slice(0,25);renderCommunityActivityFeed();}});
  communityChannel.subscribe(async status=>{
   if(status==='SUBSCRIBED'){
-   await communityChannel.track({user_id:cloudUserId,display_name:profile.display_name,online_at:new Date().toISOString()});startFriendNotifications().catch(e=>console.warn('Notificaciones de amigos:',e));
+   await communityChannel.track({user_id:cloudUserId,display_name:profile.display_name,activity:'En la comunidad',online_at:new Date().toISOString()});startFriendNotifications().catch(e=>console.warn('Notificaciones de amigos:',e));
   }
  });
 }
+function renderCommunityActivityFeed(){const el=document.getElementById('communityActivityFeed');if(!el)return;el.innerHTML=communityActivity.length?communityActivity.slice(0,12).map(a=>`<div style="padding:6px 8px;border-bottom:1px solid #514b55"><b>${escapeHtml(a.display_name||'Jugador')}</b> ${escapeHtml(a.text||'está jugando')} <small>${new Date(a.sent_at||Date.now()).toLocaleTimeString()}</small></div>`).join(''):'<p class="small">Todavía no hay actividad reciente de tus amigos.</p>';}
+async function publishCommunityActivity(textValue){if(!communityChannel||!cloudUserId)return;const {data}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).maybeSingle();const payload={user_id:cloudUserId,display_name:data?.display_name||'Jugador',text:String(textValue).slice(0,90),sent_at:Date.now()};communityActivity.unshift(payload);communityActivity=communityActivity.slice(0,25);renderCommunityActivityFeed();communityChannel.send({type:'broadcast',event:'activity',payload});communityChannel.track({user_id:cloudUserId,display_name:payload.display_name,activity:payload.text,online_at:new Date().toISOString()});}
 async function showCommunity(section='ranking'){
  const panel=document.getElementById('panel');panel.className='panel';
  panel.innerHTML='<h1>COMUNIDAD</h1><div class="sub">UMBRA · JUGADORES</div><p class="intro">Conectando con la comunidad...</p><div class="screenActions"><button id="communityBack">VOLVER</button></div>';
@@ -856,7 +858,7 @@ async function renderCommunityRanking(offset=0){
 }
 async function renderCommunityFriends(){
  const box=document.getElementById('communityContent');if(!box)return;
- box.innerHTML='<h3>🤝 AMIGOS</h3><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
+ box.innerHTML='<h3>🤝 AMIGOS</h3><h3>🟣 ACTIVIDAD RECIENTE</h3><div id="communityActivityFeed" class="saveBox" style="max-height:150px;overflow:auto;margin-bottom:12px"></div><label>BUSCAR JUGADOR POR NOMBRE</label><input id="friendSearch" maxlength="18" placeholder="Nombre exacto o parcial" style="width:100%;padding:11px;margin:8px 0;background:#17161c;color:white;border:1px solid #777;border-radius:8px"><button id="friendSearchBtn">BUSCAR</button><div id="friendSearchResults"></div><hr><h3>SOLICITUDES RECIBIDAS</h3><div id="incomingRequests">Cargando...</div><hr><h3>TUS AMIGOS</h3><div id="friendList">Cargando...</div>';
  box.querySelector('#friendSearchBtn').onclick=async()=>{
   const q=box.querySelector('#friendSearch').value.trim(),out=box.querySelector('#friendSearchResults');
   if(q.length<3){out.textContent='Escribe al menos 3 caracteres.';return;}
@@ -880,6 +882,7 @@ async function renderCommunityFriends(){
   };
   await loadPage(0,false);
  };
+ renderCommunityActivityFeed();
  const {data:req,error:reqError}=await supabaseClient.from('friend_requests').select('id,from_user,to_user,status').eq('to_user',cloudUserId).eq('status','pending');
  const incoming=box.querySelector('#incomingRequests');
  if(reqError)incoming.textContent=reqError.message;
@@ -897,7 +900,7 @@ async function renderCommunityFriends(){
  else{
   const p=await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',unique);
   if(p.error)friendBox.textContent=p.error.message;
-  else friendBox.innerHTML=(p.data||[]).map(x=>{const isOnline=!!onlineUsers[x.user_id];return `<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="roundAvatar">${escapeHtml(x.display_name.slice(0,1).toUpperCase())}</span><b>${escapeHtml(x.display_name)} <small>${isOnline?'🟢 EN LÍNEA':'⚫ DESCONECTADO'}</small></b></span><span><button data-chat="${x.user_id}" data-name="${escapeHtml(x.display_name)}">CHAT</button> <button data-invite="${x.user_id}" data-name="${escapeHtml(x.display_name)}">INVITAR</button> <button data-profile="${x.user_id}">PERFIL</button></span></div>`}).join('');
+  else friendBox.innerHTML=(p.data||[]).map(x=>{const presence=onlineUsers[x.user_id]?.[0]||null;const isOnline=!!presence;const activity=presence?.activity||'En línea';return `<div style="padding:7px;border-bottom:1px solid #625c66;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="roundAvatar">${escapeHtml(x.display_name.slice(0,1).toUpperCase())}</span><b>${escapeHtml(x.display_name)} <small>${isOnline?'🟢 '+escapeHtml(activity):'⚫ DESCONECTADO'}</small></b></span><span><button data-chat="${x.user_id}" data-name="${escapeHtml(x.display_name)}">CHAT</button> <button data-invite="${x.user_id}" data-name="${escapeHtml(x.display_name)}">INVITAR</button> <button data-profile="${x.user_id}">PERFIL</button></span></div>`}).join('');
   friendBox.querySelectorAll('[data-invite]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;btn.textContent='ENVIANDO...';try{await sendFriendInvite(btn.dataset.invite,btn.dataset.name);btn.textContent='ENVIADA';}catch(e){btn.disabled=false;btn.textContent='INVITAR';alert('No se pudo enviar la invitación: '+e.message)}});
   friendBox.querySelectorAll('[data-profile]').forEach(btn=>btn.onclick=()=>renderPublicPlayerProfile(btn.dataset.profile));
   friendBox.querySelectorAll('[data-chat]').forEach(btn=>btn.onclick=()=>openFriendChat(btn.dataset.chat,btn.dataset.name));
