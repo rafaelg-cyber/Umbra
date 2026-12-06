@@ -48,7 +48,7 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr);max-height:34vh}.panel{padding:16px}.portrait{height:60px;font-size:42px}.controls{font-size:8px;right:8px}.bossHud{top:75px;width:65vw}.playerHud{top:10px;left:10px}.hearts{font-size:18px}#bottom{font-size:12px;bottom:7px}}
 .menuActions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}
 .menuActions button{font-size:11px;padding:10px 15px}
-.profileStrip{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:10px auto 13px;color:#f0dfb0;font-size:11px;letter-spacing:.5px}.roundAvatar{width:42px;height:42px;min-width:42px;border-radius:50%;display:inline-grid;place-items:center;border:2px solid #e8d9b5;background:radial-gradient(circle at 35% 25%,#777080,#28232f 72%);color:#fff;font-weight:900;box-shadow:0 3px 9px #0008;overflow:hidden}.roundAvatar.large{width:76px;height:76px;font-size:25px}.friendChat{display:grid;grid-template-rows:auto minmax(150px,38vh) auto;gap:8px}.friendChatLog{background:#17161c;border:1px solid #625c66;border-radius:10px;padding:9px;overflow:auto;text-align:left}.friendChatMsg{margin:6px 0;padding:7px 9px;border-radius:10px;background:#34313b;max-width:88%;font-size:11px;overflow-wrap:anywhere}.friendChatMsg.mine{margin-left:auto;background:#51465d}.roundAvatar svg{width:100%;height:100%}
+.profileStrip{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:10px auto 13px;color:#f0dfb0;font-size:11px;letter-spacing:.5px}.roundAvatar{width:42px;height:42px;min-width:42px;border-radius:50%;display:inline-grid;place-items:center;border:2px solid #e8d9b5;background:radial-gradient(circle at 35% 25%,#777080,#28232f 72%);color:#fff;font-weight:900;box-shadow:0 3px 9px #0008;overflow:hidden}.roundAvatar.large{width:76px;height:76px;font-size:25px}.friendChat{display:grid;grid-template-rows:auto minmax(150px,38vh) auto;gap:8px}.friendChatLog{background:#17161c;border:1px solid #625c66;border-radius:10px;padding:9px;overflow:auto;text-align:left}.friendChatMsg{margin:6px 0;padding:7px 9px;border-radius:10px;background:#34313b;max-width:88%;font-size:11px;overflow-wrap:anywhere}.friendChatMsg.mine{margin-left:auto;background:#51465d}.friendToast{position:fixed;z-index:10000;right:18px;top:18px;max-width:min(360px,calc(100vw - 36px));background:#292631;border:1px solid #d9c58e;border-radius:12px;padding:12px 15px;color:#fff;box-shadow:0 8px 30px #0009;font:13px Arial;cursor:pointer}.friendToast strong{display:block;color:#f0d99b;margin-bottom:4px}.roundAvatar svg{width:100%;height:100%}
 .recordLine{font-size:10px!important;color:#f1dfad!important;font-weight:900;letter-spacing:.35px}
 .achievementGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-height:58vh;overflow:auto;padding:4px;text-align:left;margin:12px 0}
 .achievementCard{background:#302f36;border:1px solid #67616d;border-radius:11px;padding:11px;min-height:95px;position:relative}
@@ -187,7 +187,7 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
 <script>
 (()=>{
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
-let friendChatChannel=null,friendChatPeer=null;
+let friendChatChannel=null,friendChatPeer=null,friendNotifyChannels=[],friendToastTimer=null;
 const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
 let supabaseClient=null;try{if(window.supabase&&typeof window.supabase.createClient==='function')supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)}catch(e){console.warn('Nube no disponible; UMBRA seguirá en modo local:',e)}
@@ -798,13 +798,15 @@ async function ensureCommunityProfile(){
  if(rankError)throw rankError;
  return profile;
 }
+function showFriendToast(name,textMsg,peer){let old=document.getElementById('friendToast');if(old)old.remove();const el=document.createElement('div');el.id='friendToast';el.className='friendToast';el.innerHTML='<strong>💬 MENSAJE DE '+escapeHtml(name)+'</strong><span>'+escapeHtml(textMsg.slice(0,90))+'</span>';document.body.appendChild(el);el.onclick=()=>{if(document.getElementById('communityContent'))openFriendChat(peer,name);el.remove()};clearTimeout(friendToastTimer);friendToastTimer=setTimeout(()=>el.remove(),6500);if('Notification'in window&&Notification.permission==='granted'&&document.hidden)new Notification('UMBRA · '+name,{body:textMsg.slice(0,100)});}
+async function startFriendNotifications(){if(!supabaseClient||!cloudUserId||friendNotifyChannels.length)return;const [a,b]=await Promise.all([supabaseClient.from('friend_requests').select('to_user').eq('from_user',cloudUserId).eq('status','accepted'),supabaseClient.from('friend_requests').select('from_user').eq('to_user',cloudUserId).eq('status','accepted')]);const ids=[...new Set([...(a.data||[]).map(x=>x.to_user),...(b.data||[]).map(x=>x.from_user)])];const {data:profiles}=ids.length?await supabaseClient.from('player_profiles').select('user_id,display_name').in('user_id',ids):{data:[]};for(const friend of profiles||[]){const room='umbra-dm-'+[cloudUserId,friend.user_id].sort().join('-');const ch=supabaseClient.channel(room+'-notify',{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'message'},({payload})=>{if(!payload||payload.user_id===cloudUserId||friendChatPeer===friend.user_id)return;showFriendToast(friend.display_name,String(payload.text||''),friend.user_id)});ch.subscribe();friendNotifyChannels.push(ch);}}
 function startCommunityPresence(profile){
  if(!cloudUserId||communityChannel)return;
  communityChannel=supabaseClient.channel('umbra-online',{config:{presence:{key:cloudUserId}}});
  communityChannel.on('presence',{event:'sync'},()=>{onlineUsers=communityChannel.presenceState();});
  communityChannel.subscribe(async status=>{
   if(status==='SUBSCRIBED'){
-   await communityChannel.track({user_id:cloudUserId,display_name:profile.display_name,online_at:new Date().toISOString()});
+   await communityChannel.track({user_id:cloudUserId,display_name:profile.display_name,online_at:new Date().toISOString()});startFriendNotifications().catch(e=>console.warn('Notificaciones de amigos:',e));
   }
  });
 }
@@ -1061,13 +1063,13 @@ function startFight(){
  boss={...d,x:arena.x,y:arena.y-arena.ry*.48,r:['beast','devourer'].includes(d.id)?39:34,hp:Math.round(d.hp*scale),max:Math.round(d.hp*scale),speed:d.speed*[.88,1,1.12][mode],damage:d.damage*[.72,1,1.35][mode],state:'idle',timer:1.1,phase:0,hit:0,face:0,attackNo:0,chargeX:0,chargeY:0,tele:0,orbit:0,adds:0,parts:[],blinkX:0,blinkY:0,portalX:0,portalY:0,curseX:0,curseY:0,markPoints:[],rootPoints:[],bloomPoints:[],thornPoints:[],minePoints:[],inkPoints:[]};
  if(d.id==='blockcrab'){setArena();boss.x=arena.x;boss.y=arena.y-arena.ry*.42;boss.r=37;}
  if(d.id==='kitten'){boss.catTimer=40;boss.transformed=false;boss.r=19;}
- if(d.id==='enigmask'){boss.puzzleIndex=0;boss.puzzleClock=1;boss.finalPhase=false;}
+ if(d.id==='enigmask'){boss.puzzleIndex=0;boss.puzzleStage=0;boss.puzzleSequence=[2,0,3,1];boss.puzzleClock=0;boss.finalPhase=false;}
  if(d.id==='mantis'){
   const each=boss.max/3,spots=[[-88,-35],[0,-92],[88,-35]];
   boss.parts=spots.map((p,i)=>({id:i+1,role:i,state:'stalk',x:arena.x+p[0],y:arena.y+p[1],r:20,hp:each,max:each,speed:boss.speed*[1.02,.92,1.10][i],damage:boss.damage,face:Math.PI/2,timer:[1.15,.75,1.65][i],contactCD:0,hit:0,chargeX:0,chargeY:0,alive:true,orbit:i*TAU/3}));
  }
  obstacles=[];crystals=[];hazards=[];projectiles=[];particles=[];rings=[];floaters=[];minions=[];pickups=[];
- makeStage();Object.assign(player,{x:arena.x,y:arena.y+arena.ry*.55,vx:0,vy:0,hp:6+upgrades.heart,max:6+upgrades.heart,inv:1,cd:0,dash:0,slow:0,poison:0,burn:0,haste:0,shield:0,statusTick:0});setWeapon(chosenWeapon);
+ makeStage();if(boss.id==='enigmask'){crystals=[];for(let i=0;i<4;i++){const a=-Math.PI/2+i*TAU/4;crystals.push({x:arena.x+Math.cos(a)*arena.rx*.48,y:arena.y+Math.sin(a)*arena.ry*.48,r:18,hp:1,max:1,alive:true,puzzleSlot:i,color:['#e66b75','#64c6e5','#e8c85e','#ad82e8'][i]})}msg('PRIMER SELLO: AZUL → ROJO → VIOLETA → DORADO');}Object.assign(player,{x:arena.x,y:arena.y+arena.ry*.55,vx:0,vy:0,hp:6+upgrades.heart,max:6+upgrades.heart,inv:1,cd:0,dash:0,slow:0,poison:0,burn:0,haste:0,shield:0,statusTick:0});setWeapon(chosenWeapon);
  active=true;ended=false;t=0;abilityCD=0;document.querySelector('#overlay').style.display='none';document.querySelector('#hud').style.display='block';document.querySelector('#shopBtn').style.display=deviceMode==='mobile'?'none':'block';document.querySelector('#touchControls').style.display=deviceMode==='mobile'?'block':'none';audioStart();document.querySelector('#bossIntent').style.display='none';document.querySelector('#bossName').textContent=boss.name+'  ·  '+boss.difficulty;document.querySelector('#bossMeta').textContent=`${boss.title.toUpperCase()} · ${boss.moves}`;last=performance.now();loopToken++;msg('¡'+boss.name+'!');requestAnimationFrame(n=>loop(n,loopToken))
 }
 function makeStage(){
@@ -1095,6 +1097,7 @@ function fire(x,y,a,s=220,r=7,life=3,kind='orb'){projectiles.push({x,y,vx:Math.c
 function aimedFan(count,spread,speed){let a=Math.atan2(player.y-boss.y,player.x-boss.x);for(let i=0;i<count;i++)fire(boss.x,boss.y,a+(i-(count-1)/2)*spread,speed,7,3)}
 function summon(n=2){for(let i=0;i<n;i++){let a=rand(0,TAU),d=55+Math.random()*30;minions.push({x:boss.x+Math.cos(a)*d,y:boss.y+Math.sin(a)*d,r:10,hp:2,speed:rand(65,95),cd:rand(.7,1.5),life:12})}msg('¡INVOCACIÓN!')}
 function getBossTargets(){if(boss.id==='mantis')return boss.parts.filter(p=>p.alive);return boss.hp>0?[boss]:[];}
+function damagePuzzleCrystal(c){if(!c||!c.alive||boss.id!=='enigmask'||boss.finalPhase)return false;const expected=boss.puzzleSequence[boss.puzzleIndex];if(c.puzzleSlot!==expected){boss.puzzleIndex=0;msg('ORDEN INCORRECTO · LA SECUENCIA SE REINICIA');for(const x of crystals)x.alive=true;return true;}c.alive=false;boss.puzzleIndex++;burst(c.x,c.y,14,120,c.color);msg('RUNA CORRECTA · '+boss.puzzleIndex+'/4');if(boss.puzzleIndex>=4){if(boss.puzzleStage===0){boss.puzzleStage=1;boss.puzzleIndex=0;boss.puzzleSequence=[1,3,0,2];for(const x of crystals)x.alive=true;msg('SEGUNDA PRUEBA: AZUL → VIOLETA → ROJO → DORADO');}else{boss.finalPhase=true;boss.state='idle';boss.hp=boss.max;boss.r=45;boss.timer=1;crystals.forEach(x=>x.alive=false);msg('¡SELLOS ROTOS! ¡COMIENZA EL DUELO FINAL!')}}return true;}
 function damageMinion(m,d){if(!m||m.hp<=0)return;m.hp-=d;m.hit=.12;if(m.hp<=0){m.hp=0;if(m.explosive&&Math.hypot(player.x-m.x,player.y-m.y)<58)damagePlayer(1,'burn');burst(m.x,m.y,10,120,m.explosive?'#f4b4a0':'#d8d0c0')}}
 function hitMinionsInArc(x,y,a,range,spread,d){for(const m of minions){if(m.hp<=0)continue;const dx=m.x-x,dy=m.y-y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(ang-a),Math.cos(ang-a));if(dist<range+m.r&&Math.abs(diff)<spread)damageMinion(m,d)}}
 function attack(){
@@ -1329,10 +1332,7 @@ function bossAI(dt){
  }
  if(boss.id==='enigmask'){
   boss.hit=Math.max(0,boss.hit-dt);boss.puzzleClock=(boss.puzzleClock||0)-dt;boss.timer-=dt;
-  if(!boss.finalPhase){boss.x=arena.x+Math.sin(t*.7)*arena.rx*.28;boss.y=arena.y-arena.ry*.28+Math.cos(t*.9)*arena.ry*.12;
-   if(boss.puzzleClock<=0&&boss.puzzleIndex<15){boss.puzzleIndex++;boss.puzzleClock=2.8;const a=rand(0,TAU);minions.push({x:clamp(player.x+Math.cos(a)*150,arena.x-arena.rx*.7,arena.x+arena.rx*.7),y:clamp(player.y+Math.sin(a)*110,arena.y-arena.ry*.7,arena.y+arena.ry*.7),r:13,hp:3,speed:115,cd:.7,life:2.7,kind:'echo',puzzle:boss.puzzleIndex});msg('PRUEBA '+boss.puzzleIndex+'/15 · DERROTA EL ECO')}
-   if(boss.puzzleIndex>=15&&minions.length===0){boss.finalPhase=true;boss.state='idle';boss.hp=boss.max;boss.r=45;boss.timer=1;msg('¡QUINCE PRUEBAS SUPERADAS! ¡DUELO FINAL!')}return;
-  }
+  if(!boss.finalPhase){boss.x=arena.x+Math.sin(t*.7)*arena.rx*.18;boss.y=arena.y-arena.ry*.25+Math.cos(t*.9)*arena.ry*.1;return;}
   if(boss.state==='idle'){bossMoveToward(dt,150,boss.speed);if(boss.timer<=0){boss.state='doomWind';boss.timer=.72;boss.chargeX=dx/dist;boss.chargeY=dy/dist;msg('¡RAYO DEL SOBERANO!')}}
   else if(boss.state==='doomWind'&&boss.timer<=0){bossLine('oracleLance',boss.x,boss.y,boss.x+boss.chargeX*arena.rx*1.8,boss.y+boss.chargeY*arena.ry*1.8,28,.4);boss.state='recover';boss.timer=.75}
   else if(boss.state==='recover'&&boss.timer<=0){boss.state='idle';boss.timer=1.05}return;
@@ -1652,7 +1652,7 @@ function update(dt){
     const crystal=crystals.find(c=>c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<p.r+c.r);
     const obstacle=obstacles.some(o=>Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r);
     if(target){p.hitIds.push(String(target.id));hitBoss(p.damage,Math.atan2(p.vy,p.vx),target);p.phase='return'}
-    else if(crystal){crystal.hp-=p.damage;if(crystal.hp<=0){crystal.alive=false;burst(crystal.x,crystal.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!')}p.phase='return'}
+    else if(crystal){if(!damagePuzzleCrystal(crystal)){crystal.hp-=p.damage;if(crystal.hp<=0){crystal.alive=false;burst(crystal.x,crystal.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!')}}p.phase='return'}
     else if(obstacle||!inside(p.x,p.y,0)||Math.hypot(p.x-p.originX,p.y-p.originY)>weapons[6].range||p.life<=0)p.phase='return';
    }else{
     const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy)||1;p.vx=dx/d*590;p.vy=dy/d*590;p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -1668,7 +1668,7 @@ function update(dt){
   if(p.from==='player'){
    const minionHit=minions.find(m=>m.hp>0&&Math.hypot(p.x-m.x,p.y-m.y)<p.r+m.r);if(minionHit){damageMinion(minionHit,p.damage);p.life=0;}
    const crystalHit=p.life>0?crystals.find(c=>c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<p.r+c.r):null;
-   if(crystalHit){crystalHit.hp-=p.damage;p.life=0;if(crystalHit.hp<=0){crystalHit.alive=false;burst(crystalHit.x,crystalHit.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!');}}
+   if(crystalHit){if(!damagePuzzleCrystal(crystalHit)){crystalHit.hp-=p.damage;if(crystalHit.hp<=0){crystalHit.alive=false;burst(crystalHit.x,crystalHit.y,22,170);gold+=4;msg('¡CRISTAL DESTRUIDO!');}}p.life=0;}
    else{const target=getBossTargets().find(b=>Math.hypot(p.x-b.x,p.y-b.y)<p.r+b.r);if(target){hitBoss(p.damage,Math.atan2(p.vy,p.vx),target);p.life=0;}}
   }
   if(p.kind==='die'&&p.from==='boss'&&p.life>0){if(confine(p)){p.bounces--;if(p.bounces<=0)p.life=0;}}
