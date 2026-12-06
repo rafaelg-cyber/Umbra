@@ -612,7 +612,7 @@ function updateMinigame(dt){
  t+=dt;updateMiniShield(dt);miniState.elapsed+=dt;if(!miniState.endless)miniState.time=Math.max(0,miniState.time-dt);
  player.cd=Math.max(0,player.cd-dt);player.inv=Math.max(0,player.inv-dt);player.dash=Math.max(0,player.dash-dt);player.shield=Math.max(0,player.shield-dt);abilityCD=Math.max(0,abilityCD-dt);
  const mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y,l=Math.hypot(mx,my)||1;if(mx||my)player.face=Math.atan2(my,mx);
- const prevX=player.x,prevY=player.y;if(player.dash>0){player.x+=player.vx*dt;player.y+=player.vy*dt;addP(player.x,player.y,rand(-10,10),rand(-10,10),.2,3)}else{const sp=220*(1+upgrades.speed*.08);player.vx+=(mx/l*sp-player.vx)*Math.min(1,dt*12);player.vy+=(my/l*sp-player.vy)*Math.min(1,dt*12);player.x+=player.vx*dt;player.y+=player.vy*dt}keepInside(player);if(miniGame==='maze'){const cell=mazeWorldCell(player.x,player.y);if(mazeCellIsWall(cell.c,cell.r)){player.x=prevX;player.y=prevY;player.vx*=.12;player.vy*=.12}}if(miniGame==='explore'){for(const o of obstacles){const dx=player.x-o.x,dy=player.y-o.y,d=Math.hypot(dx,dy)||1,min=player.r+o.r;if(d<min){player.x=o.x+dx/d*min;player.y=o.y+dy/d*min;player.vx*=.35;player.vy*=.35}}}
+ const prevX=player.x,prevY=player.y;if(player.dash>0){player.x+=player.vx*dt;player.y+=player.vy*dt;addP(player.x,player.y,rand(-10,10),rand(-10,10),.2,3)}else{const sp=220*(1+upgrades.speed*.08);player.vx+=(mx/l*sp-player.vx)*Math.min(1,dt*12);player.vy+=(my/l*sp-player.vy)*Math.min(1,dt*12);player.x+=player.vx*dt;player.y+=player.vy*dt}if(miniGame==='maze'){const tx=player.x,ty=player.y;let cx=mazeWorldCell(tx,prevY);if(mazeCellIsWall(cx.c,cx.r)){player.x=prevX;player.vx=0;}let cy=mazeWorldCell(player.x,ty);if(mazeCellIsWall(cy.c,cy.r)){player.y=prevY;player.vy=0;}const safe=mazeWorldCell(player.x,player.y);if(mazeCellIsWall(safe.c,safe.r)){player.x=prevX;player.y=prevY;player.vx=player.vy=0;}}else keepInside(player);if(miniGame==='explore'){for(const o of obstacles){const dx=player.x-o.x,dy=player.y-o.y,d=Math.hypot(dx,dy)||1,min=player.r+o.r;if(d<min){player.x=o.x+dx/d*min;player.y=o.y+dy/d*min;player.vx*=.35;player.vy*=.35}}}
  const combatMode=miniGame==='survival'||miniGame==='hunter'||miniGame==='maze';
  if(combatMode){
   miniState.level=1+Math.floor(miniState.kills/10);miniState.wave=miniState.level;
@@ -1295,7 +1295,7 @@ function bossAI(dt){
   boss.x+=Math.cos(boss.bounceA)*boss.speed*dt;boss.y+=Math.sin(boss.bounceA)*boss.speed*.72*dt;
   if(boss.x<arena.x-arena.rx*.72||boss.x>arena.x+arena.rx*.72){boss.bounceA=Math.PI-boss.bounceA;boss.x=clamp(boss.x,arena.x-arena.rx*.72,arena.x+arena.rx*.72)}
   if(boss.y<arena.y-arena.ry*.7||boss.y>arena.y+arena.ry*.7){boss.bounceA=-boss.bounceA;boss.y=clamp(boss.y,arena.y-arena.ry*.7,arena.y+arena.ry*.7)}
-  if(boss.bounceClock<=0){boss.bounceClock=1.8;for(let i=0;i<(boss.phase?3:2);i++)minions.push({x:boss.x,y:boss.y,r:12,hp:3,speed:rand(330,410),cd:.25,life:4,explosive:true,kind:'pig'});msg('¡CERDOS EXPLOSIVOS!')}
+  if(boss.bounceClock<=0){boss.bounceClock=1.8;const shotA=Math.atan2(player.y-boss.y,player.x-boss.x);minions.push({x:boss.x,y:boss.y,r:12,hp:1,speed:rand(330,410),vx:Math.cos(shotA),vy:Math.sin(shotA),cd:99,life:3.2,explosive:true,kind:'pig'});msg('¡UN CERDO EN CAMINO!')}
   if(Math.hypot(player.x-boss.x,player.y-boss.y)<player.r+boss.r)damagePlayer(1);return;
  }
  if(boss.id==='kitten'){
@@ -1313,7 +1313,10 @@ function bossAI(dt){
   else if(boss.state==='beamWind'&&boss.timer<=0){bossLine('dragonBreath',boss.x,boss.y,boss.x+Math.cos(boss.beamA)*Math.max(arena.rx,arena.ry)*1.8,boss.y+Math.sin(boss.beamA)*Math.max(arena.rx,arena.ry)*1.8,35,.48);boss.state='fanWind';boss.timer=.42;msg('¡RÁFAGA DE ENERGÍA!')}
   else if(boss.state==='fanWind'&&boss.timer<=0){aimedFan(5,.24,330);boss.state='slamWind';boss.timer=.52;boss.targetX=player.x;boss.targetY=player.y;msg('¡IMPACTO DE COLA!')}
   else if(boss.state==='slamWind'&&boss.timer<=0){bossLine('lightColumn',boss.targetX-52,boss.targetY-52,boss.targetX+52,boss.targetY+52,42,.32);bossLine('lightColumn',boss.targetX-52,boss.targetY+52,boss.targetX+52,boss.targetY-52,42,.32);boss.state='dragonRecover';boss.timer=.72}
-  else if(boss.state==='dragonRecover'&&boss.timer<=0){boss.state='dragonIdle';boss.timer=.48}
+  else if(boss.state==='dragonRecover'&&boss.timer<=0){boss.dragonCombo=(boss.dragonCombo||0)+1;if(boss.dragonCombo%3===0){boss.state='diveWind';boss.timer=.78;boss.diveX=player.x;boss.diveY=player.y;msg('¡EL DRAGÓN SE LANZA EN PICADA!')}else if(boss.dragonCombo%3===1){boss.state='wingWind';boss.timer=.62;boss.wingA=Math.atan2(player.y-boss.y,player.x-boss.x);msg('¡ALAS CARGADAS!')}else{boss.state='dragonIdle';boss.timer=.55}}
+  else if(boss.state==='diveWind'&&boss.timer<=0){bossLine('lightColumn',boss.diveX-72,boss.diveY-72,boss.diveX+72,boss.diveY+72,50,.35);bossLine('lightColumn',boss.diveX-72,boss.diveY+72,boss.diveX+72,boss.diveY-72,50,.35);boss.state='diveRecover';boss.timer=.48;boss.x=clamp(boss.diveX,arena.x-arena.rx*.55,arena.x+arena.rx*.55);boss.y=clamp(boss.diveY,arena.y-arena.ry*.5,arena.y+arena.ry*.5);burst(boss.x,boss.y,18,170,'#8bdcff')}
+  else if(boss.state==='diveRecover'&&boss.timer<=0){boss.state='dragonIdle';boss.timer=.55}
+  else if(boss.state==='wingWind'&&boss.timer<=0){for(let side of [-1,1])bossLine('dragonBreath',boss.x,boss.y,boss.x+Math.cos(boss.wingA+side*.48)*arena.rx*1.6,boss.y+Math.sin(boss.wingA+side*.48)*arena.ry*1.6,25,.32);boss.state='dragonRecover';boss.timer=.62}
   return;
  }
  if(boss.id==='blockcrab'){
@@ -1626,7 +1629,9 @@ function update(dt){
   if(p.from==='player'&&p.kind==='captainShield'){
    p.life-=dt;
    if(p.phase==='out'){
-    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const wall=boss.id==='blockcrab'?obstacles.find(o=>o.type==='block'&&Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r):null;
+    if(wall){p.x=oldX;p.y=oldY;const nx=p.x-wall.x,ny=p.y-wall.y;if(Math.abs(nx)>Math.abs(ny))p.vx=-p.vx;else p.vy=-p.vy;p.wallBounces=(p.wallBounces||0)+1;if(p.wallBounces>=2)p.phase='return';burst(p.x,p.y,5,65,'#b9d8ed')}
     const targets=miniMode?(miniState.enemies||[]).filter(e=>e.hp>0):[...getBossTargets(),...minions.filter(m=>m.hp>0)];
     const target=targets.find(e=>!p.hitIds.includes(String(e.id??(e.shieldUid||(e.shieldUid='shield-'+Math.random()))))&&Math.hypot(p.x-e.x,p.y-e.y)<p.r+e.r);
     if(target){p.hitIds.push(String(target.id??(target.shieldUid||(target.shieldUid='shield-'+Math.random()))));if(miniMode){target.hp-=20;target.hit=.2;miniState.hits=(miniState.hits||0)+1;if(target.hp<=0){target.life=0;miniState.kills++;miniState.score+=miniGame==='hunter'?1:2;burst(target.x,target.y,12,130)}}else if(minions.includes(target))damageMinion(target,35);else hitBoss(35,Math.atan2(p.vy,p.vx),target);p.phase='chain';p.chainClock=.12;burst(p.x,p.y,12,130)}
@@ -1641,7 +1646,8 @@ function update(dt){
   if(p.from==='player'&&p.kind==='axe'){
    p.life-=dt;
    if(p.phase==='out'){
-    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const wall=boss.id==='blockcrab'?obstacles.find(o=>o.type==='block'&&Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r):null;if(wall){p.x=oldX;p.y=oldY;p.phase='return';burst(p.x,p.y,5,65,'#b9d8ed')}
     const target=getBossTargets().find(b=>!p.hitIds.includes(String(b.id))&&Math.hypot(p.x-b.x,p.y-b.y)<p.r+b.r);
     const crystal=crystals.find(c=>c.alive&&Math.hypot(p.x-c.x,p.y-c.y)<p.r+c.r);
     const obstacle=obstacles.some(o=>Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r);
@@ -1656,7 +1662,8 @@ function update(dt){
    }
    continue;
   }
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+  const oldPX=p.x,oldPY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+  if(p.from==='player'&&boss.id==='blockcrab'&&['arrow','rune'].includes(p.kind)&&obstacles.some(o=>o.type==='block'&&Math.hypot(p.x-o.x,p.y-o.y)<p.r+o.r)){p.x=oldPX;p.y=oldPY;p.life=0;burst(p.x,p.y,4,45,'#b9d8ed')}
   if(p.from==='boss'&&Math.hypot(p.x-player.x,p.y-player.y)<p.r+player.r){damagePlayer(1,p.kind==='hex'?'poison':p.kind==='thorn'?'slow':p.kind==='needle'?'slow':'');p.life=0;}
   if(p.from==='player'){
    const minionHit=minions.find(m=>m.hp>0&&Math.hypot(p.x-m.x,p.y-m.y)<p.r+m.r);if(minionHit){damageMinion(minionHit,p.damage);p.life=0;}
@@ -1668,7 +1675,7 @@ function update(dt){
   else if(!inside(p.x,p.y,0))p.life=0;
  }
  projectiles=projectiles.filter(p=>p.life>0);
- for(let m of minions){m.life-=dt;m.cd-=dt;let dx=player.x-m.x,dy=player.y-m.y,d=Math.hypot(dx,dy)||1;m.x+=dx/d*m.speed*dt;m.y+=dy/d*m.speed*dt;confine(m);if(d<player.r+m.r+2&&m.cd<=0){damagePlayer(1,'poison');m.cd=1.2}if(m.hp<=0||m.life<=0)burst(m.x,m.y,5,65)}
+ for(let m of minions){m.life-=dt;m.cd-=dt;if(m.kind==='pig'){m.x+=m.vx*m.speed*dt;m.y+=m.vy*m.speed*dt;const d=Math.hypot(player.x-m.x,player.y-m.y);if(d<player.r+m.r+2){damagePlayer(1,'burn');m.hp=0;}if(!inside(m.x,m.y,0))m.hp=0;}else{let dx=player.x-m.x,dy=player.y-m.y,d=Math.hypot(dx,dy)||1;m.x+=dx/d*m.speed*dt;m.y+=dy/d*m.speed*dt;confine(m);if(d<player.r+m.r+2&&m.cd<=0){damagePlayer(1,'poison');m.cd=1.2}}if(m.hp<=0||m.life<=0)burst(m.x,m.y,5,65)}
  minions=minions.filter(m=>m.hp>0&&m.life>0);
  for(let h of hazards){
   h.life-=dt;
