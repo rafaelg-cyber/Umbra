@@ -988,7 +988,7 @@ async function openFriendChat(friendId,friendName){
  friendChatChannel.on('broadcast',{event:'message'},({payload})=>{if(payload&&payload.user_id!==cloudUserId&&typeof payload.text==='string')append(payload)});
  friendChatChannel.subscribe(status=>{if(status==='SUBSCRIBED'){}});
  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value||!friendChatChannel)return;const {data}=await supabaseClient.from('player_profiles').select('display_name').eq('user_id',cloudUserId).maybeSingle();const message={user_id:cloudUserId,display_name:data?.display_name||'Jugador',text:value.slice(0,300),sent_at:Date.now()};append(message);await friendChatChannel.send({type:'broadcast',event:'message',payload:message});input.value=''};
- box.querySelector('#friendChatBack').onclick=()=>renderCommunityFriends();
+ box.querySelector('#friendChatBack').onclick=()=>{friendChatPeer=null;renderCommunityFriends()};
 }
 
 function showTutorial(){
