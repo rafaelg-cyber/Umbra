@@ -523,7 +523,7 @@ function showSaveManager(){
 
 
 function buildMenu(){
- miniMode=false;trainingMode=false;
+ publishCommunityActivity('🏠 Está en el menú principal').catch(()=>{});miniMode=false;trainingMode=false;
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  const wins=Object.keys(career.wins).filter(k=>career.wins[k]).length;
  panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle" style="font-size:clamp(48px,9vw,78px)">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><p class="intro">Tu refugio entre combates. Revisa tu progreso, personaliza tu avatar y explora todo lo que ofrece UMBRA.</p><div class="profileStrip"><span>✦ ${gold} ORO</span><span>🏅 ${Object.keys(career.achievements).length} LOGROS</span><span>⚔ ${wins} VICTORIAS</span></div><div class="homeActions"><button id="mainPlay" class="primaryAction">JUGAR</button><button id="mainShop" class="secondaryAction">TIENDA</button></div><div class="menuActions"><button id="bestiaryBtn">📖 BESTIARIO</button><button id="tutorialBtn">🎓 APRENDER</button><button id="achievementsBtn">🏅 LOGROS</button><button id="redeemCodesBtn">🎟️ CÓDIGOS</button><button id="saveManagerBtn">👤 CUENTA</button><button id="socialBtn">🌐 COMUNIDAD</button><button id="mainAnimation">▶ ANIMACIÓN</button><button id="mainLore">📜 LORE</button></div><p class="small">SESIÓN: ${escapeHtml(currentUser||'INVITADO')} · GRAN 2.0</p><p class="small">HECHO POR RAFAEL GUARÍN</p>`;
@@ -1068,7 +1068,7 @@ function msg(s){let el=document.querySelector('#message');el.textContent=s;el.st
 function setWeapon(i){if(!owned[i]||!weapons[i]){msg('ARMA BLOQUEADA · VISITA LA TIENDA');return}player.weapon=i;const tag=document.querySelector('#weaponTag');if(tag)tag.textContent=weapons[i].icon+' '+(i+1)+' · '+weapons[i].name;if(trainingMode&&training.step===3){training.weaponChanged=true;trainingAdvance()}}
 function cycleWeapon(direction){for(let n=1;n<=weapons.length;n++){const i=(player.weapon+direction*n+weapons.length)%weapons.length;if(owned[i]){setWeapon(i);return}}}
 function startFight(){
- shieldInFlight=false;mode=+(document.querySelector('#difficulty')?.value??mode);chosenWeapon=+(document.querySelector('#weapon')?.value??chosenWeapon);if(!owned[chosenWeapon])chosenWeapon=0;let d=defs[selected],scale=[.78,1,1.34][mode];fightStats={started:performance.now(),damageTaken:0,dodges:0,hits:0,shots:0};
+ publishCommunityActivity('⚔️ Está luchando contra '+defs[selected].name).catch(()=>{});shieldInFlight=false;mode=+(document.querySelector('#difficulty')?.value??mode);chosenWeapon=+(document.querySelector('#weapon')?.value??chosenWeapon);if(!owned[chosenWeapon])chosenWeapon=0;let d=defs[selected],scale=[.78,1,1.34][mode];fightStats={started:performance.now(),damageTaken:0,dodges:0,hits:0,shots:0};
  boss={...d,x:arena.x,y:arena.y-arena.ry*.48,r:['beast','devourer'].includes(d.id)?39:34,hp:Math.round(d.hp*scale),max:Math.round(d.hp*scale),speed:d.speed*[.88,1,1.12][mode],damage:d.damage*[.72,1,1.35][mode],state:'idle',timer:1.1,phase:0,hit:0,face:0,attackNo:0,chargeX:0,chargeY:0,tele:0,orbit:0,adds:0,parts:[],blinkX:0,blinkY:0,portalX:0,portalY:0,curseX:0,curseY:0,markPoints:[],rootPoints:[],bloomPoints:[],thornPoints:[],minePoints:[],inkPoints:[]};
  if(d.id==='blockcrab'){setArena();boss.x=arena.x;boss.y=arena.y-arena.ry*.42;boss.r=37;}
  if(d.id==='kitten'){boss.catTimer=40;boss.transformed=false;boss.r=19;}
@@ -1844,7 +1844,7 @@ function calculateScore(){let seconds=Math.max(1,(performance.now()-fightStats.s
 function finish(win){
  miniMode=false;ended=true;active=false;document.querySelector('#shopBtn').style.display='none';document.querySelector('#touchControls').style.display='none';document.querySelector('#overlay').style.display='flex';let panel=document.querySelector('#panel');let result=win?calculateScore():null;
  if(win){
-  gold+=35;sfx('win');const key=boss.id+'-'+mode;bestScores[key]=Math.max(Number(bestScores[key]||0),result.score);career.wins[key]=true;
+  publishCommunityActivity('🏆 Ha derrotado a '+boss.name).catch(()=>{});gold+=35;sfx('win');const key=boss.id+'-'+mode;bestScores[key]=Math.max(Number(bestScores[key]||0),result.score);career.wins[key]=true;
   career.bossRecords[boss.id]=Math.max(Number(career.bossRecords[boss.id]||0),result.score);
   const prior=Number(career.fastestTimes[boss.id]||0);if(!prior||result.seconds<prior)career.fastestTimes[boss.id]=result.seconds;
   if(fightStats.damageTaken===0)career.noDamage[boss.id]=true;
