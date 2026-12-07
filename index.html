@@ -161,7 +161,84 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
  #shopPanel .shopGrid{grid-template-columns:1fr}
  #overlay .grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:48vh}
  #overlay .menuActions button,#overlay button{min-height:38px;padding:9px 12px}
-}</style></head>
+}
+/* === UMBRA: BOSQUE ESMERALDA · REDISEÑO GLOBAL === */
+:root{--paper:#f3f1d9;--ink:#10231a;--muted:#b8c9ad;--forest:#09271d;--leaf:#8fe66d;--glow:#b9ff9a;--gold:#e8d89b}
+html,body{background:#061a13;color:var(--paper)}
+#game{filter:saturate(1.13) contrast(1.04)}
+#overlay{background:
+ radial-gradient(ellipse at 50% 12%,rgba(107,221,117,.17),transparent 43%),
+ radial-gradient(ellipse at 13% 45%,rgba(37,135,105,.22),transparent 38%),
+ radial-gradient(ellipse at 88% 48%,rgba(28,104,76,.25),transparent 39%),
+ linear-gradient(180deg,rgba(3,18,13,.72),rgba(4,24,17,.88) 70%,rgba(2,13,10,.94))!important;
+ backdrop-filter:blur(3px) saturate(1.2)}
+#overlay>.panel,#shopPanel>.panel{
+ position:relative;isolation:isolate;overflow:auto;
+ background:
+ radial-gradient(ellipse at 50% 0%,rgba(105,202,107,.24),transparent 54%),
+ radial-gradient(ellipse at 0% 100%,rgba(25,111,75,.24),transparent 45%),
+ linear-gradient(145deg,rgba(17,54,39,.97),rgba(8,31,25,.98) 55%,rgba(10,25,23,.98))!important;
+ border:2px solid #d9e3c6!important;border-radius:20px!important;
+ box-shadow:0 0 0 5px rgba(5,19,14,.78),0 0 35px rgba(118,232,119,.16),0 22px 65px #000c!important;
+}
+#overlay>.panel:before,#shopPanel>.panel:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.42;
+ background:
+ radial-gradient(ellipse at 5% 5%,rgba(139,227,111,.25),transparent 24%),
+ radial-gradient(ellipse at 95% 8%,rgba(139,227,111,.2),transparent 24%),
+ repeating-linear-gradient(115deg,transparent 0 72px,rgba(131,203,111,.035) 73px 75px,transparent 76px 145px);
+}
+.homePanel{width:min(1450px,97vw)!important;min-height:min(650px,91vh)!important;padding:clamp(24px,4vw,62px)!important;background:
+ radial-gradient(ellipse at 50% 22%,rgba(102,226,118,.22),transparent 36%),
+ radial-gradient(ellipse at 17% 60%,rgba(24,123,85,.28),transparent 38%),
+ radial-gradient(ellipse at 85% 62%,rgba(24,123,85,.25),transparent 38%),
+ linear-gradient(180deg,rgba(7,35,25,.92),rgba(7,27,21,.95))!important;
+}
+.homeMark{width:88px;height:88px;border:2px solid #a9e78d;border-radius:25px;background:linear-gradient(145deg,#285d3e,#0a241a);color:#a6ff8a;box-shadow:0 0 24px #8fff7444,inset 0 0 22px #a8ff9b22;text-shadow:0 0 18px #9dff83;transform:none}
+.homeTitle{color:#edffe0;text-shadow:0 0 9px #a4ff83,0 0 28px #6ffb7d88,0 5px 0 #2c6841!important;letter-spacing:clamp(10px,2.1vw,23px)!important}
+.homeSub{color:#a8f17d;font-family:Nunito,sans-serif;font-weight:900;letter-spacing:2.5px;text-shadow:0 0 13px #8eff7777}
+.homeRule{height:2px;background:linear-gradient(90deg,transparent,#9be77b,transparent)}
+.homeMeta,.profileStrip{color:#d9edc8}
+.profileStrip{font-size:clamp(12px,1.1vw,16px);gap:clamp(14px,2vw,30px)}
+.homeActions{margin:26px 0 18px}.homeActions button{min-width:210px;min-height:58px;border-radius:13px;font-size:16px}
+button{border:2px solid #1c3a27;background:linear-gradient(180deg,#fffbe8,#d9d4b4);color:#17251a;box-shadow:0 5px #81906b,0 0 0 1px #f8f2d9 inset}
+button:hover{border-color:#9de77a;box-shadow:0 6px #5e8152,0 0 18px #8dff7770}
+.primaryAction{background:linear-gradient(180deg,#fffce9,#ded8b7);box-shadow:0 5px #71875d}
+.secondaryAction{background:linear-gradient(145deg,#244b35,#122c21);color:#eff6df;border-color:#0a1c14;box-shadow:0 5px #07170f}
+.menuActions{gap:clamp(7px,1vw,14px);margin:25px 0 17px}
+.menuActions button{font-size:clamp(10px,.9vw,13px)!important;padding:12px 15px!important;min-height:48px;border-radius:12px}
+.panel h1{color:#f0f8df;text-shadow:0 0 18px #9bff7a55}
+.sub{color:#c5e2b4}
+.intro{color:#e0e8d4}
+.bossCard,.achievementCard,.saveBox,.shopItem,.deviceCard,.authCard,.friendChatLog{
+ background:linear-gradient(145deg,rgba(36,75,51,.94),rgba(14,39,29,.98))!important;
+ border-color:#557b57!important;color:#eff4df;
+ box-shadow:inset 0 1px #d9f0bf12,0 7px 18px #0003;
+}
+.bossCard:hover,.deviceCard:hover{border-color:#a4f17e!important;box-shadow:0 0 20px #8eff7733}
+.bossCard.selected,.achievementCard.unlocked{background:linear-gradient(145deg,#456c43,#1d432d)!important;border-color:#c0ed91!important}
+.portrait{background:radial-gradient(circle at 50% 35%,#4c8750,#12291e)!important;color:#e7f7d5!important;border-color:#a5d47e!important}
+select,.saveBox input,.saveBox textarea,.authCard input{background:#091d15!important;color:#eff5df!important;border-color:#64815d!important}
+.authCard label{color:#d6eac2}
+.authNote,.small,.bossCard p,.achievementCard p,.deviceCard p,.shopItemInfo p{color:#c1d3b6!important}
+.roundAvatar{background:radial-gradient(circle at 35% 25%,#79a65d,#153522 72%);border-color:#b4e58b}
+.friendChatMsg{background:#244832!important;color:#f2f5e5}.friendChatMsg.mine{background:#385d42!important}
+.friendToast{background:#173c29!important;border-color:#a6e37b!important;box-shadow:0 0 24px #7aff6350,0 8px 30px #0009}
+#shopPanel{background:rgba(3,18,13,.84)!important;backdrop-filter:blur(9px) saturate(1.25)}
+#shopBtn{background:linear-gradient(180deg,#fff9e8,#d8d2b3);color:#18261a}
+#hud:after{background:linear-gradient(180deg,rgba(3,27,17,.28),transparent 24%,transparent 78%,rgba(3,22,15,.28))}
+.playerHud,.bossHud,.controls{filter:drop-shadow(0 2px 5px #00180e)}
+#bossName{color:#e8ffce;text-shadow:0 0 14px #89f878aa,0 2px #102c1b}
+.bar{border-color:#d7e9c5;background:#102b1d;box-shadow:0 3px #03140d,0 0 12px #8eff7655}
+#bossFill{background:linear-gradient(90deg,#4b9c4b,#b5ef79,#e6e9a4)}
+#bottom{color:#e4f4d4;text-shadow:0 2px 5px #00180e}
+#message{color:#edffdc;text-shadow:0 0 16px #8eff77,3px 4px #102619}
+#joyBase{border-color:#b9ec9c;background:radial-gradient(circle,#a5e58c35,#061b1399)}
+#joyStick{background:linear-gradient(145deg,#eff9d9,#67985a);border-color:#eaffd7}
+.touchBtn{background:linear-gradient(145deg,#fffbe8,#cbd9a9);border-color:#193b25;color:#18301e;box-shadow:0 5px #58794b}
+.touchAbility{background:linear-gradient(145deg,#e5f6d6,#9fcb91)}
+@media(max-width:760px){.homePanel{min-height:0!important}.menuActions button{flex:1 1 135px}}
+</style></head>
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
@@ -1719,9 +1796,9 @@ function update(dt){
 }
 function draw(){
  ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));
- const bg=ctx.createRadialGradient(W*.5,H*.42,20,W*.5,H*.5,Math.max(W,H)*.78);bg.addColorStop(0,boss.arena==='garden'?'#344034':boss.arena==='observatory'?'#30364a':'#34303a');bg.addColorStop(.62,'#222129');bg.addColorStop(1,'#111116');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ const bg=ctx.createRadialGradient(W*.5,H*.42,20,W*.5,H*.5,Math.max(W,H)*.78);bg.addColorStop(0,boss.arena==='garden'?'#315b38':boss.arena==='observatory'?'#243f36':'#244333');bg.addColorStop(.48,'#102c21');bg.addColorStop(.78,'#091d17');bg.addColorStop(1,'#04110d');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
  // Slow drifting ink motes and tiny paper-grain flecks.
- for(let i=0;i<135;i++){const x=(i*137.5+t*(boss.id==='moon'?10:3.2))%W,y=(i*83.7+Math.sin(t*.35+i)*8)%H;ctx.fillStyle=i%7===0?'rgba(245,235,214,.12)':'rgba(255,255,255,.045)';ctx.beginPath();ctx.arc(x,y,i%7===0?1.6:1,0,TAU);ctx.fill()}
+ for(let i=0;i<135;i++){const x=(i*137.5+t*(boss.id==='moon'?10:3.2))%W,y=(i*83.7+Math.sin(t*.35+i)*8)%H;ctx.fillStyle=i%7===0?'rgba(190,255,153,.22)':'rgba(212,255,193,.055)';ctx.beginPath();ctx.arc(x,y,i%7===0?1.6:1,0,TAU);ctx.fill()}
  drawArena();drawBossTelegraphs();drawStage();drawEnigmaskMechanisms();drawCrystals();drawHazards();drawPickups();drawRings();drawProjectiles();drawMinions();drawBoss();drawPlayer();drawParticles();
  // Dynamic local lighting and cinematic contrast.
  ctx.save();ctx.globalCompositeOperation='screen';const light=ctx.createRadialGradient(player.x,player.y,3,player.x,player.y,Math.min(W,H)*.34);light.addColorStop(0,'rgba(255,226,164,.16)');light.addColorStop(1,'rgba(255,226,164,0)');ctx.fillStyle=light;ctx.fillRect(0,0,W,H);const bossLight=ctx.createRadialGradient(boss.x,boss.y,2,boss.x,boss.y,Math.min(W,H)*.25);bossLight.addColorStop(0,'rgba(190,166,255,.10)');bossLight.addColorStop(1,'rgba(190,166,255,0)');ctx.fillStyle=bossLight;ctx.fillRect(0,0,W,H);ctx.restore();ctx.fillStyle='rgba(10,8,16,.09)';ctx.fillRect(0,0,W,H);
@@ -1735,12 +1812,12 @@ function drawCrystals(){for(let c of crystals){if(!c.alive)continue;ctx.save();c
   if(boss.id==='blockcrab'){ctx.shadowColor='rgba(0,0,0,.58)';ctx.shadowBlur=25;ctx.fillStyle='#d6d0c4';ctx.strokeStyle='#17171b';ctx.lineWidth=24;ctx.beginPath();ctx.roundRect(arena.x-arena.rx,arena.y-arena.ry,arena.rx*2,arena.ry*2,10);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.beginPath();ctx.rect(arena.x-arena.rx+8,arena.y-arena.ry+8,arena.rx*2-16,arena.ry*2-16);ctx.clip();const grad=ctx.createLinearGradient(arena.x-arena.rx,arena.y-arena.ry,arena.x+arena.rx,arena.y+arena.ry);grad.addColorStop(0,'#e7e1d5');grad.addColorStop(1,'#bdb5a8');ctx.fillStyle=grad;ctx.fillRect(arena.x-arena.rx,arena.y-arena.ry,arena.rx*2,arena.ry*2);ctx.strokeStyle='rgba(50,45,42,.13)';ctx.lineWidth=1;for(let x=arena.x-arena.rx;x<arena.x+arena.rx;x+=38){ctx.beginPath();ctx.moveTo(x,arena.y-arena.ry);ctx.lineTo(x,arena.y+arena.ry);ctx.stroke()}for(let y=arena.y-arena.ry;y<arena.y+arena.ry;y+=38){ctx.beginPath();ctx.moveTo(arena.x-arena.rx,y);ctx.lineTo(arena.x+arena.rx,y);ctx.stroke()}ctx.restore();return;}
   // Layered stone rim, bevel and soft inner shadow.
   ctx.shadowColor='rgba(0,0,0,.58)';ctx.shadowBlur=28;ctx.shadowOffsetY=13;
-  ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx,arena.ry,0,0,TAU);ctx.fillStyle='#e9e5da';ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.lineWidth=34;ctx.strokeStyle='#101014';ctx.stroke();ctx.lineWidth=23;ctx.strokeStyle='#56525a';ctx.stroke();ctx.lineWidth=15;ctx.strokeStyle='#a8a197';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#f8f2e6';ctx.stroke();
+  ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx,arena.ry,0,0,TAU);ctx.fillStyle='#b9c99c';ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.lineWidth=34;ctx.strokeStyle='#071b12';ctx.stroke();ctx.lineWidth=23;ctx.strokeStyle='#244a31';ctx.stroke();ctx.lineWidth=15;ctx.strokeStyle='#6f9460';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#cce7a9';ctx.stroke();
   ctx.setLineDash([8,9]);ctx.lineWidth=2;ctx.strokeStyle='rgba(34,31,37,.55)';ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx-21,arena.ry-21,0,0,TAU);ctx.stroke();ctx.setLineDash([]);
   for(let i=0;i<64;i++){const a=i*TAU/64,x=arena.x+Math.cos(a)*(arena.rx-7),y=arena.y+Math.sin(a)*(arena.ry-7);ctx.strokeStyle=i%4===0?'#e9e2d5':'rgba(20,20,24,.62)';ctx.lineWidth=i%4===0?3:1.5;ctx.beginPath();ctx.moveTo(x-5*Math.sin(a),y+5*Math.cos(a));ctx.lineTo(x+5*Math.sin(a),y-5*Math.cos(a));ctx.stroke()}
   ctx.beginPath();ctx.ellipse(arena.x,arena.y,arena.rx-5,arena.ry-5,0,0,TAU);ctx.clip();
-  const floor=ctx.createRadialGradient(arena.x,arena.y-arena.ry*.2,arena.ry*.08,arena.x,arena.y,arena.rx*.98);floor.addColorStop(0,'#fffdf3');floor.addColorStop(.68,'#e9e4d8');floor.addColorStop(1,'#c9c2b5');ctx.fillStyle=floor;ctx.fillRect(arena.x-arena.rx,arena.y-arena.ry,arena.rx*2,arena.ry*2);
+  const floor=ctx.createRadialGradient(arena.x,arena.y-arena.ry*.2,arena.ry*.08,arena.x,arena.y,arena.rx*.98);floor.addColorStop(0,'#78966a');floor.addColorStop(.48,'#526f4c');floor.addColorStop(.82,'#36533b');floor.addColorStop(1,'#203b2c');ctx.fillStyle=floor;ctx.fillRect(arena.x-arena.rx,arena.y-arena.ry,arena.rx*2,arena.ry*2);
   // Fine engraved tile seams, subtle enough to preserve a clean arena.
   ctx.strokeStyle='rgba(61,55,58,.075)';ctx.lineWidth=1;
   for(let x=arena.x-arena.rx;x<arena.x+arena.rx;x+=34){ctx.beginPath();ctx.moveTo(x,arena.y-arena.ry);ctx.lineTo(x+arena.ry*.17,arena.y+arena.ry);ctx.stroke()}
