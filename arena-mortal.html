@@ -1821,8 +1821,9 @@
       try{
         const lib=window.parent&&window.parent.supabase?window.parent.supabase:window.supabase;
         if(!lib||typeof lib.createClient!=='function')throw new Error('Cliente de comunidad no disponible');
-        arenaNet.client=lib.createClient('https://lxmfbvajgzhgmuwdsqrs.supabase.co','sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-        const {data}=await arenaNet.client.auth.getSession();if(data?.session?.user?.id)arenaNet.accountId=data.session.user.id;
+        // Realtime público: no creamos otra sesión Auth dentro del iframe.
+        // La identidad de UMBRA llega por postMessage y cada pestaña usa su propio fighter ID.
+        arenaNet.client=lib.createClient('https://lxmfbvajgzhgmuwdsqrs.supabase.co','sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
         const channel=arenaNet.client.channel('arena-mortal-global',{config:{presence:{key:arenaNet.uid},broadcast:{self:false}}});
         channel.on('presence',{event:'sync'},()=>{
           const state=channel.presenceState(),seen=new Set();
