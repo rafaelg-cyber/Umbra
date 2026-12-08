@@ -1677,6 +1677,7 @@
       const label=document.getElementById('umbraIdentityLabel');if(label)label.textContent='CUENTA UMBRA CONECTADA: '+arenaNet.name.toUpperCase();
     }
     window.addEventListener('message',e=>applyUmbraProfile(e.data));
+    window.addEventListener('message',e=>{if(e.data&&e.data.type==='UMBRA_ARENA_CLOSE'){if(document.pointerLockElement)document.exitPointerLock();gameActive=false;isMouseDown=false;isRightMouseDown=false;closeArenaNetwork();}});
     window.parent.postMessage({type:'UMBRA_ARENA_READY'},'*');
     function makeArenaRemote(id,p){
       const g=new THREE.Group();
