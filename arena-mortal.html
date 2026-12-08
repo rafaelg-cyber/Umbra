@@ -77,6 +77,41 @@
             box-shadow: 0 0 18px rgba(0, 240, 255, 0.55);
             border-width: 2px;
         }
+ 
+        #gameCanvas{touch-action:none}
+        #mobileControls{display:none;position:fixed;inset:0;z-index:29;pointer-events:none;font-family:Inter,sans-serif}
+        body.touch-device #mobileControls{display:block}
+        .touch-stick{position:absolute;left:22px;bottom:28px;width:132px;height:132px;border:2px solid #67e8f9a8;border-radius:50%;background:#06111dcc;box-shadow:0 0 22px #06b6d455;pointer-events:auto;touch-action:none}
+        .touch-stick:after{content:"";position:absolute;inset:28px;border:1px solid #67e8f944;border-radius:50%}
+        .touch-nub{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#67e8f9,#0e7490);border:2px solid #cffafe;box-shadow:0 0 18px #22d3ee88;pointer-events:none}
+        .touch-btn{pointer-events:auto;touch-action:none;border:1px solid #67e8f9aa;background:linear-gradient(145deg,#102538ed,#050b17ed);color:#e0fbff;border-radius:16px;font-weight:900;text-shadow:0 1px 4px #000;box-shadow:0 5px 18px #0009;display:flex;align-items:center;justify-content:center;min-width:48px;min-height:46px;padding:7px;font-size:11px}
+        .touch-btn:active,.touch-btn.active{background:#0e7490;border-color:#a5f3fc;transform:scale(.96)}
+        #touchFire{position:absolute;right:20px;bottom:42px;width:78px;height:78px;border-radius:50%;font-size:13px;background:linear-gradient(145deg,#9f1239ed,#4c0519ed);border-color:#fb7185}
+        #touchJump{position:absolute;right:112px;bottom:42px}
+        #touchDash{position:absolute;right:112px;bottom:96px}
+        #touchInteract{position:absolute;right:20px;bottom:132px}
+        #touchReload{position:absolute;right:20px;bottom:190px}
+        #touchAim{position:absolute;right:112px;bottom:150px}
+        #touchSlots{position:absolute;left:50%;transform:translateX(-50%);bottom:118px;display:flex;gap:5px;pointer-events:auto}
+        #touchSlots .touch-btn{min-width:34px;min-height:34px;border-radius:9px;padding:4px}
+        #touchBuild{position:absolute;right:20px;top:48%;display:flex;flex-direction:column;gap:5px;pointer-events:auto}
+        #touchGlider{position:absolute;left:168px;bottom:38px}
+        body.touch-device #hud{font-size:11px}
+        @media(max-width:760px){
+          body.touch-device #minimapCanvas{width:94px;height:94px}
+          body.touch-device #hud .fixed.top-4.left-4{top:8px;left:8px;transform:scale(.78);transform-origin:top left}
+          body.touch-device #hud .fixed.top-4.right-4{top:48px;right:7px;transform:scale(.78);transform-origin:top right}
+          body.touch-device #hud .fixed.bottom-4.left-4{display:none}
+          body.touch-device #weaponInfoPill{display:none}
+          body.touch-device #hotbarContainer{gap:3px}
+          body.touch-device #hotbarContainer>div{width:39px;height:39px}
+          body.touch-device #hud .fixed.bottom-4.left-1\/2{bottom:6px}
+          body.touch-device #hud .fixed.bottom-4.right-4{display:none}
+          body.touch-device #crosshair{transform:translate(-50%,-50%) scale(.72)}
+          body.touch-device #skydiveBanner{top:58px;max-width:90vw;font-size:10px}
+          body.touch-device #interactPrompt{top:42%;font-size:11px}
+          body.touch-device #arenaOnlineBadge{top:7px!important;font-size:9px!important;padding:5px 8px!important}
+        }
     </style>
 </head>
 <body class="relative text-slate-100 overflow-hidden">
@@ -361,6 +396,25 @@
         </div>
     </div>
 
+
+    <div id="mobileControls" aria-label="Controles táctiles">
+      <div id="touchStick" class="touch-stick"><div id="touchNub" class="touch-nub"></div></div>
+      <button id="touchFire" class="touch-btn" data-touch="fire">DISPARAR</button>
+      <button id="touchJump" class="touch-btn" data-touch="jump">SALTAR</button>
+      <button id="touchDash" class="touch-btn" data-touch="dash">DASH</button>
+      <button id="touchInteract" class="touch-btn" data-touch="interact">USAR</button>
+      <button id="touchReload" class="touch-btn" data-touch="reload">RECARGAR</button>
+      <button id="touchAim" class="touch-btn" data-touch="aim">MIRA</button>
+      <button id="touchGlider" class="touch-btn" data-touch="glider">ALA DELTA</button>
+      <div id="touchSlots">
+        <button class="touch-btn" data-touch="slot0">1</button><button class="touch-btn" data-touch="slot1">2</button><button class="touch-btn" data-touch="slot2">3</button><button class="touch-btn" data-touch="slot3">4</button><button class="touch-btn" data-touch="slot4">5</button>
+      </div>
+      <div id="touchBuild">
+        <button class="touch-btn" data-touch="wall">MURO</button>
+        <button class="touch-btn" data-touch="floor">PISO</button>
+        <button class="touch-btn" data-touch="ramp">RAMPA</button>
+      </div>
+    </div>
     <script>
     /**
      * UMBRA: SHOOTER SECRETO - 3D Box Tactical Stealth Battle Royale FPS
@@ -759,7 +813,9 @@
     let isPointerLocked = false;
     let lastTime = performance.now();
     let mouseSensitivityMult = 1.0;
-
+    const touchMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+    if(touchMode) document.body.classList.add('touch-device');
+    const touchControls = {active:touchMode, stickId:null, lookId:null, stickX:0, stickY:0};
     const keys = {};
     let isMouseDown = false;
     let isRightMouseDown = false;
@@ -1663,8 +1719,8 @@
 
     buildPlayerAvatar();
 
-    // UMBRA ACCOUNT + LIVE ARENA PRESENCE BRIDGE
-    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false};
+    // UMBRA ACCOUNT + REAL-TIME MULTIPLAYER ARENA
+    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0};
     function applyUmbraProfile(data){
       if(!data||data.type!=='UMBRA_PROFILE')return;
       arenaNet.uid=data.userId||('guest-'+(data.userName||'invitado').toLowerCase().replace(/[^a-z0-9]/g,''));
@@ -1672,8 +1728,7 @@
       const c=data.avatarColors||{};
       const skin=c.skin||'#f1eadb',shirt=c.shirt||'#6d5544',pants=c.pants||'#34313b',eyes=c.eyes||'#17161b',hair=c.hair||'#302c35';
       player.skin={name:arenaNet.name,jacket:shirt,pants,visor:eyes,skinTone:skin,hat:(data.avatarParts&&data.avatarParts.hair)||'none',hair};
-      playerAvatar.mats.pants.color.set(pants);playerAvatar.mats.jacket.color.set(shirt);playerAvatar.mats.skin.color.set(skin);playerAvatar.mats.visor.color.set(eyes);
-      playerAvatar.mats.trim.color.set(eyes);
+      playerAvatar.mats.pants.color.set(pants);playerAvatar.mats.jacket.color.set(shirt);playerAvatar.mats.skin.color.set(skin);playerAvatar.mats.visor.color.set(eyes);playerAvatar.mats.trim.color.set(eyes);
       const label=document.getElementById('umbraIdentityLabel');if(label)label.textContent='CUENTA UMBRA CONECTADA: '+arenaNet.name.toUpperCase();
     }
     window.addEventListener('message',e=>applyUmbraProfile(e.data));
@@ -1687,14 +1742,25 @@
       const legs=mat(p.skin?.pants||'#34313b');
       for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.85,.32),legs);leg.position.set(x,.425,0);g.add(leg)}
       const visor=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.08),new THREE.MeshBasicMaterial({color:p.skin?.eyes||0x00f0ff}));visor.position.set(0,2.12,-.32);g.add(visor);
-      g.userData.name=p.name||'Luchador';scene.add(g);arenaNet.remote.set(id,g);return g;
+      g.userData.name=p.name||'Luchador';g.userData.alive=p.alive!==false;scene.add(g);arenaNet.remote.set(id,g);return g;
     }
     function updateArenaRemote(p){
       if(!p||!p.id||p.id===arenaNet.uid)return;
       let g=arenaNet.remote.get(p.id);if(!g)g=makeArenaRemote(p.id,p);
       if(p.skin){g.children[0].material.color.set(p.skin.shirt||'#6d5544');g.children[1].material.color.set(p.skin.skin||'#f1eadb');g.children[2].material.color.set(p.skin.pants||'#34313b');g.children[3].material.color.set(p.skin.eyes||'#00f0ff')}
       if(Number.isFinite(p.x)&&Number.isFinite(p.z)){g.position.set(p.x,Number.isFinite(p.y)?p.y:0,p.z);g.rotation.y=Number(p.yaw)||0;}
-      g.userData.name=p.name||'Luchador';
+      g.userData.name=p.name||'Luchador';g.userData.alive=p.alive!==false;g.visible=g.userData.alive;
+    }
+    function arenaBroadcast(event,payload){if(arenaNet.channel&&arenaNet.online)arenaNet.channel.send({type:'broadcast',event,payload});}
+    function receiveArenaShot(p){
+      if(!gameActive||!p||p.id===arenaNet.uid||player.health<=0||!p.origin||!p.dir)return;
+      const origin=new THREE.Vector3(p.origin.x,p.origin.y,p.origin.z),dir=new THREE.Vector3(p.dir.x,p.dir.y,p.dir.z).normalize();
+      const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),toTarget=target.sub(origin);
+      const along=toTarget.dot(dir);if(along<0||along>(p.range||120))return;
+      const closest=origin.clone().addScaledVector(dir,along);
+      if(closest.distanceTo(target)>0.92)return;
+      damagePlayer(Math.max(1,Math.min(85,Number(p.damage)||12)),p.name||'Luchador rival');
+      const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='IMPACTO RECIBIDO · '+(p.name||'RIVAL').toUpperCase();
     }
     async function connectArenaNetwork(){
       if(arenaNet.channel)return;
@@ -1708,30 +1774,41 @@
           const state=channel.presenceState(),seen=new Set();
           Object.entries(state).forEach(([key,metas])=>(metas||[]).forEach(meta=>{const id=meta.id||key;if(id!==arenaNet.uid){seen.add(id);updateArenaRemote(meta)}}));
           for(const [id,g] of arenaNet.remote){if(!seen.has(id)){scene.remove(g);arenaNet.remote.delete(id)}}
-          const count=arenaNet.remote.size+1;const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='LUCHADORES EN LÍNEA: '+count;
-        }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload));
+          const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
+        }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload))
+          .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
+          .on('broadcast',{event:'fighter_down'},({payload})=>{
+            if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.visible=false;g.userData.alive=false}}
+          });
         arenaNet.channel=channel;
         channel.subscribe(async status=>{
           if(status==='SUBSCRIBED'){
             arenaNet.online=true;
-            await channel.track({id:arenaNet.uid,name:arenaNet.name,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw});
-            const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='LUCHADORES EN LÍNEA: '+(arenaNet.remote.size+1);
+            await channel.track({id:arenaNet.uid,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw});
+            const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
+          }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+            arenaNet.online=false;const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='SIN CONEXIÓN · REINTENTANDO';
           }
         });
-      }catch(err){console.warn('Arena Mortal: conexión online no disponible',err);const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='MODO LOCAL · CONEXIÓN ONLINE NO DISPONIBLE'}
+      }catch(err){console.warn('Arena Mortal: conexión online no disponible',err);const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='MODO LOCAL · SIN CONEXIÓN'}
     }
     function updateArenaNetwork(dt){
       if(!arenaNet.channel||!arenaNet.online||!gameActive)return;
-      arenaNet.clock+=dt;if(arenaNet.clock<.12)return;arenaNet.clock=0;
-      const payload={id:arenaNet.uid,name:arenaNet.name,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
-      arenaNet.channel.send({type:'broadcast',event:'fighter',payload});
+      arenaNet.clock+=dt;if(arenaNet.clock<.07)return;arenaNet.clock=0;
+      const payload={id:arenaNet.uid,name:arenaNet.name,alive:player.health>0,health:player.health,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
+      arenaBroadcast('fighter',payload);
+      if(arenaNet.clock===0&&arenaNet.channel)arenaNet.channel.track(payload);
+    }
+    function broadcastArenaShot(item){
+      if(!arenaNet.online||!item)return;
+      const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+      arenaBroadcast('shot',{id:arenaNet.uid,name:arenaNet.name,origin:{x:camera.position.x,y:camera.position.y,z:camera.position.z},dir:{x:dir.x,y:dir.y,z:dir.z},damage:item.id==='pickaxe'?24:item.actualDamage,range:item.range||90,weapon:item.id,stamp:Date.now()});
     }
     function closeArenaNetwork(){
-      if(arenaNet.channel){try{arenaNet.channel.unsubscribe()}catch(e){}arenaNet.channel=null}
+      if(arenaNet.channel){try{arenaNet.channel.untrack();arenaNet.channel.unsubscribe()}catch(e){}arenaNet.channel=null}
       arenaNet.online=false;for(const g of arenaNet.remote.values())scene.remove(g);arenaNet.remote.clear();
     }
     const onlineBadge=document.createElement('div');onlineBadge.id='arenaOnlineBadge';onlineBadge.textContent='CONECTANDO CON LA ARENA…';onlineBadge.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;padding:7px 13px;border:1px solid #65a88b;border-radius:10px;background:#071a16e8;color:#c8f5d9;font:700 11px Inter,sans-serif;letter-spacing:1px;pointer-events:none';document.body.appendChild(onlineBadge);
-
 
     // First-Person Viewmodel Group & Tactical Umbra Glider
     const viewModelGroup = new THREE.Group();
@@ -2200,6 +2277,7 @@
         }
         player.fireTimer = item.fireRate;
         sfx.shoot(item.id);
+        broadcastArenaShot(item);
 
         // Recoil & Muzzle Flash
         if (item.id !== 'pickaxe') {
@@ -2444,6 +2522,7 @@
         updateHUD();
 
         if (player.health <= 0) {
+            arenaBroadcast('fighter_down',{id:arenaNet.uid,name:arenaNet.name});
             endGame(false, sourceLabel);
         }
     }
@@ -3517,6 +3596,8 @@
     // 15. MATCH LIFECYCLE (START, VICTORY, DEFEAT)
     // ==========================================
     function startMatch() {
+        const realRandom=Math.random;let seed=0x51A7E;
+        Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
         sfx.init();
         clearWorld();
         buildIslandTerrain();
@@ -3524,7 +3605,8 @@
         lastBuiltPiece = null;
 
         // Reset Player high in the sky (Y = 250) over 800x800 map
-        player.pos.set((Math.random() - 0.5) * 90, 250, (Math.random() - 0.5) * 90);
+        const uidHash=String(arenaNet.uid||arenaNet.name).split('').reduce((h,c)=>((h*31)+c.charCodeAt(0))>>>0,7);
+        player.pos.set(((uidHash%17)-8)*3, 250, (((uidHash>>>5)%17)-8)*3);
         player.vel.set(0, 0, 0);
         player.yaw = 0;
         player.pitch = -0.35;
@@ -3607,6 +3689,7 @@
         for (let i = 0; i < 30; i++) {
             spawnBot(i);
         }
+        Math.random=realRandom;
 
         document.getElementById('startScreen').classList.add('hidden');
         document.getElementById('endScreen').classList.add('hidden');
@@ -3616,7 +3699,8 @@
         connectArenaNetwork();
         updateFirstPersonModel();
         updateHUD();
-        requestLock();
+        if(touchMode){touchControls.active=true;document.getElementById('pauseScreen').classList.add('hidden');}
+        else requestLock();
     }
 
     function checkWinCondition() {
@@ -3667,13 +3751,14 @@
     // 16. INPUT & POINTER LOCK LISTENERS
     // ==========================================
     function requestLock() {
-        canvas.requestPointerLock();
+        if(touchMode){touchControls.active=true;document.getElementById('pauseScreen').classList.add('hidden');return;}
+        if(canvas.requestPointerLock)canvas.requestPointerLock();
     }
 
     document.addEventListener('pointerlockchange', () => {
         isPointerLocked = (document.pointerLockElement === canvas);
         if (gameActive) {
-            document.getElementById('pauseScreen').classList.toggle('hidden', isPointerLocked);
+            document.getElementById('pauseScreen').classList.toggle('hidden', isPointerLocked || touchMode);
         }
     });
 
@@ -3772,6 +3857,42 @@
         keys[e.code] = false;
     });
 
+
+    // TOUCH CONTROLS: virtual stick, drag-to-look and action buttons
+    const stick=document.getElementById('touchStick'),nub=document.getElementById('touchNub');
+    function setTouchMove(x,y){
+      const len=Math.hypot(x,y),max=43,scale=len>max?max/len:1;
+      const dx=x*scale,dy=y*scale;nub.style.transform='translate('+dx+'px,'+dy+'px)';
+      touchControls.stickX=dx/max;touchControls.stickY=dy/max;
+      keys.KeyA=touchControls.stickX<-.22;keys.KeyD=touchControls.stickX>.22;
+      keys.KeyW=touchControls.stickY<-.22;keys.KeyS=touchControls.stickY>.22;
+    }
+    stick.addEventListener('pointerdown',e=>{if(!gameActive)return;touchControls.stickId=e.pointerId;stick.setPointerCapture(e.pointerId);const r=stick.getBoundingClientRect();setTouchMove(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));e.preventDefault()});
+    stick.addEventListener('pointermove',e=>{if(e.pointerId!==touchControls.stickId)return;const r=stick.getBoundingClientRect();setTouchMove(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));e.preventDefault()});
+    function resetStick(e){if(e.pointerId!==touchControls.stickId)return;touchControls.stickId=null;setTouchMove(0,0)}
+    stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+    canvas.addEventListener('pointerdown',e=>{if(!touchMode||e.pointerType!=='touch'||!gameActive||e.clientX<window.innerWidth*.34)return;touchControls.lookId=e.pointerId;touchControls.lastX=e.clientX;touchControls.lastY=e.clientY;e.preventDefault()});
+    window.addEventListener('pointermove',e=>{if(!touchMode||e.pointerId!==touchControls.lookId||!gameActive)return;const dx=e.clientX-touchControls.lastX,dy=e.clientY-touchControls.lastY;touchControls.lastX=e.clientX;touchControls.lastY=e.clientY;player.yaw-=dx*.006;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.006,-Math.PI/2+.06,Math.PI/2-.06);e.preventDefault()},{passive:false});
+    function endTouchLook(e){if(e.pointerId===touchControls.lookId)touchControls.lookId=null}
+    window.addEventListener('pointerup',endTouchLook);window.addEventListener('pointercancel',endTouchLook);
+    document.querySelectorAll('[data-touch]').forEach(btn=>{
+      const act=btn.dataset.touch;
+      btn.addEventListener('pointerdown',e=>{
+        if(!gameActive)return;e.preventDefault();e.stopPropagation();btn.classList.add('active');
+        if(act==='fire'){isMouseDown=true;if(player.fireTimer<=0)fireWeapon()}
+        else if(act==='jump')keys.Space=true;
+        else if(act==='aim')isRightMouseDown=true;
+        else if(act==='dash')triggerDash();
+        else if(act==='interact')performInteract();
+        else if(act==='reload')player.buildMode?(player.buildRotation+=Math.PI/2):startReload();
+        else if(act==='glider'&&player.skydiving){player.gliderOpen=!player.gliderOpen;gliderGroup.visible=player.gliderOpen;sfx.gliderToggle()}
+        else if(act.startsWith('slot'))selectSlot(Number(act.slice(4)));
+        else if(act==='wall'||act==='floor'||act==='ramp')toggleBuildPiece(act);
+      });
+      const release=e=>{e.preventDefault();btn.classList.remove('active');if(act==='fire')isMouseDown=false;if(act==='jump')keys.Space=false;if(act==='aim')isRightMouseDown=false};
+      btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release);
+    });
+
     window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
@@ -3803,7 +3924,7 @@
             umbraMotes.rotation.y += dt * 0.012;
         }
 
-        if (gameActive && isPointerLocked) {
+        if (gameActive && (isPointerLocked || touchMode)) {
             updatePlayer(dt);
             updateArenaNetwork(dt);
             updateGrenades(dt);
