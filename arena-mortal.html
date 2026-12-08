@@ -1809,7 +1809,7 @@
       const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='IMPACTO RECIBIDO · '+(p.name||'RIVAL').toUpperCase();
     }
     async function connectArenaNetwork(){
-      if(arenaNet.channel)return;
+      if(arenaNet.channel){if(arenaNet.online)arenaBroadcast('world_sync_request',{id:arenaNet.uid});return;}
       try{
         const lib=window.parent&&window.parent.supabase?window.parent.supabase:window.supabase;
         if(!lib||typeof lib.createClient!=='function')throw new Error('Cliente de comunidad no disponible');
@@ -1820,6 +1820,7 @@
           const state=channel.presenceState(),seen=new Set();
           Object.entries(state).forEach(([key,metas])=>(metas||[]).forEach(meta=>{const id=meta.id||key;if(id!==arenaNet.uid){seen.add(id);updateArenaRemote(meta)}}));
           for(const [id,g] of arenaNet.remote){if(!seen.has(id)){scene.remove(g);arenaNet.remote.delete(id)}}
+          checkArenaLastStanding();
           const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
         }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload))
           .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
