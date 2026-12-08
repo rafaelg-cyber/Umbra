@@ -1765,7 +1765,14 @@
       const nextName=p.name||'Luchador';if(nextName!==g.userData.name){g.userData.name=nextName;const c=g.userData.labelCtx;if(c){c.clearRect(0,0,256,64);c.fillStyle='rgba(3,8,18,.82)';c.fillRect(8,8,240,48);c.strokeStyle='#67e8f9';c.lineWidth=3;c.strokeRect(8,8,240,48);c.font='bold 25px Arial';c.textAlign='center';c.fillStyle='#e0fbff';c.fillText(String(nextName).slice(0,18),128,40);g.userData.labelTexture.needsUpdate=true}}
       g.userData.alive=p.alive!==false;g.visible=g.userData.alive;arenaNet.matchHadRivals=true;
     }
-    function arenaBroadcast(event,payload){if(arenaNet.channel&&arenaNet.online)arenaNet.channel.send({type:'broadcast',event,payload});}
+    function arenaBroadcast(event,payload){
+      if(!arenaNet.channel||!arenaNet.online)return false;
+      try{
+        const sent=arenaNet.channel.send({type:'broadcast',event,payload});
+        if(sent&&typeof sent.catch==='function')sent.catch(err=>{console.warn('Arena PvP broadcast error:',event,err);const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ERROR DE RED · '+event.toUpperCase()});
+        return true;
+      }catch(err){console.warn('Arena PvP send failed:',event,err);return false}
+    }
     function applyArenaBuild(p){
       if(!p||!p.id||arenaNet.buildIds.has(p.id)||!['wall','floor','ramp'].includes(p.type))return;
       if(![p.x,p.y,p.z,p.yaw].every(Number.isFinite)||Math.abs(p.x)>600||Math.abs(p.z)>600)return;
@@ -1822,7 +1829,7 @@
           Object.entries(state).forEach(([key,metas])=>(metas||[]).forEach(meta=>{const id=meta.id||key;if(id!==arenaNet.uid){seen.add(id);updateArenaRemote(meta)}}));
           for(const [id,g] of arenaNet.remote){if(!seen.has(id)){scene.remove(g);arenaNet.remote.delete(id)}}
           checkArenaLastStanding();
-          const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
+          const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='PVP CONECTADO · '+(arenaNet.remote.size+1)+' JUGADORES';
         }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload))
           .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
           .on('broadcast',{event:'build_piece'},({payload})=>applyArenaBuild(payload))
@@ -1841,7 +1848,7 @@
             arenaNet.online=true;
             await channel.track({id:arenaNet.uid,accountId:arenaNet.accountId,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,emote:false});
             arenaBroadcast('world_sync_request',{id:arenaNet.uid});
-            const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
+            const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='PVP CONECTADO · '+(arenaNet.remote.size+1)+' JUGADORES';
           }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
             arenaNet.online=false;const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='SIN CONEXIÓN · REINTENTANDO';
           }
@@ -3981,9 +3988,9 @@
             umbraMotes.rotation.y += dt * 0.012;
         }
 
+        if (gameActive) updateArenaNetwork(dt);
         if (gameActive && (isPointerLocked || touchMode)) {
             updatePlayer(dt);
-            updateArenaNetwork(dt);
             animateArenaRemoteEmotes();
             updateGrenades(dt);
             updateBots(dt);
