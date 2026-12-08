@@ -811,6 +811,8 @@
 
     // Game State
     let gameActive = false;
+    let matchStartedAt = 0;
+    const MATCH_START_GRACE = 15;
     let matchWithBots = false;
     let isPointerLocked = false;
     let lastTime = performance.now();
@@ -1792,7 +1794,7 @@
       arenaBroadcast('world_sync_snapshot',{to:null,from:arenaNet.uid,pieces});
     }
     function checkArenaLastStanding(){
-      if(!gameActive||!arenaNet.matchHadRivals||player.health<=0)return;
+      if(!gameActive||!arenaNet.matchHadRivals||player.health<=0||performance.now()-matchStartedAt<MATCH_START_GRACE*1000)return;
       const rivalsAlive=[...arenaNet.remote.values()].filter(g=>g.userData.alive!==false).length;
       if(rivalsAlive===0)endGame(true,'');
     }
@@ -1806,14 +1808,21 @@
         if(active&&t>8)g.userData.emoteId=null;
       }
     }
+    const receivedArenaShots=new Set();
     function receiveArenaShot(p){
       if(!gameActive||!p||p.id===arenaNet.uid||player.health<=0||!p.origin||!p.dir)return;
-      const origin=new THREE.Vector3(p.origin.x,p.origin.y,p.origin.z),dir=new THREE.Vector3(p.dir.x,p.dir.y,p.dir.z).normalize();
-      const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),toTarget=target.sub(origin);
-      const along=toTarget.dot(dir);if(along<0||along>(p.range||120))return;
-      const closest=origin.clone().addScaledVector(dir,along);
-      if(closest.distanceTo(target)>0.92)return;
-      damagePlayer(Math.max(1,Math.min(85,Number(p.damage)||12)),p.name||'Luchador rival',p.id);
+      if(![p.origin.x,p.origin.y,p.origin.z,p.dir.x,p.dir.y,p.dir.z].every(Number.isFinite))return;
+      if(p.stamp&&Math.abs(Date.now()-p.stamp)>5000)return;
+      const shotKey=p.shotId||`${p.id}:${p.stamp||0}`;if(receivedArenaShots.has(shotKey))return;
+      receivedArenaShots.add(shotKey);if(receivedArenaShots.size>300)receivedArenaShots.clear();
+      const origin=new THREE.Vector3(p.origin.x,p.origin.y,p.origin.z),dir=new THREE.Vector3(p.dir.x,p.dir.y,p.dir.z);
+      if(dir.lengthSq()<0.5||dir.lengthSq()>1.5)return;dir.normalize();
+      const hitRadius=1.35,bodyTargets=[0.55,1.2,1.8].map(h=>player.pos.clone().add(new THREE.Vector3(0,h,0)));
+      let hit=false;
+      for(const target of bodyTargets){const toTarget=target.clone().sub(origin),along=toTarget.dot(dir);if(along<0||along>(p.range||120))continue;const closest=origin.clone().addScaledVector(dir,along);if(closest.distanceTo(target)<=hitRadius){hit=true;break}}
+      if(!hit)return;
+      const damage=Math.max(1,Math.min(65,Number(p.damage)||12));
+      damagePlayer(damage,p.name||'Luchador rival',p.id);
       const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='IMPACTO RECIBIDO · '+(p.name||'RIVAL').toUpperCase();
     }
     async function connectArenaNetwork(){
@@ -1865,7 +1874,8 @@
     function broadcastArenaShot(item){
       if(!arenaNet.online||!item)return;
       const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-      arenaBroadcast('shot',{id:arenaNet.uid,accountId:arenaNet.accountId,name:arenaNet.name,origin:{x:camera.position.x,y:camera.position.y,z:camera.position.z},dir:{x:dir.x,y:dir.y,z:dir.z},damage:item.id==='pickaxe'?24:item.actualDamage,range:item.range||90,weapon:item.id,stamp:Date.now()});
+      const shotId=`${arenaNet.uid}:${Date.now()}:${Math.random().toString(36).slice(2,8)}`;
+      arenaBroadcast('shot',{id:arenaNet.uid,shotId,accountId:arenaNet.accountId,name:arenaNet.name,origin:{x:camera.position.x,y:camera.position.y,z:camera.position.z},dir:{x:dir.x,y:dir.y,z:dir.z},damage:item.id==='pickaxe'?24:item.actualDamage,range:item.range||90,weapon:item.id,stamp:Date.now()});
     }
     function closeArenaNetwork(){
       if(arenaNet.channel){try{arenaNet.channel.untrack();arenaNet.channel.unsubscribe()}catch(e){}arenaNet.channel=null}
@@ -3417,6 +3427,18 @@
     }
 
     function updateStorm(dt) {
+        const matchAge=(performance.now()-matchStartedAt)/1000;
+        if(matchAge<MATCH_START_GRACE){
+            storm.shrinking=false;
+            document.getElementById('stormPhaseText').textContent='PERÍMETRO INACTIVO · PREPARACIÓN';
+            document.getElementById('stormTimerText').textContent=`Activación en 0:${String(Math.ceil(MATCH_START_GRACE-matchAge)).padStart(2,'0')}`;
+            document.getElementById('stormVignette').classList.add('hidden');
+            if(storm.mesh)storm.mesh.visible=false;
+            if(storm.safeRingMesh)storm.safeRingMesh.visible=false;
+            return;
+        }
+        if(storm.mesh)storm.mesh.visible=true;
+        if(storm.safeRingMesh)storm.safeRingMesh.visible=true;
         storm.timer -= dt;
         if (storm.timer <= 0) {
             if (!storm.shrinking) {
@@ -3758,6 +3780,8 @@
         document.getElementById('hud').classList.remove('hidden');
 
         gameActive = true;
+        matchStartedAt = performance.now();
+        storm.timer = 50;
         connectArenaNetwork();
         updateFirstPersonModel();
         updateHUD();
@@ -3766,7 +3790,7 @@
     }
 
     function checkWinCondition() {
-        if (matchWithBots && gameActive && bots.length === 0 && player.health > 0) {
+        if (matchWithBots && gameActive && performance.now()-matchStartedAt>=MATCH_START_GRACE*1000 && bots.length === 0 && player.health > 0) {
             endGame(true);
         }
     }
