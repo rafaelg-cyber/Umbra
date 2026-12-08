@@ -1568,7 +1568,7 @@
         return { pos, yaw, snappedToLast: false };
     }
 
-    function placeBuildPiece(type, pos, yaw, isFree = false, silent = false) {
+    function placeBuildPiece(type, pos, yaw, isFree = false, silent = false, fromNetwork = false, materialOverride = null, networkId = null) {
         if (!isFree && isBuildSpotOccupied(type, pos, yaw)) {
             return false;
         }
@@ -1591,8 +1591,9 @@
         } else {
             useStone = false;
         }
+        if (materialOverride) useStone = materialOverride === 'stone';
 
-        const mat = new THREE.MeshLambertMaterial({ color: useStone ? 0x1e293b : 0x1e1b4b });
+        const mat = new THREE.MeshLambertMaterial({ color: useStone ? 0x64748b : 0x8b5a2b });
 
         let geo;
         if (type === 'wall') {
@@ -1614,13 +1615,16 @@
         mesh.receiveShadow = true;
         scene.add(mesh);
 
+        const pieceId = networkId || (arenaNet.uid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,7));
         builtStructures.push({
-            type,
-            pos: pos.clone(),
-            yaw,
+            type, pos: pos.clone(), yaw,
             hp: useStone ? 300 : 160,
+            material: useStone ? 'stone' : 'wood',
+            ownerId: fromNetwork ? 'remote' : arenaNet.uid,
+            networkId: pieceId,
             mesh
         });
+        if (!fromNetwork && arenaNet.online) arenaBroadcast('build_piece', {id:pieceId,ownerId:arenaNet.uid,type,material:useStone?'stone':'wood',x:pos.x,y:pos.y,z:pos.z,yaw});
 
         // Remember the player's last placed piece for magnetic chaining!
         if (!silent) {
@@ -1722,7 +1726,7 @@
     buildPlayerAvatar();
 
     // UMBRA ACCOUNT + REAL-TIME MULTIPLAYER ARENA
-    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0};
+    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0,buildIds:new Set(),syncRequested:false};
     function applyUmbraProfile(data){
       if(!data||data.type!=='UMBRA_PROFILE')return;
       arenaNet.uid=data.userId||('guest-'+(data.userName||'invitado').toLowerCase().replace(/[^a-z0-9]/g,''));
@@ -1737,23 +1741,45 @@
     window.addEventListener('message',e=>{if(e.data&&e.data.type==='UMBRA_ARENA_CLOSE'){if(document.pointerLockElement)document.exitPointerLock();gameActive=false;document.body.classList.remove('touch-playing');isMouseDown=false;isRightMouseDown=false;closeArenaNetwork();}});
     window.parent.postMessage({type:'UMBRA_ARENA_READY'},'*');
     function makeArenaRemote(id,p){
-      const g=new THREE.Group();
-      const mat=c=>new THREE.MeshLambertMaterial({color:c||0x6d5544});
+      const g=new THREE.Group(),mat=c=>new THREE.MeshLambertMaterial({color:c||0x6d5544});
       const torso=new THREE.Mesh(new THREE.BoxGeometry(.86,.96,.48),mat(p.skin?.shirt||'#6d5544'));torso.position.y=1.33;g.add(torso);
       const head=new THREE.Mesh(new THREE.BoxGeometry(.58,.58,.58),mat(p.skin?.skin||'#f1eadb'));head.position.y=2.1;g.add(head);
-      const legs=mat(p.skin?.pants||'#34313b');
-      for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.85,.32),legs);leg.position.set(x,.425,0);g.add(leg)}
+      const pants=mat(p.skin?.pants||'#34313b'),legs=[];
+      for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.85,.32),pants);leg.position.set(x,.425,0);g.add(leg);legs.push(leg)}
+      const arms=[];for(const x of [-.58,.58]){const pivot=new THREE.Group();pivot.position.set(x,1.67,0);const arm=new THREE.Mesh(new THREE.BoxGeometry(.25,.78,.28),mat(p.skin?.shirt||'#6d5544'));arm.position.y=-.34;pivot.add(arm);g.add(pivot);arms.push(pivot)}
       const visor=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.08),new THREE.MeshBasicMaterial({color:p.skin?.eyes||0x00f0ff}));visor.position.set(0,2.12,-.32);g.add(visor);
-      g.userData.name=p.name||'Luchador';g.userData.alive=p.alive!==false;scene.add(g);arenaNet.remote.set(id,g);return g;
+      g.userData={name:p.name||'Luchador',alive:p.alive!==false,parts:{torso,head,legs,arms,visor},emoteId:null,emoteAt:0};scene.add(g);arenaNet.remote.set(id,g);return g;
     }
     function updateArenaRemote(p){
       if(!p||!p.id||p.id===arenaNet.uid)return;
       let g=arenaNet.remote.get(p.id);if(!g)g=makeArenaRemote(p.id,p);
-      if(p.skin){g.children[0].material.color.set(p.skin.shirt||'#6d5544');g.children[1].material.color.set(p.skin.skin||'#f1eadb');g.children[2].material.color.set(p.skin.pants||'#34313b');g.children[3].material.color.set(p.skin.eyes||'#00f0ff')}
+      if(p.skin){const q=g.userData.parts;q.torso.material.color.set(p.skin.shirt||'#6d5544');q.head.material.color.set(p.skin.skin||'#f1eadb');q.legs.forEach(m=>m.material.color.set(p.skin.pants||'#34313b'));q.arms.forEach(m=>m.children[0].material.color.set(p.skin.shirt||'#6d5544'));q.visor.material.color.set(p.skin.eyes||'#00f0ff')}
       if(Number.isFinite(p.x)&&Number.isFinite(p.z)){g.position.set(p.x,Number.isFinite(p.y)?p.y:0,p.z);g.rotation.y=Number(p.yaw)||0;}
+      if(p.emote!==undefined&&p.emote!==g.userData.emoteId){g.userData.emoteId=p.emote;g.userData.emoteAt=performance.now()}
       g.userData.name=p.name||'Luchador';g.userData.alive=p.alive!==false;g.visible=g.userData.alive;
     }
     function arenaBroadcast(event,payload){if(arenaNet.channel&&arenaNet.online)arenaNet.channel.send({type:'broadcast',event,payload});}
+    function applyArenaBuild(p){
+      if(!p||!p.id||arenaNet.buildIds.has(p.id)||!['wall','floor','ramp'].includes(p.type))return;
+      if(![p.x,p.y,p.z,p.yaw].every(Number.isFinite)||Math.abs(p.x)>600||Math.abs(p.z)>600)return;
+      arenaNet.buildIds.add(p.id);
+      const pos=new THREE.Vector3(p.x,p.y,p.z);
+      placeBuildPiece(p.type,pos,p.yaw,true,true,true,p.material==='stone'?'stone':'wood',p.id);
+    }
+    function sendArenaBuildSnapshot(){
+      const pieces=builtStructures.filter(b=>b.networkId).slice(-500).map(b=>({id:b.networkId,ownerId:b.ownerId,type:b.type,material:b.material,x:b.pos.x,y:b.pos.y,z:b.pos.z,yaw:b.yaw}));
+      arenaBroadcast('world_sync_snapshot',{to:null,from:arenaNet.uid,pieces});
+    }
+    function animateArenaRemoteEmotes(){
+      const now=performance.now();for(const g of arenaNet.remote.values()){
+        const q=g.userData.parts;if(!q)continue;const active=g.userData.emoteId!==null&&g.userData.emoteId!==false;
+        const t=(now-g.userData.emoteAt)/1000;
+        q.arms[0].rotation.z=active?(-1.25+Math.sin(t*7)*.35):0;
+        q.arms[1].rotation.z=active?(1.25-Math.sin(t*7)*.35):0;
+        q.legs[0].rotation.x=active?Math.sin(t*7)*.28:0;q.legs[1].rotation.x=active?-Math.sin(t*7)*.28:0;
+        if(active&&t>8)g.userData.emoteId=null;
+      }
+    }
     function receiveArenaShot(p){
       if(!gameActive||!p||p.id===arenaNet.uid||player.health<=0||!p.origin||!p.dir)return;
       const origin=new THREE.Vector3(p.origin.x,p.origin.y,p.origin.z),dir=new THREE.Vector3(p.dir.x,p.dir.y,p.dir.z).normalize();
@@ -1779,15 +1805,20 @@
           const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
         }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload))
           .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
+          .on('broadcast',{event:'build_piece'},({payload})=>applyArenaBuild(payload))
+          .on('broadcast',{event:'world_sync_request'},({payload})=>{if(payload&&payload.id!==arenaNet.uid)sendArenaBuildSnapshot()})
+          .on('broadcast',{event:'world_sync_snapshot'},({payload})=>{if(payload&&payload.from!==arenaNet.uid&&Array.isArray(payload.pieces))payload.pieces.slice(0,500).forEach(applyArenaBuild)})
+          .on('broadcast',{event:'emote'},({payload})=>{if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.userData.emoteId=payload.active?Number(payload.emoteId)||0:null;g.userData.emoteAt=performance.now()}}})
           .on('broadcast',{event:'fighter_down'},({payload})=>{
-            if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.visible=false;g.userData.alive=false}}
+            if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.visible=false;g.userData.alive=false}addKillFeed((payload.name||'Un agente')+' fue eliminado',true)}
             if(payload&&payload.killerId===arenaNet.uid){player.kills++;updateHUD();showFloatingText(window.innerWidth*.5,window.innerHeight*.38,'RIVAL ELIMINADO','#facc15')}
           });
         arenaNet.channel=channel;
         channel.subscribe(async status=>{
           if(status==='SUBSCRIBED'){
             arenaNet.online=true;
-            await channel.track({id:arenaNet.uid,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw});
+            await channel.track({id:arenaNet.uid,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,emote:false});
+            arenaBroadcast('world_sync_request',{id:arenaNet.uid});
             const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
           }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
             arenaNet.online=false;const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='SIN CONEXIÓN · REINTENTANDO';
@@ -1798,8 +1829,8 @@
     function updateArenaNetwork(dt){
       if(!arenaNet.channel||!arenaNet.online||!gameActive)return;
       arenaNet.clock+=dt;if(arenaNet.clock<.07)return;arenaNet.clock=0;
-      const payload={id:arenaNet.uid,name:arenaNet.name,alive:player.health>0,health:player.health,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
-      arenaBroadcast('fighter',payload);
+      const payload={id:arenaNet.uid,name:arenaNet.name,alive:player.health>0,health:player.health,shield:player.shield,emote:player.emoting?player.emoteId:false,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
+      arenaBroadcast('fighter',payload);animateArenaRemoteEmotes();
     }
     function broadcastArenaShot(item){
       if(!arenaNet.online||!item)return;
@@ -1808,7 +1839,7 @@
     }
     function closeArenaNetwork(){
       if(arenaNet.channel){try{arenaNet.channel.untrack();arenaNet.channel.unsubscribe()}catch(e){}arenaNet.channel=null}
-      arenaNet.online=false;for(const g of arenaNet.remote.values())scene.remove(g);arenaNet.remote.clear();
+      arenaNet.online=false;arenaNet.buildIds.clear();arenaNet.syncRequested=false;for(const g of arenaNet.remote.values())scene.remove(g);arenaNet.remote.clear();
     }
     const onlineBadge=document.createElement('div');onlineBadge.id='arenaOnlineBadge';onlineBadge.textContent='CONECTANDO CON LA ARENA…';onlineBadge.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;padding:7px 13px;border:1px solid #65a88b;border-radius:10px;background:#071a16e8;color:#c8f5d9;font:700 11px Inter,sans-serif;letter-spacing:1px;pointer-events:none';document.body.appendChild(onlineBadge);
 
@@ -2743,6 +2774,7 @@
         if (player.skydiving || !gameActive) return;
         player.emoting = true;
         player.emoteId = id % EMOTE_LIST.length;
+        arenaBroadcast('emote',{id:arenaNet.uid,active:true,emoteId:player.emoteId});
         player.emoteTime = 0;
         player.emoteStep = -1;
         player.buildMode = false;
@@ -2753,6 +2785,7 @@
     function stopEmote() {
         if (!player.emoting) return;
         player.emoting = false;
+        arenaBroadcast('emote',{id:arenaNet.uid,active:false,emoteId:player.emoteId});
         playerAvatar.group.visible = false;
         updateFirstPersonModel();
         updateHUD();
@@ -3603,6 +3636,7 @@
         Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
         sfx.init();
         clearWorld();
+        arenaNet.buildIds.clear();
         buildIslandTerrain();
         initStormVisuals();
         lastBuiltPiece = null;
@@ -3933,6 +3967,7 @@
         if (gameActive && (isPointerLocked || touchMode)) {
             updatePlayer(dt);
             updateArenaNetwork(dt);
+            animateArenaRemoteEmotes();
             updateGrenades(dt);
             updateBots(dt);
             updateStorm(dt);
