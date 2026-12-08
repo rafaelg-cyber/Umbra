@@ -4013,7 +4013,11 @@
             umbraMotes.rotation.y += dt * 0.012;
         }
 
-        if (gameActive) updateArenaNetwork(dt);
+        if (gameActive) {
+            updateArenaNetwork(dt);
+            checkWinCondition();
+            checkArenaLastStanding();
+        }
         if (gameActive && (isPointerLocked || touchMode)) {
             updatePlayer(dt);
             animateArenaRemoteEmotes();
