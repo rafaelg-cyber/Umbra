@@ -1727,7 +1727,7 @@
     buildPlayerAvatar();
 
     // UMBRA ACCOUNT + REAL-TIME MULTIPLAYER ARENA
-    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0,buildIds:new Set(),syncRequested:false};
+    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0,buildIds:new Set(),syncRequested:false,matchHadRivals:false};
     function applyUmbraProfile(data){
       if(!data||data.type!=='UMBRA_PROFILE')return;
       arenaNet.uid=data.userId||('guest-'+(data.userName||'invitado').toLowerCase().replace(/[^a-z0-9]/g,''));
@@ -1749,7 +1749,11 @@
       for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.85,.32),pants);leg.position.set(x,.425,0);g.add(leg);legs.push(leg)}
       const arms=[];for(const x of [-.58,.58]){const pivot=new THREE.Group();pivot.position.set(x,1.67,0);const arm=new THREE.Mesh(new THREE.BoxGeometry(.25,.78,.28),mat(p.skin?.shirt||'#6d5544'));arm.position.y=-.34;pivot.add(arm);g.add(pivot);arms.push(pivot)}
       const visor=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.08),new THREE.MeshBasicMaterial({color:p.skin?.eyes||0x00f0ff}));visor.position.set(0,2.12,-.32);g.add(visor);
-      g.userData={name:p.name||'Luchador',alive:p.alive!==false,parts:{torso,head,legs,arms,visor},emoteId:null,emoteAt:0};scene.add(g);arenaNet.remote.set(id,g);return g;
+      const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;const labelCtx=labelCanvas.getContext('2d');
+      labelCtx.fillStyle='rgba(3,8,18,.82)';labelCtx.fillRect(8,8,240,48);labelCtx.strokeStyle='#67e8f9';labelCtx.lineWidth=3;labelCtx.strokeRect(8,8,240,48);
+      labelCtx.font='bold 25px Arial';labelCtx.textAlign='center';labelCtx.fillStyle='#e0fbff';labelCtx.fillText(String(p.name||'Luchador').slice(0,18),128,40);
+      const labelTexture=new THREE.CanvasTexture(labelCanvas),label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture,transparent:true,depthTest:false}));label.position.y=2.85;label.scale.set(3.2,.8,1);g.add(label);
+      g.userData={name:p.name||'Luchador',alive:p.alive!==false,parts:{torso,head,legs,arms,visor},emoteId:null,emoteAt:0,labelCanvas,labelCtx,labelTexture};scene.add(g);arenaNet.remote.set(id,g);arenaNet.matchHadRivals=true;return g;
     }
     function updateArenaRemote(p){
       if(!p||!p.id||p.id===arenaNet.uid)return;
@@ -1757,7 +1761,8 @@
       if(p.skin){const q=g.userData.parts;q.torso.material.color.set(p.skin.shirt||'#6d5544');q.head.material.color.set(p.skin.skin||'#f1eadb');q.legs.forEach(m=>m.material.color.set(p.skin.pants||'#34313b'));q.arms.forEach(m=>m.children[0].material.color.set(p.skin.shirt||'#6d5544'));q.visor.material.color.set(p.skin.eyes||'#00f0ff')}
       if(Number.isFinite(p.x)&&Number.isFinite(p.z)){g.position.set(p.x,Number.isFinite(p.y)?p.y:0,p.z);g.rotation.y=Number(p.yaw)||0;}
       if(p.emote!==undefined&&p.emote!==g.userData.emoteId){g.userData.emoteId=p.emote;g.userData.emoteAt=performance.now()}
-      g.userData.name=p.name||'Luchador';g.userData.alive=p.alive!==false;g.visible=g.userData.alive;
+      const nextName=p.name||'Luchador';if(nextName!==g.userData.name){g.userData.name=nextName;const c=g.userData.labelCtx;if(c){c.clearRect(0,0,256,64);c.fillStyle='rgba(3,8,18,.82)';c.fillRect(8,8,240,48);c.strokeStyle='#67e8f9';c.lineWidth=3;c.strokeRect(8,8,240,48);c.font='bold 25px Arial';c.textAlign='center';c.fillStyle='#e0fbff';c.fillText(String(nextName).slice(0,18),128,40);g.userData.labelTexture.needsUpdate=true}}
+      g.userData.alive=p.alive!==false;g.visible=g.userData.alive;arenaNet.matchHadRivals=true;
     }
     function arenaBroadcast(event,payload){if(arenaNet.channel&&arenaNet.online)arenaNet.channel.send({type:'broadcast',event,payload});}
     function applyArenaBuild(p){
@@ -1777,6 +1782,11 @@
     function sendArenaBuildSnapshot(){
       const pieces=builtStructures.filter(b=>b.networkId).slice(-500).map(b=>({id:b.networkId,ownerId:b.ownerId,type:b.type,material:b.material,x:b.pos.x,y:b.pos.y,z:b.pos.z,yaw:b.yaw}));
       arenaBroadcast('world_sync_snapshot',{to:null,from:arenaNet.uid,pieces});
+    }
+    function checkArenaLastStanding(){
+      if(!gameActive||!arenaNet.matchHadRivals||player.health<=0)return;
+      const rivalsAlive=[...arenaNet.remote.values()].filter(g=>g.userData.alive!==false).length;
+      if(rivalsAlive===0)endGame(true,'');
     }
     function animateArenaRemoteEmotes(){
       const now=performance.now();for(const g of arenaNet.remote.values()){
@@ -1821,6 +1831,7 @@
           .on('broadcast',{event:'fighter_down'},({payload})=>{
             if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.visible=false;g.userData.alive=false}addKillFeed((payload.name||'Un agente')+' fue eliminado',true)}
             if(payload&&payload.killerId===arenaNet.uid){player.kills++;updateHUD();showFloatingText(window.innerWidth*.5,window.innerHeight*.38,'RIVAL ELIMINADO','#facc15')}
+            checkArenaLastStanding();
           });
         arenaNet.channel=channel;
         channel.subscribe(async status=>{
@@ -3640,7 +3651,7 @@
         Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
         sfx.init();
         clearWorld();
-        arenaNet.buildIds.clear();
+        arenaNet.buildIds.clear();arenaNet.matchHadRivals=false;
         buildIslandTerrain();
         initStormVisuals();
         lastBuiltPiece = null;
