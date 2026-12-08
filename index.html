@@ -610,6 +610,9 @@ function buildMenu(){
  document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('overlay').style.display='flex';
 }
 
+function openArenaMortal(){const overlay=document.getElementById('arenaMortalOverlay');const frame=document.getElementById('arenaMortalFrame');overlay.style.display='flex';document.body.style.overflow='hidden';if(frame.dataset.loaded!=='yes'){frame.src='arena-mortal.html';frame.dataset.loaded='yes'}else{frame.contentWindow.postMessage({type:'UMBRA_PROFILE',userName:currentUser||'Invitado',userId:cloudUserId||null,avatarParts,avatarColors,equippedSkin},'*')}}
+function closeArenaMortal(){const overlay=document.getElementById('arenaMortalOverlay');const frame=document.getElementById('arenaMortalFrame');try{frame.contentWindow.postMessage({type:'UMBRA_ARENA_CLOSE'},'*')}catch(e){}overlay.style.display='none';document.body.style.overflow=''}
+window.addEventListener('message',e=>{const frame=document.getElementById('arenaMortalFrame');if(!frame||e.source!==frame.contentWindow)return;if(e.data?.type==='UMBRA_ARENA_READY'){frame.contentWindow.postMessage({type:'UMBRA_PROFILE',userName:currentUser||'Invitado',userId:cloudUserId||null,avatarParts,avatarColors,equippedSkin},'*')}});
 function showMinigames(){
  const panel=document.getElementById('panel');panel.className='panel homePanel';const m=career.minigames||{};
  const cards=[
@@ -622,8 +625,8 @@ function showMinigames(){
  ['tower','🏰','ÚLTIMA LÍNEA','Defiende el borde final tú solo. Los enemigos avanzan hacia la salida, no te persiguen.','Oleada máxima: '+(m.towerWave||0)],
  ['luck','✧','PRUEBA DEL DESTINO','Un intento gratuito al día. Descubre una recompensa sorpresa sin arriesgar tu oro.','Intentos: '+(m.luckRuns||0)]
  ];
- panel.innerHTML='<h1>MINIJUEGOS</h1><div class="sub">OCHO MODOS · TRES NUEVAS EXPERIENCIAS · RECOMPENSAS Y RÉCORDS</div><div class="deviceChoices">'+cards.map(c=>'<div class="deviceCard" data-mini="'+c[0]+'"><span class="deviceIcon">'+c[1]+'</span><strong>'+c[2]+'</strong><p>'+c[3]+'</p><p class="recordLine">'+c[4]+'</p></div>').join('')+'</div><p class="small">Las pruebas cambian en cada partida. Récords, logros y oro se guardan en tu cuenta.</p><button id="miniBack" class="secondaryAction">VOLVER</button><button id="arenaOrtal" class="secondaryAction" style="margin-top:8px">PROYECTO: ARENA ORTAL</button>';
- panel.querySelectorAll('[data-mini]').forEach(b=>b.onclick=()=>startMinigame(b.dataset.mini));panel.querySelector('#miniBack').onclick=showPlayMenu;document.getElementById('overlay').style.display='flex';
+ panel.innerHTML='<h1>MINIJUEGOS</h1><div class="sub">OCHO MODOS · TRES NUEVAS EXPERIENCIAS · RECOMPENSAS Y RÉCORDS</div><div class="deviceChoices">'+cards.map(c=>'<div class="deviceCard" data-mini="'+c[0]+'"><span class="deviceIcon">'+c[1]+'</span><strong>'+c[2]+'</strong><p>'+c[3]+'</p><p class="recordLine">'+c[4]+'</p></div>').join('')+'</div><p class="small">Las pruebas cambian en cada partida. Récords, logros y oro se guardan en tu cuenta.</p><button id="miniBack" class="secondaryAction">VOLVER</button><button id="arenaMortalBtn" class="secondaryAction" style="margin-top:8px;border-color:#8abf91;color:#d9edc9">☾ PROYECTO: ARENA MORTAL · 3D</button>';
+ panel.querySelectorAll('[data-mini]').forEach(b=>b.onclick=()=>startMinigame(b.dataset.mini));panel.querySelector('#miniBack').onclick=showPlayMenu;panel.querySelector('#arenaMortalBtn').onclick=openArenaMortal;document.getElementById('overlay').style.display='flex';
 }
 function startMinigame(type){
  shieldInFlight=false;if(type==='luck'){showLuckTrial();return;}
@@ -2066,4 +2069,4 @@ async function restoreCloudSession(){
 showHome();
 restoreCloudSession();
 })();
-</script></body></html>
+</script><div id="arenaMortalOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:#050a08"><div style="position:absolute;top:0;left:0;right:0;height:44px;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:linear-gradient(90deg,#081a13,#11152b);border-bottom:1px solid #6e9d7b;color:#d9edc9;font:800 12px Nunito,sans-serif;letter-spacing:1.5px"><span>☾ UMBRA · PROYECTO: ARENA MORTAL</span><button onclick="closeArenaMortal()" style="background:#203b2b;color:#e5f5df;border:1px solid #8abf91;border-radius:8px;padding:6px 13px;font-weight:900;cursor:pointer">VOLVER A UMBRA ✕</button></div><iframe id="arenaMortalFrame" title="Proyecto: Arena Mortal" style="position:absolute;top:44px;left:0;width:100%;height:calc(100% - 44px);border:0;background:#050814" allow="fullscreen; gamepad"></iframe></div></body></html>
