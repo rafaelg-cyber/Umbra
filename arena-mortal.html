@@ -3712,7 +3712,8 @@
     function endGame(isVictory, killerName = '') {
         gameActive = false;
         document.body.classList.remove('touch-playing');
-        closeArenaNetwork();
+        // Give the final knockout broadcast a moment to reach the other fighters.
+        setTimeout(closeArenaNetwork, 450);
         isMouseDown = false;
         isRightMouseDown = false;
         if (document.pointerLockElement === canvas) {
