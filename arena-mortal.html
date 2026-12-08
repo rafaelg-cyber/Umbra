@@ -1624,6 +1624,7 @@
             networkId: pieceId,
             mesh
         });
+        arenaNet.buildIds.add(pieceId);
         if (!fromNetwork && arenaNet.online) arenaBroadcast('build_piece', {id:pieceId,ownerId:arenaNet.uid,type,material:useStone?'stone':'wood',x:pos.x,y:pos.y,z:pos.z,yaw});
 
         // Remember the player's last placed piece for magnetic chaining!
@@ -1766,6 +1767,13 @@
       const pos=new THREE.Vector3(p.x,p.y,p.z);
       placeBuildPiece(p.type,pos,p.yaw,true,true,true,p.material==='stone'?'stone':'wood',p.id);
     }
+    function applyArenaBuildDamage(p,fromNetwork=false){
+      if(!p||!p.id||!Number.isFinite(p.amount))return;
+      const st=builtStructures.find(b=>b.networkId===p.id);if(!st)return;
+      st.hp-=Math.max(0,Math.min(500,Number(p.amount)));
+      if(st.hp<=0){scene.remove(st.mesh);const i=builtStructures.indexOf(st);if(i>=0)builtStructures.splice(i,1);arenaNet.buildIds.delete(p.id)}
+      if(!fromNetwork&&arenaNet.online)arenaBroadcast('build_damage',{id:p.id,amount:p.amount,by:arenaNet.uid});
+    }
     function sendArenaBuildSnapshot(){
       const pieces=builtStructures.filter(b=>b.networkId).slice(-500).map(b=>({id:b.networkId,ownerId:b.ownerId,type:b.type,material:b.material,x:b.pos.x,y:b.pos.y,z:b.pos.z,yaw:b.yaw}));
       arenaBroadcast('world_sync_snapshot',{to:null,from:arenaNet.uid,pieces});
@@ -1806,6 +1814,7 @@
         }).on('broadcast',{event:'fighter'},({payload})=>updateArenaRemote(payload))
           .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
           .on('broadcast',{event:'build_piece'},({payload})=>applyArenaBuild(payload))
+          .on('broadcast',{event:'build_damage'},({payload})=>applyArenaBuildDamage(payload,true))
           .on('broadcast',{event:'world_sync_request'},({payload})=>{if(payload&&payload.id!==arenaNet.uid)sendArenaBuildSnapshot()})
           .on('broadcast',{event:'world_sync_snapshot'},({payload})=>{if(payload&&payload.from!==arenaNet.uid&&Array.isArray(payload.pieces))payload.pieces.slice(0,500).forEach(applyArenaBuild)})
           .on('broadcast',{event:'emote'},({payload})=>{if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.userData.emoteId=payload.active?Number(payload.emoteId)||0:null;g.userData.emoteAt=performance.now()}}})
@@ -2377,12 +2386,8 @@
                     closestDist = hits[0].distance;
                     hitPoint = hits[0].point;
                     hitAction = () => {
-                        st.hp -= item.id === 'pickaxe' ? 50 : item.actualDamage;
+                        applyArenaBuildDamage({id:st.networkId,amount:item.id==='pickaxe'?50:item.actualDamage});
                         spawnBoxParticles(hitPoint, 0xb45309, 4);
-                        if (st.hp <= 0) {
-                            scene.remove(st.mesh);
-                            builtStructures.splice(i, 1);
-                        }
                     };
                 }
             }
@@ -2661,8 +2666,7 @@
             const st = builtStructures[i];
             if (st.pos.distanceTo(center) <= 8.5) {
                 spawnBoxParticles(st.pos, 0xb45309, 6);
-                scene.remove(st.mesh);
-                builtStructures.splice(i, 1);
+                applyArenaBuildDamage({id:st.networkId,amount:st.hp});
             }
         }
 
