@@ -80,7 +80,7 @@
  
         #gameCanvas{touch-action:none}
         #mobileControls{display:none;position:fixed;inset:0;z-index:29;pointer-events:none;font-family:Inter,sans-serif}
-        body.touch-device #mobileControls{display:block}
+        body.touch-device.touch-playing #mobileControls{display:block}
         .touch-stick{position:absolute;left:22px;bottom:28px;width:132px;height:132px;border:2px solid #67e8f9a8;border-radius:50%;background:#06111dcc;box-shadow:0 0 22px #06b6d455;pointer-events:auto;touch-action:none}
         .touch-stick:after{content:"";position:absolute;inset:28px;border:1px solid #67e8f944;border-radius:50%}
         .touch-nub{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#67e8f9,#0e7490);border:2px solid #cffafe;box-shadow:0 0 18px #22d3ee88;pointer-events:none}
@@ -1732,7 +1732,7 @@
       const label=document.getElementById('umbraIdentityLabel');if(label)label.textContent='CUENTA UMBRA CONECTADA: '+arenaNet.name.toUpperCase();
     }
     window.addEventListener('message',e=>applyUmbraProfile(e.data));
-    window.addEventListener('message',e=>{if(e.data&&e.data.type==='UMBRA_ARENA_CLOSE'){if(document.pointerLockElement)document.exitPointerLock();gameActive=false;isMouseDown=false;isRightMouseDown=false;closeArenaNetwork();}});
+    window.addEventListener('message',e=>{if(e.data&&e.data.type==='UMBRA_ARENA_CLOSE'){if(document.pointerLockElement)document.exitPointerLock();gameActive=false;document.body.classList.remove('touch-playing');isMouseDown=false;isRightMouseDown=false;closeArenaNetwork();}});
     window.parent.postMessage({type:'UMBRA_ARENA_READY'},'*');
     function makeArenaRemote(id,p){
       const g=new THREE.Group();
@@ -1759,7 +1759,7 @@
       const along=toTarget.dot(dir);if(along<0||along>(p.range||120))return;
       const closest=origin.clone().addScaledVector(dir,along);
       if(closest.distanceTo(target)>0.92)return;
-      damagePlayer(Math.max(1,Math.min(85,Number(p.damage)||12)),p.name||'Luchador rival');
+      damagePlayer(Math.max(1,Math.min(85,Number(p.damage)||12)),p.name||'Luchador rival',p.id);
       const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='IMPACTO RECIBIDO · '+(p.name||'RIVAL').toUpperCase();
     }
     async function connectArenaNetwork(){
@@ -1779,6 +1779,7 @@
           .on('broadcast',{event:'shot'},({payload})=>receiveArenaShot(payload))
           .on('broadcast',{event:'fighter_down'},({payload})=>{
             if(payload&&payload.id!==arenaNet.uid){const g=arenaNet.remote.get(payload.id);if(g){g.visible=false;g.userData.alive=false}}
+            if(payload&&payload.killerId===arenaNet.uid){player.kills++;updateHUD();showFloatingText(window.innerWidth*.5,window.innerHeight*.38,'RIVAL ELIMINADO','#facc15')}
           });
         arenaNet.channel=channel;
         channel.subscribe(async status=>{
@@ -1797,7 +1798,6 @@
       arenaNet.clock+=dt;if(arenaNet.clock<.07)return;arenaNet.clock=0;
       const payload={id:arenaNet.uid,name:arenaNet.name,alive:player.health>0,health:player.health,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
       arenaBroadcast('fighter',payload);
-      if(arenaNet.clock===0&&arenaNet.channel)arenaNet.channel.track(payload);
     }
     function broadcastArenaShot(item){
       if(!arenaNet.online||!item)return;
@@ -2503,7 +2503,7 @@
         checkWinCondition();
     }
 
-    function damagePlayer(amount, sourceLabel = 'Enemigo') {
+    function damagePlayer(amount, sourceLabel = 'Enemigo', attackerId = null) {
         if (!gameActive || player.health <= 0) return;
 
         let rem = amount;
@@ -2522,7 +2522,7 @@
         updateHUD();
 
         if (player.health <= 0) {
-            arenaBroadcast('fighter_down',{id:arenaNet.uid,name:arenaNet.name});
+            arenaBroadcast('fighter_down',{id:arenaNet.uid,name:arenaNet.name,killerId:attackerId});
             endGame(false, sourceLabel);
         }
     }
@@ -3470,7 +3470,7 @@
             }
         }
 
-        document.getElementById('aliveCount').textContent = bots.length + 1;
+        document.getElementById('aliveCount').textContent = bots.length + 1 + [...arenaNet.remote.values()].filter(g=>g.userData.alive!==false).length;
         document.getElementById('killCount').textContent = player.kills;
 
         // Dash bar
@@ -3699,7 +3699,7 @@
         connectArenaNetwork();
         updateFirstPersonModel();
         updateHUD();
-        if(touchMode){touchControls.active=true;document.getElementById('pauseScreen').classList.add('hidden');}
+        if(touchMode){touchControls.active=true;document.body.classList.add('touch-playing');document.getElementById('pauseScreen').classList.add('hidden');}
         else requestLock();
     }
 
@@ -3711,6 +3711,7 @@
 
     function endGame(isVictory, killerName = '') {
         gameActive = false;
+        document.body.classList.remove('touch-playing');
         closeArenaNetwork();
         isMouseDown = false;
         isRightMouseDown = false;
@@ -3878,7 +3879,7 @@
     document.querySelectorAll('[data-touch]').forEach(btn=>{
       const act=btn.dataset.touch;
       btn.addEventListener('pointerdown',e=>{
-        if(!gameActive)return;e.preventDefault();e.stopPropagation();btn.classList.add('active');
+        if(!gameActive)return;e.preventDefault();e.stopPropagation();try{btn.setPointerCapture(e.pointerId)}catch(_){}btn.classList.add('active');
         if(act==='fire'){isMouseDown=true;if(player.fireTimer<=0)fireWeapon()}
         else if(act==='jump')keys.Space=true;
         else if(act==='aim')isRightMouseDown=true;
