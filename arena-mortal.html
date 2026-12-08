@@ -190,7 +190,7 @@
             <div class="flex gap-2">
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-1.5 flex items-center gap-2 shadow">
                     <span class="text-[11px] text-slate-400 font-bold tracking-wider">AGENTES</span>
-                    <span id="aliveCount" class="font-fortnite text-lg font-bold text-cyan-300">31</span>
+                    <span id="aliveCount" class="font-fortnite text-lg font-bold text-cyan-300">1</span>
                 </div>
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-1.5 flex items-center gap-2 shadow">
                     <span class="text-[11px] text-rose-400 font-bold tracking-wider">BAJAS</span>
@@ -308,12 +308,13 @@
 
     <!-- START MENU OVERLAY (PROYECTO: ARENA MORTAL - NO SKINS) -->
     <div id="startScreen" class="fixed inset-0 z-40 bg-gradient-to-b from-[#03050a]/75 via-[#090d1c]/55 to-[#03050a]/90 flex items-center justify-center p-4">
-        <div class="max-w-2xl w-full bg-slate-950/85 backdrop-blur-xl border border-cyan-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,240,255,0.15)]">
+        <div class="relative max-w-2xl w-full bg-slate-950/85 backdrop-blur-xl border border-cyan-500/40 rounded-3xl p-6 sm:p-8 pt-14 sm:pt-14 shadow-[0_0_60px_rgba(0,240,255,0.15)]">
             <div class="flex items-center justify-between flex-wrap gap-2">
                 <span class="bg-cyan-500/15 border border-cyan-400/50 text-cyan-300 font-fortnite font-bold text-xs px-3 py-1 rounded-full uppercase tracking-widest">
                     UMBRA PRESENTA • PROYECTO ARENA MORTAL
                 </span>
-                <span class="text-xs font-fortnite text-violet-300 tracking-widest">31 AGENTES EN CAMPO</span>
+                <button id="botsModeBtn" type="button" class="absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-2 rounded-xl border border-amber-400/60 bg-amber-950/70 hover:bg-amber-900 text-amber-200 text-[10px] sm:text-xs font-fortnite font-bold tracking-wider shadow-[0_0_18px_rgba(245,158,11,.18)] transition">JUGAR CON BOTS</button>
+                <span class="text-xs font-fortnite text-violet-300 tracking-widest pr-28">ARENA MULTIJUGADOR</span>
             </div>
 
             <h1 class="font-fortnite text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-300 to-violet-400 mt-3 tracking-wider">
@@ -810,6 +811,7 @@
 
     // Game State
     let gameActive = false;
+    let matchWithBots = false;
     let isPointerLocked = false;
     let lastTime = performance.now();
     let mouseSensitivityMult = 1.0;
@@ -3470,7 +3472,7 @@
             }
         }
 
-        document.getElementById('aliveCount').textContent = bots.length + 1 + [...arenaNet.remote.values()].filter(g=>g.userData.alive!==false).length;
+        document.getElementById('aliveCount').textContent = (matchWithBots?bots.length:0) + 1 + [...arenaNet.remote.values()].filter(g=>g.userData.alive!==false).length;
         document.getElementById('killCount').textContent = player.kills;
 
         // Dash bar
@@ -3595,7 +3597,8 @@
     // ==========================================
     // 15. MATCH LIFECYCLE (START, VICTORY, DEFEAT)
     // ==========================================
-    function startMatch() {
+    function startMatch(withBots = false) {
+        matchWithBots = !!withBots;
         const realRandom=Math.random;let seed=0x51A7E;
         Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
         sfx.init();
@@ -3686,8 +3689,8 @@
         spawnGroundLoot(-5, getTerrainHeight(-5, 8), 8, createWeaponInstance('shotgun', 'rare'));
         spawnGroundLoot(0, getTerrainHeight(0, 10), 10, createWeaponInstance('grenade', 'rare'));
 
-        for (let i = 0; i < 30; i++) {
-            spawnBot(i);
+        if (matchWithBots) {
+            for (let i = 0; i < 30; i++) spawnBot(i);
         }
         Math.random=realRandom;
 
@@ -3704,7 +3707,7 @@
     }
 
     function checkWinCondition() {
-        if (gameActive && bots.length === 0 && player.health > 0) {
+        if (matchWithBots && gameActive && bots.length === 0 && player.health > 0) {
             endGame(true);
         }
     }
@@ -3901,8 +3904,9 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    document.getElementById('playBtn').addEventListener('click', startMatch);
-    document.getElementById('restartBtn').addEventListener('click', startMatch);
+    document.getElementById('playBtn').addEventListener('click', () => startMatch(false));
+    document.getElementById('botsModeBtn').addEventListener('click', () => startMatch(true));
+    document.getElementById('restartBtn').addEventListener('click', () => startMatch(matchWithBots));
     document.getElementById('resumeBtn').addEventListener('click', requestLock);
 
     const sensSlider = document.getElementById('sensSlider');
