@@ -1727,10 +1727,11 @@
     buildPlayerAvatar();
 
     // UMBRA ACCOUNT + REAL-TIME MULTIPLAYER ARENA
-    const arenaNet={client:null,channel:null,uid:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0,buildIds:new Set(),syncRequested:false,matchHadRivals:false};
+    const arenaSessionId='fighter-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    const arenaNet={client:null,channel:null,uid:arenaSessionId,accountId:null,name:'Luchador',remote:new Map(),clock:0,online:false,lastShot:0,buildIds:new Set(),syncRequested:false,matchHadRivals:false};
     function applyUmbraProfile(data){
       if(!data||data.type!=='UMBRA_PROFILE')return;
-      arenaNet.uid=data.userId||('guest-'+(data.userName||'invitado').toLowerCase().replace(/[^a-z0-9]/g,''));
+      arenaNet.accountId=data.userId||null;
       arenaNet.name=data.userName||'Luchador';
       const c=data.avatarColors||{};
       const skin=c.skin||'#f1eadb',shirt=c.shirt||'#6d5544',pants=c.pants||'#34313b',eyes=c.eyes||'#17161b',hair=c.hair||'#302c35';
@@ -1814,8 +1815,8 @@
         const lib=window.parent&&window.parent.supabase?window.parent.supabase:window.supabase;
         if(!lib||typeof lib.createClient!=='function')throw new Error('Cliente de comunidad no disponible');
         arenaNet.client=lib.createClient('https://lxmfbvajgzhgmuwdsqrs.supabase.co','sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-        const {data}=await arenaNet.client.auth.getSession();if(data?.session?.user?.id)arenaNet.uid=data.session.user.id;
-        const channel=arenaNet.client.channel('arena-mortal-global',{config:{presence:{key:arenaNet.uid||arenaNet.name},broadcast:{self:false}}});
+        const {data}=await arenaNet.client.auth.getSession();if(data?.session?.user?.id)arenaNet.accountId=data.session.user.id;
+        const channel=arenaNet.client.channel('arena-mortal-global',{config:{presence:{key:arenaNet.uid},broadcast:{self:false}}});
         channel.on('presence',{event:'sync'},()=>{
           const state=channel.presenceState(),seen=new Set();
           Object.entries(state).forEach(([key,metas])=>(metas||[]).forEach(meta=>{const id=meta.id||key;if(id!==arenaNet.uid){seen.add(id);updateArenaRemote(meta)}}));
@@ -1838,7 +1839,7 @@
         channel.subscribe(async status=>{
           if(status==='SUBSCRIBED'){
             arenaNet.online=true;
-            await channel.track({id:arenaNet.uid,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,emote:false});
+            await channel.track({id:arenaNet.uid,accountId:arenaNet.accountId,name:arenaNet.name,alive:true,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,emote:false});
             arenaBroadcast('world_sync_request',{id:arenaNet.uid});
             const badge=document.getElementById('arenaOnlineBadge');if(badge)badge.textContent='ONLINE · '+(arenaNet.remote.size+1)+' LUCHADORES';
           }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
@@ -1850,13 +1851,13 @@
     function updateArenaNetwork(dt){
       if(!arenaNet.channel||!arenaNet.online||!gameActive)return;
       arenaNet.clock+=dt;if(arenaNet.clock<.07)return;arenaNet.clock=0;
-      const payload={id:arenaNet.uid,name:arenaNet.name,alive:player.health>0,health:player.health,shield:player.shield,emote:player.emoting?player.emoteId:false,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
+      const payload={id:arenaNet.uid,accountId:arenaNet.accountId,name:arenaNet.name,alive:player.health>0,health:player.health,shield:player.shield,emote:player.emoting?player.emoteId:false,skin:{shirt:player.skin.jacket,pants:player.skin.pants,skin:player.skin.skinTone,eyes:player.skin.visor},x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw};
       arenaBroadcast('fighter',payload);animateArenaRemoteEmotes();
     }
     function broadcastArenaShot(item){
       if(!arenaNet.online||!item)return;
       const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-      arenaBroadcast('shot',{id:arenaNet.uid,name:arenaNet.name,origin:{x:camera.position.x,y:camera.position.y,z:camera.position.z},dir:{x:dir.x,y:dir.y,z:dir.z},damage:item.id==='pickaxe'?24:item.actualDamage,range:item.range||90,weapon:item.id,stamp:Date.now()});
+      arenaBroadcast('shot',{id:arenaNet.uid,accountId:arenaNet.accountId,name:arenaNet.name,origin:{x:camera.position.x,y:camera.position.y,z:camera.position.z},dir:{x:dir.x,y:dir.y,z:dir.z},damage:item.id==='pickaxe'?24:item.actualDamage,range:item.range||90,weapon:item.id,stamp:Date.now()});
     }
     function closeArenaNetwork(){
       if(arenaNet.channel){try{arenaNet.channel.untrack();arenaNet.channel.unsubscribe()}catch(e){}arenaNet.channel=null}
