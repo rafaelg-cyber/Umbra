@@ -85,7 +85,7 @@ button:hover{transform:translateY(-2px);box-shadow:0 7px #aaa69c}button:active{t
 .homeActions button{min-width:190px;padding:15px 24px;letter-spacing:1.3px}
 .primaryAction{background:linear-gradient(180deg,#fff9e9,#d8ccb4);box-shadow:0 5px #8e8372}
 .secondaryAction{background:#39363f;color:#f5f1e7;border-color:#121116;box-shadow:0 5px #111015}
-.deviceChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px auto;max-width:900px}@media(max-width:650px){.deviceChoices{grid-template-columns:1fr;max-width:390px}.deviceCard{padding:16px}}
+.deviceChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px auto;max-width:620px}@media(max-width:650px){.deviceChoices{grid-template-columns:1fr;max-width:390px}.deviceCard{padding:16px}}
 .deviceCard{padding:24px 18px;border:2px solid #716b76;border-radius:15px;background:linear-gradient(145deg,#3b3942,#26242b);cursor:pointer;transition:.16s;text-align:center}
 .deviceCard:hover{transform:translateY(-3px);border-color:#f1e8d7;box-shadow:0 9px 25px #0005}
 .deviceIcon{font-size:46px;display:block;margin-bottom:8px}.deviceCard strong{font:23px 'Patrick Hand';letter-spacing:1.5px}.deviceCard p{font-size:11px;color:#c9c4bd;line-height:1.5;margin:8px 0 0}
@@ -273,9 +273,6 @@ function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight
 addEventListener('resize',resize);
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
 let deviceMode='pc',currentUser=null,cloudUserId=null,cloudSaveReady=false,cloudSaveTimer=null,communityChannel=null,onlineUsers={},communityActivity=[],touchMove={x:0,y:0},joyPointer=null,autosaveClock=0;
-let gamepadMove={x:0,y:0},gamepadButtons={},gamepadConnected=false;
-function pollUmbraGamepad(){gamepadMove.x=0;gamepadMove.y=0;const pads=navigator.getGamepads?navigator.getGamepads():[];const gp=Array.from(pads||[]).find(p=>p&&p.connected);if(!gp){gamepadConnected=false;return}gamepadConnected=true;const ax=gp.axes||[],btn=gp.buttons||[],dead=.2;gamepadMove.x=Math.abs(ax[0]||0)>dead?ax[0]:0;gamepadMove.y=Math.abs(ax[1]||0)>dead?ax[1]:0;const pressed=i=>!!(btn[i]&&btn[i].pressed),edge=(i,fn)=>{const now=pressed(i),was=!!gamepadButtons[i];if(now&&!was)fn();gamepadButtons[i]=now};if(active&&deviceMode==='console'){if(pressed(0)&&player.cd<=0)attack();edge(1,dodge);edge(2,useAbility);edge(3,()=>{if(boss.id==='enigmask'&&!boss.finalPhase)interactEnigmask()});edge(4,()=>cycleWeapon(-1));edge(5,()=>cycleWeapon(1));for(const [i,k] of [[12,'arrowup'],[13,'arrowdown'],[14,'arrowleft'],[15,'arrowright']])keys[k]=pressed(i)}else gamepadButtons={}}
-addEventListener('gamepadconnected',()=>{gamepadConnected=true;msg('MANDO DETECTADO · CONTROLES DE CONSOLA ACTIVOS')});
 let shopTab='mejoras',equippedSkin='default',ownedSkins=['default'],activeSuper='pulse',ownedSupers=['pulse'];
 let avatarParts={head:'round',hair:'crest',shirt:'tunic',mask:'none',cape:'none',jacket:'none'},avatarColors={skin:'#f1eadb',hair:'#302c35',shirt:'#6d5544',pants:'#34313b',eyes:'#17161b'},ownedAvatarParts={head:['round'],hair:['crest'],shirt:['tunic'],mask:['none'],cape:['none'],jacket:['none']};
 let miniMode=false,miniGame=null,miniState={};
@@ -1199,7 +1196,7 @@ function attack(){
  if(miniMode){miniAttack();return;}if(weapons[player.weapon]?.kind==='captainShield'){if(shieldInFlight){msg('EL ESCUDO AÚN NO HA REGRESADO');return}launchCaptainShield();return;}
  if(trainingMode){const a=deviceMode==='mobile'?Math.atan2(training.dummyY-player.y,training.dummyX-player.x):Math.atan2(mouse.y-player.y,mouse.x-player.x),w=weapons[player.weapon],d=Math.hypot(training.dummyX-player.x,training.dummyY-player.y);player.face=a;player.cd=w.cd;sfx('player');if(Math.abs(Math.atan2(Math.sin(Math.atan2(training.dummyY-player.y,training.dummyX-player.x)-a),Math.cos(Math.atan2(training.dummyY-player.y,training.dummyX-player.x)-a)))<.65&&d<w.range+50){training.hits++;training.dummyHp-=Math.max(10,w.damage);burst(training.dummyX,training.dummyY,7,90);rings.push({x:training.dummyX,y:training.dummyY,life:.2,max:.2,range:w.range,kind:'slash'});msg('¡IMPACTO! '+training.hits+'/3');if(training.hits>=3&&training.step===1)trainingAdvance()}else msg('ACÉRCATE AL MUÑECO Y APUNTA HACIA ÉL');return;}
  const w=weapons[player.weapon];let a;
- if(deviceMode==='mobile'||deviceMode==='console'){
+ if(deviceMode==='mobile'){
   const candidates=getBossTargets();let nearest=candidates.slice().sort((u,v)=>Math.hypot(u.x-player.x,u.y-player.y)-Math.hypot(v.x-player.x,v.y-player.y))[0];
   a=nearest?Math.atan2(nearest.y-player.y,nearest.x-player.x):player.face;
  }else a=Math.atan2(mouse.y-player.y,mouse.x-player.x);
@@ -1716,10 +1713,10 @@ function mantisAI(dt){
 }
 function segmentDistance(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy||1,u=clamp(((px-x1)*dx+(py-y1)*dy)/l2,0,1),x=x1+u*dx,y=y1+u*dy;return Math.hypot(px-x,py-y)}
 function update(dt){
- pollUmbraGamepad();
+ 
  t+=dt;autosaveClock+=dt;if(autosaveClock>=5){autosaveClock=0;saveCareer()}musicTick(dt);abilityCD=Math.max(0,abilityCD-dt);player.cd=Math.max(0,player.cd-dt);player.inv=Math.max(0,player.inv-dt);player.dash=Math.max(0,player.dash-dt);player.slow=Math.max(0,player.slow-dt);player.haste=Math.max(0,player.haste-dt);player.shield=Math.max(0,player.shield-dt);
  if(player.poison>0)player.poison=Math.max(0,player.poison-dt);if(player.burn>0)player.burn=Math.max(0,player.burn-dt);if(player.poison>0||player.burn>0){player.statusTick-=dt;if(player.statusTick<=0){player.hp--;player.statusTick=.85;burst(player.x,player.y,4,45);if(player.hp<=0){finish(false);return}}}
- let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x+gamepadMove.x,my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y+gamepadMove.y,l=Math.hypot(mx,my)||1;if(mx||my){mx/=l;my/=l;player.face=Math.atan2(my,mx)}
+ let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y,l=Math.hypot(mx,my)||1;if(mx||my){mx/=l;my/=l;player.face=Math.atan2(my,mx)}
  if(player.dash>0){player.x+=player.vx*dt;player.y+=player.vy*dt;addP(player.x,player.y,rand(-12,12),rand(-12,12),.2,3)}
  else{let sp=(player.weapon===1?174:player.weapon===2?258:235)*(1+upgrades.speed*.08)*(player.slow>0?.62:1)*(player.haste>0?1.18:1);player.vx+=(mx*sp-player.vx)*Math.min(1,dt*13);player.vy+=(my*sp-player.vy)*Math.min(1,dt*13);player.x+=player.vx*dt;player.y+=player.vy*dt}
  keepInside(player);bossAI(dt);if(boss.id==='blockcrab')confineSquare(boss);updateBossIntent();
@@ -1979,10 +1976,9 @@ function showHome(){
 }
 function showDeviceSelect(){
  const panel=document.getElementById('panel');panel.className='panel homePanel';
- panel.innerHTML=`<h1>¿DÓNDE VAS A JUGAR?</h1><div class="sub">Elige tu dispositivo</div><p class="intro">Los controles y la interfaz se adaptarán a tu elección. Puedes cambiarla la próxima vez que entres.</p><div class="deviceChoices"><div class="deviceCard" id="choosePC"><span class="deviceIcon">🖥️</span><strong>COMPUTADOR</strong><p>WASD, ratón, teclas numéricas y espacio.</p></div><div class="deviceCard" id="chooseMobile"><span class="deviceIcon">📱</span><strong>MÓVIL</strong><p>Joystick táctil y botones grandes.</p></div><div class="deviceCard" id="chooseConsole"><span class="deviceIcon">🎮</span><strong>CONSOLA</strong><p>Nintendo Switch / Switch 2 y mandos compatibles.<br>Joystick izquierdo, botones y gatillos.</p></div></div><button id="deviceBack" class="secondaryAction">VOLVER</button>`;
+ panel.innerHTML=`<h1>¿DÓNDE VAS A JUGAR?</h1><div class="sub">Elige tu dispositivo</div><p class="intro">Los controles y la interfaz se adaptarán a tu elección. Puedes cambiarla la próxima vez que entres.</p><div class="deviceChoices"><div class="deviceCard" id="choosePC"><span class="deviceIcon">🖥️</span><strong>COMPUTADOR</strong><p>WASD, ratón, teclas numéricas y espacio.</p></div><div class="deviceCard" id="chooseMobile"><span class="deviceIcon">📱</span><strong>MÓVIL</strong><p>Joystick táctil y botones grandes.</p></div></div><button id="deviceBack" class="secondaryAction">VOLVER</button>`;
  panel.querySelector('#choosePC').onclick=()=>{deviceMode='pc';document.body.classList.remove('mobile-mode');showAuth('login',true)};
  panel.querySelector('#chooseMobile').onclick=()=>{deviceMode='mobile';document.body.classList.add('mobile-mode');showAuth('login',true)};
- panel.querySelector('#chooseConsole').onclick=()=>{deviceMode='console';document.body.classList.remove('mobile-mode');gamepadButtons={};showAuth('login',true)};
  panel.querySelector('#deviceBack').onclick=showHome;
 }
 function showAuth(view='login',withBack=true,message=''){
