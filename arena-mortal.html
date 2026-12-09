@@ -821,29 +821,6 @@
     if(touchMode) document.body.classList.add('touch-device');
     const touchControls = {active:touchMode, stickId:null, lookId:null, stickX:0, stickY:0};
     const keys = {};
-    let arenaGamepadMode=false,arenaPadButtons={};
-    const arenaPadMove={x:0,y:0};
-    function pollArenaGamepad(dt){
-      const pads=navigator.getGamepads?navigator.getGamepads():[];const gp=Array.from(pads||[]).find(p=>p&&p.connected);arenaGamepadMode=!!gp;
-      if(!gp){arenaPadMove.x=arenaPadMove.y=0;for(const k of ['KeyW','KeyA','KeyS','KeyD'])keys[k]=false;isMouseDown=false;return}
-      const ax=gp.axes||[],btn=gp.buttons||[],dead=.2,down=i=>!!(btn[i]&&btn[i].pressed),edge=(i,fn)=>{const v=down(i),old=!!arenaPadButtons[i];if(v&&!old)fn();arenaPadButtons[i]=v};
-      arenaPadMove.x=Math.abs(ax[0]||0)>dead?ax[0]:0;arenaPadMove.y=Math.abs(ax[1]||0)>dead?ax[1]:0;
-      keys.KeyA=arenaPadMove.x<-.2;keys.KeyD=arenaPadMove.x>.2;keys.KeyW=arenaPadMove.y<-.2;keys.KeyS=arenaPadMove.y>.2;
-      const lookX=Math.abs(ax[2]||0)>dead?ax[2]:0,lookY=Math.abs(ax[3]||0)>dead?ax[3]:0;
-      if(gameActive&&!player.emoting){player.yaw-=lookX*dt*2.8;player.pitch=THREE.MathUtils.clamp(player.pitch+lookY*dt*2.2,-Math.PI/2+.06,Math.PI/2-.06)}
-      if(gameActive){
-        isMouseDown=down(5);
-        edge(5,()=>{if(player.fireTimer<=0&&!player.emoting)fireWeapon()});
-        edge(7,()=>{stopEmote();triggerDash()});
-        edge(0,()=>{if(player.skydiving){player.gliderOpen=!player.gliderOpen;gliderGroup.visible=player.gliderOpen;sfx.gliderToggle()}else keys.Space=true});
-        if(!down(0))keys.Space=false;
-        edge(1,performInteract);edge(2,startReload);edge(3,()=>toggleBuildPiece('wall'));edge(4,()=>{isRightMouseDown=!isRightMouseDown});
-        edge(12,()=>selectSlot(0));edge(13,()=>selectSlot(1));edge(14,()=>selectSlot(Math.max(0,player.activeSlot-1)));edge(15,()=>selectSlot(Math.min(4,player.activeSlot+1)));
-        edge(9,()=>{document.getElementById('pauseScreen').classList.toggle('hidden')});
-        const badge=document.getElementById('arenaOnlineBadge');if(badge&&badge.textContent.startsWith('CONECTANDO'))badge.textContent='MANDO CONECTADO · A ATACAR · ZR DASH';
-      }
-    }
-    addEventListener('gamepadconnected',()=>{arenaGamepadMode=true;const b=document.getElementById('arenaOnlineBadge');if(b)b.textContent='MANDO DETECTADO · A ATACAR · ZR DASH'});
     let isMouseDown = false;
     let isRightMouseDown = false;
 
@@ -2987,7 +2964,7 @@
         if (keys['KeyS']) moveInput.sub(forward);
         if (keys['KeyD']) moveInput.add(right);
         if (keys['KeyA']) moveInput.sub(right);
-        moveInput.x+=arenaPadMove.x;moveInput.z+=arenaPadMove.y;
+        
         if (moveInput.lengthSq() > 0) moveInput.normalize();
         // SKYDIVING & GLIDER PHASE (Starts at Y = 250 over 800x800 map)
         if (player.skydiving) {
@@ -3863,7 +3840,7 @@
     // 16. INPUT & POINTER LOCK LISTENERS
     // ==========================================
     function requestLock() {
-        if(touchMode||arenaGamepadMode){touchControls.active=touchMode;document.getElementById('pauseScreen').classList.add('hidden');return;}
+        if(touchMode){touchControls.active=touchMode;document.getElementById('pauseScreen').classList.add('hidden');return;}
         if(canvas.requestPointerLock)canvas.requestPointerLock();
     }
 
@@ -4031,7 +4008,6 @@
 
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
-        pollArenaGamepad(dt);
 
         // Subtle atmospheric rotation of floating Umbra motes
         if (umbraMotes) {
@@ -4043,7 +4019,7 @@
             checkWinCondition();
             checkArenaLastStanding();
         }
-        if (gameActive && (isPointerLocked || touchMode || arenaGamepadMode)) {
+        if (gameActive && (isPointerLocked || touchMode)) {
             updatePlayer(dt);
             animateArenaRemoteEmotes();
             updateGrenades(dt);
