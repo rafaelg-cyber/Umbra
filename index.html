@@ -28,7 +28,7 @@ main{max-width:1180px;margin:auto;padding:62px 24px 90px}.eyebrow{color:var(--cy
 <article class="game"><div class="art shooterArt"><div class="artLabel">3D · SUPERVIVENCIA</div><div class="symbol">✦</div></div><div class="gameInfo"><h3>SHOOTER SECRETO</h3><p>Entra a la arena 3D, explora el campo de batalla y compite en una experiencia separada.</p><div class="bottom"><span class="tag">PROYECTO INDEPENDIENTE</span><button class="play" data-game="arena-mortal.html">JUGAR　➜</button></div></div></article>
 <article class="game"><div class="art" style="background:radial-gradient(circle at 50% 60%,#8b5cf6 0,#302052 42%,#101521 78%)"><div class="artLabel">ARENA · ONLINE · HÉROES</div><div class="symbol">🏆</div></div><div class="gameInfo"><h3>BOGOTÁ BRAWL</h3><p>Combates en el Coliseo Alienígena, héroes, copas, modos de juego y salas privadas online.</p><div class="bottom"><span class="tag">NUEVA EXPERIENCIA</span><button class="play" data-game="bogota-brawl.html">JUGAR　➜</button></div></div></article>
 </section>
-<div class="notice">Las dos experiencias permanecen separadas. Inicia sesión con tu cuenta UMBRA dentro del juego cuando se solicite. Al usar el mismo proyecto de autenticación, ambas pueden reconocer la misma cuenta y sus datos guardados.</div>
+<div class="notice">Una sola cuenta UMBRA HUB para los tres juegos. Tu username es central; cada juego conserva sus propias estadísticas y progreso en Supabase.</div>
 </main>
 <div class="authShade" id="authShade"><div class="authBox"><button class="authClose" id="authClose" aria-label="Cerrar">×</button><div id="authContent"></div></div></div>
 <div id="player"><div id="playerBar"><span id="playingTitle">CARGANDO JUEGO</span><button id="back">← VOLVER A LA PLATAFORMA</button></div><iframe id="gameFrame" title="Juego seleccionado" allow="fullscreen; gamepad; pointer-lock"></iframe></div>
@@ -86,7 +86,21 @@ if(sb){sb.auth.getSession().then(({data})=>{activeSession=data.session;updateAcc
 </script>
 <script>
 const player=document.getElementById('player'),frame=document.getElementById('gameFrame'),title=document.getElementById('playingTitle');
-document.querySelectorAll('[data-game]').forEach(btn=>btn.addEventListener('click',()=>{const file=btn.dataset.game;title.textContent=file==='umbra.html'?'UMBRA':'SHOOTER SECRETO';frame.src=file;player.classList.add('active');document.body.style.overflow='hidden'}));
+async function sendGameIdentity(){
+  if(!frame.contentWindow||!sb)return;
+  try{
+    const {data}=await sb.auth.getSession(),session=data.session;
+    if(!session){frame.contentWindow.postMessage({type:'UMBRA_PROFILE',userId:null,userName:'INVITADO'},'*');return}
+    const q=await sb.from('player_profiles').select('display_name').eq('user_id',session.user.id).maybeSingle();
+    const profile={type:'UMBRA_PROFILE',userId:session.user.id,userName:q.data?.display_name||session.user.user_metadata?.display_name||'JUGADOR'};
+    frame.contentWindow.postMessage(profile,'*');
+  }catch(e){console.warn('No se pudo compartir identidad con el juego:',e)}
+}
+frame.addEventListener('load',sendGameIdentity);
+window.addEventListener('message',e=>{if(e.data?.type==='BOGOTA_BRAWL_READY')sendGameIdentity()});
+if(sb)sb.auth.onAuthStateChange(()=>{if(player.classList.contains('active'))sendGameIdentity()});
+
+document.querySelectorAll('[data-game]').forEach(btn=>btn.addEventListener('click',()=>{const file=btn.dataset.game;title.textContent=file==='umbra.html'?'UMBRA':file==='bogota-brawl.html'?'BOGOTÁ BRAWL':'SHOOTER SECRETO';frame.src=file;player.classList.add('active');document.body.style.overflow='hidden'}));
 function leaveGame(){try{frame.contentWindow.postMessage({type:'UMBRA_ARENA_CLOSE'},'*')}catch(e){}frame.src='about:blank';player.classList.remove('active');document.body.style.overflow=''}
 document.getElementById('back').addEventListener('click',leaveGame);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&player.classList.contains('active')){ /* El juego conserva el control de ESC durante la partida. */ }});
