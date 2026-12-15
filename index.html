@@ -92,7 +92,17 @@ async function sendGameIdentity(){
     const {data}=await sb.auth.getSession(),session=data.session;
     if(!session){frame.contentWindow.postMessage({type:'UMBRA_PROFILE',userId:null,userName:'INVITADO'},'*');return}
     const q=await sb.from('player_profiles').select('display_name').eq('user_id',session.user.id).maybeSingle();
-    const profile={type:'UMBRA_PROFILE',userId:session.user.id,userName:q.data?.display_name||session.user.user_metadata?.display_name||'JUGADOR'};
+    const saved=await sb.from('player_saves').select('save_data').eq('user_id',session.user.id).maybeSingle();
+    const umbraSave=saved.data?.save_data||{};
+    const profile={
+      type:'UMBRA_PROFILE',userId:session.user.id,
+      userName:q.data?.display_name||session.user.user_metadata?.display_name||'JUGADOR',
+      avatarColors:umbraSave.avatarColors||{},
+      avatarParts:umbraSave.avatarParts||{},
+      avatarAdjustments:umbraSave.avatarAdjustments||{},
+      ownedAvatarParts:umbraSave.ownedAvatarParts||{},
+      equippedSkin:umbraSave.equippedSkin||'default'
+    };
     frame.contentWindow.postMessage(profile,'*');
   }catch(e){console.warn('No se pudo compartir identidad con el juego:',e)}
 }
