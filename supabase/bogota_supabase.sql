@@ -28,14 +28,15 @@ drop policy if exists "host deletes brawl room" on public.bogota_rooms;
 create policy "host deletes brawl room" on public.bogota_rooms for delete to authenticated using(auth.uid()=host_id);
 create or replace function public.join_bogota_room(p_code text,p_player jsonb)
 returns public.bogota_rooms language plpgsql security definer set search_path=public as $$
-declare r public.bogota_rooms; uid text:=auth.uid()::text;
+declare r public.bogota_rooms; uid text:=auth.uid()::text; player_count integer;
 begin
  if auth.uid() is null then raise exception 'Debes iniciar sesión'; end if;
  select * into r from public.bogota_rooms where code=upper(trim(p_code)) for update;
  if not found then raise exception 'Sala no encontrada'; end if;
  if r.status<>'lobby' then raise exception 'La partida ya comenzó'; end if;
- if jsonb_object_length(r.players)>=8 and not(r.players ? uid) then raise exception 'Sala llena'; end if;
- r.players:=jsonb_set(r.players,array[uid],coalesce(p_player,'{}'::jsonb)||jsonb_build_object('uid',uid,'team',case when mod(jsonb_object_length(r.players),2)=0 then 'blue' else 'red' end),true);
+ select count(*) into player_count from jsonb_object_keys(coalesce(r.players,'{}'::jsonb));
+ if player_count>=8 and not(r.players ? uid) then raise exception 'Sala llena'; end if;
+ r.players:=jsonb_set(r.players,array[uid],coalesce(p_player,'{}'::jsonb)||jsonb_build_object('uid',uid,'team',case when mod(player_count,2)=0 then 'blue' else 'red' end),true);
  update public.bogota_rooms set players=r.players,updated_at=now() where code=r.code returning * into r;
  return r;
 end $$;
