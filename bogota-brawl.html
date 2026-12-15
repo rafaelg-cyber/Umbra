@@ -644,36 +644,90 @@
 </div>
 
 <script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // ============================================================================
 // 0. FIREBASE AUTH, PERFIL, COPAS Y SALAS PRIVADAS ONLINE
 // ============================================================================
-const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
-const SUPABASE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
-const appId='umbra-hub'; let db=null, auth=null, currentUser=null, userId=null, canonicalUsername=null;
-const HERO_IDS_INIT=['suntea','fungi','guarin','david','rafael','chistris','alan','mateo'];
-let userProfile={username:'INVITADO',totalCups:0,wins:0,heroCups:Object.fromEntries(HERO_IDS_INIT.map(id=>[id,0]))};
-let onlineRoom={active:false,code:null,isHost:false,data:null,unsub:null,syncTimer:0,lastActionId:0};
-function doc(_client,...parts){const p=parts.map(String),i=p.indexOf('profiles'),j=p.indexOf('rooms');if(i>=0)return{table:'game_progress',id:p[i+1],kind:'profile'};if(j>=0)return{table:'bogota_rooms',id:p[j+1],kind:'room'};throw Error('Referencia desconocida')}
-function collection(_client,...parts){return{table:parts.includes('profiles')?'game_progress':'bogota_rooms',kind:parts.includes('profiles')?'profile':'room'}}
-function makeSnapshot(row,kind){let value=kind==='profile'?(row?.data||null):row;if(row&&kind==='room')value={...row,hostId:row.host_id,ballState:row.ball_state,createdAt:row.created_at};return{exists:()=>!!row,data:()=>value}}
-async function getDoc(ref){let query=db.from(ref.table).select('*').eq(ref.kind==='profile'?'user_id':'code',ref.id);if(ref.kind==='profile')query=query.eq('game_id','bogota-brawl');const q=await query.maybeSingle();if(q.error)throw q.error;return makeSnapshot(q.data,ref.kind)}
-async function setDoc(ref,value){if(ref.kind==='profile'){const data={...value};delete data.uid;const q=await db.from('game_progress').upsert({user_id:userId,game_id:'bogota-brawl',data,updated_at:new Date().toISOString()},{onConflict:'user_id,game_id'});if(q.error)throw q.error;return}const q=await db.from('bogota_rooms').insert({code:value.code,host_id:userId,mode:value.mode,status:value.status,players:value.players||{},ball_state:value.ballState||null});if(q.error)throw q.error}
-async function updateDoc(ref,patch){if(ref.kind==='profile'){const old=await getDoc(ref),data={...(old.data()||{}),...patch};const q=await db.from('game_progress').upsert({user_id:userId,game_id:'bogota-brawl',data,updated_at:new Date().toISOString()},{onConflict:'user_id,game_id'});if(q.error)throw q.error;return}const snap=await getDoc(ref);if(!snap.exists())throw Error('La sala ya no existe');const row=snap.data(),players={...(row.players||{})};let ballState=row.ball_state||null,mode=row.mode,status=row.status;for(const [key,val] of Object.entries(patch)){if(key==='ballState'){ballState=val;continue}if(key==='mode'){mode=val;continue}if(key==='status'){status=val;continue}const bits=key.split('.');if(bits[0]==='players'&&bits.length>=3){const pid=bits[1];players[pid]={...(players[pid]||{})};let target=players[pid];for(let i=2;i<bits.length-1;i++){target[bits[i]]={...(target[bits[i]]||{})};target=target[bits[i]]}target[bits[bits.length-1]]=val}}const q=await db.from('bogota_rooms').update({players,ball_state:ballState,mode,status,updated_at:new Date().toISOString()}).eq('code',ref.id);if(q.error)throw q.error}
-async function deleteDoc(ref){const q=await db.from(ref.table).delete().eq('code',ref.id);if(q.error)throw q.error}
-function onSnapshot(ref,callback,onError){let active=true;const channel=db.channel('brawl-room-'+ref.id+'-'+Math.random().toString(36).slice(2));const emit=async()=>{if(!active)return;try{callback(await getDoc(ref))}catch(e){if(onError)onError(e)}};channel.on('postgres_changes',{event:'*',schema:'public',table:'bogota_rooms',filter:'code=eq.'+ref.id},emit).subscribe();emit();return()=>{active=false;db.removeChannel(channel)}}
-async function getDocs(ref){let q=db.from(ref.table).select('*');if(ref.kind==='profile')q=q.eq('game_id','bogota-brawl');const res=await q;if(res.error)throw res.error;const rows=(res.data||[]).map(row=>ref.kind==='profile'?{...row.data,uid:row.user_id}:row);return{forEach:fn=>rows.forEach((row,i)=>fn({data:()=>row,id:row.uid||row.code}))}}
-async function initFirebase(){try{db=createClient(SUPABASE_URL,SUPABASE_KEY);const result=await db.auth.getSession();if(result.error)throw result.error;currentUser=result.data.session?.user||null;if(!currentUser){document.getElementById('prof-uid').textContent='Inicia sesión en UMBRA HUB';userProfile.username='INVITADO';refreshProfileUI();showToast('Inicia sesión en UMBRA HUB para guardar y jugar online');return}userId=currentUser.id;document.getElementById('prof-uid').textContent=userId.slice(0,12)+'…';const profile=await db.from('player_profiles').select('display_name').eq('user_id',userId).maybeSingle();if(profile.error)console.warn('Username central:',profile.error.message);canonicalUsername=profile.data?.display_name||currentUser.user_metadata?.display_name||'JUGADOR';userProfile.username=canonicalUsername;await loadUserProfile();window.parent?.postMessage({type:'BOGOTA_BRAWL_READY',userId,userName:canonicalUsername},'*')}catch(err){console.warn('Supabase no disponible:',err);document.getElementById('prof-uid').textContent='Error de conexión';showToast('No se pudo conectar con Supabase. Revisa la migración del HUB')}}
-async function loadUserProfile(){
- if(!db||!currentUser)return;
- try{
-  const snap=await getDoc(doc(db,'artifacts',appId,'public','data','profiles',userId));
-  if(snap.exists()){const d=snap.data();userProfile.username=canonicalUsername||d.username||'JUGADOR';userProfile.wins=d.wins||0;userProfile.heroCups={...userProfile.heroCups,...(d.heroCups||{})};recalcTotalCups()}
-  else await saveUserProfile();
-  refreshProfileUI();
- }catch(e){console.warn('No se pudo cargar progreso de Bogotá Brawl:',e)}
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'bogota-brawl-default';
+let db = null, auth = null, currentUser = null, userId = null;
+
+const HERO_IDS_INIT = ['suntea','fungi','guarin','david','rafael','chistris','alan','mateo'];
+let userProfile = {
+  username: 'HÉROE_' + Math.floor(100 + Math.random() * 899),
+  totalCups: 0,
+  wins: 0,
+  heroCups: Object.fromEntries(HERO_IDS_INIT.map(id => [id, 0]))
+};
+
+let onlineRoom = {
+  active: false, code: null, isHost: false, data: null, unsub: null, syncTimer: 0, lastActionId: 0
+};
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2600);
 }
+
+function getHeroRank(cups) {
+  return Math.min(20, Math.floor(cups / 25) + 1);
+}
+function getRankColor(rank) {
+  if (rank >= 15) return '#ef4444';
+  if (rank >= 10) return '#a855f7';
+  if (rank >= 5) return '#38bdf8';
+  return '#f59e0b';
+}
+function getGlobalRankName(cups) {
+  if (cups >= 600) return 'LEYENDA';
+  if (cups >= 300) return 'DIAMANTE';
+  if (cups >= 120) return 'ORO';
+  if (cups >= 40) return 'PLATA';
+  return 'BRONCE';
+}
+
+async function initFirebase() {
+  try {
+    if (typeof __firebase_config === 'undefined') return;
+    const firebaseConfig = JSON.parse(__firebase_config);
+    const app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+      await signInWithCustomToken(auth, __initial_auth_token);
+    } else {
+      await signInAnonymously(auth);
+    }
+    currentUser = auth.currentUser;
+    userId = currentUser?.uid || ('u_' + Math.random().toString(36).slice(2, 10));
+    document.getElementById('prof-uid').textContent = userId;
+    await loadUserProfile();
+  } catch (err) {
+    console.warn('Modo offline activo:', err);
+  }
+}
+
+async function loadUserProfile() {
+  if (!db || !currentUser) return;
+  try {
+    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'profiles', userId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const d = snap.data();
+      userProfile.username = d.username || userProfile.username;
+      userProfile.wins = d.wins || 0;
+      userProfile.heroCups = { ...userProfile.heroCups, ...(d.heroCups || {}) };
+      recalcTotalCups();
+    } else {
+      await saveUserProfile();
+    }
+    refreshProfileUI();
+  } catch (e) { console.warn(e); }
+}
+
 function recalcTotalCups() {
   userProfile.totalCups = Object.values(userProfile.heroCups).reduce((a, b) => a + b, 0);
 }
@@ -702,9 +756,6 @@ function refreshProfileUI() {
   document.getElementById('prof-wins').textContent = userProfile.wins;
   document.getElementById('prof-global-rank').textContent = getGlobalRankName(userProfile.totalCups);
   document.getElementById('input-username').value = userProfile.username;
-  document.getElementById('input-username').readOnly = !!currentUser;
-  document.getElementById('btn-save-username').disabled = !!currentUser;
-  document.getElementById('btn-save-username').title = currentUser ? 'El username se administra desde UMBRA HUB' : 'Inicia sesión en UMBRA HUB para cambiarlo';
   // Actualizar insignias de copas en la grilla de héroes
   document.querySelectorAll('.hero-tab').forEach(tab => {
     const id = tab.dataset.hero;
@@ -763,17 +814,27 @@ async function createPrivateRoom() {
   subscribeToRoom(code);
 }
 
-async function joinPrivateRoom(rawCode){
- if(!db||!currentUser){showToast('Inicia sesión en UMBRA HUB para jugar online');return}
- const code=rawCode.trim().toUpperCase();if(!code){showToast('Escribe un código de sala');return}
- const snap=await getDoc(doc(db,'artifacts',appId,'public','data','rooms',code));
- if(!snap.exists()){showToast('Sala no encontrada: '+code);return}
- const data=snap.data(),count=Object.keys(data.players||{}).length,team=count%2===0?'blue':'red';
- const player={username:userProfile.username,heroId:selectedHeroId,cups:userProfile.heroCups[selectedHeroId]||0,team,ready:false,x:240,y:725,aimAngle:0,hp:5000,alive:true,actionId:0};
- const joined=await db.rpc('join_bogota_room',{p_code:code,p_player:player});
- if(joined.error){showToast(joined.error.message||'No se pudo entrar a la sala');return}
- subscribeToRoom(code);
+async function joinPrivateRoom(rawCode) {
+  if (!db || !currentUser) { showToast('Conéctate para usar Salas Online'); return; }
+  const code = rawCode.trim().toUpperCase();
+  if (!code) { showToast('Escribe un código de sala'); return; }
+  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) { showToast('Sala no encontrada: ' + code); return; }
+  const data = snap.data();
+  const count = Object.keys(data.players || {}).length;
+  if (count >= 8) { showToast('Sala llena'); return; }
+  const team = count % 2 === 0 ? 'blue' : 'red';
+  await updateDoc(ref, {
+    [`players.${userId}`]: {
+      uid: userId, username: userProfile.username, heroId: selectedHeroId,
+      cups: userProfile.heroCups[selectedHeroId] || 0, team, ready: false,
+      x: 240, y: 725, aimAngle: 0, hp: 5000, alive: true, actionId: 0
+    }
+  });
+  subscribeToRoom(code);
 }
+
 function subscribeToRoom(code) {
   leavePrivateRoom(false);
   onlineRoom.active = true; onlineRoom.code = code;
@@ -835,11 +896,10 @@ function renderLobbyUI(data) {
 async function leavePrivateRoom(deleteIfHost = true) {
   if (onlineRoom.unsub) { onlineRoom.unsub(); onlineRoom.unsub = null; }
   if (onlineRoom.active && onlineRoom.code && db && currentUser) {
-    const code=onlineRoom.code;
+    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
     try {
-      if (deleteIfHost && onlineRoom.isHost) await db.from('bogota_rooms').delete().eq('code',code);
-      else { const {error}=await db.rpc('leave_bogota_room',{p_code:code}); if(error)throw error; }
-    } catch (e) { console.warn('No se pudo abandonar la sala:',e); }
+      if (deleteIfHost && onlineRoom.isHost) await deleteDoc(ref);
+    } catch (e) {}
   }
   onlineRoom.active = false; onlineRoom.code = null; onlineRoom.isHost = false; onlineRoom.data = null;
   document.getElementById('rooms-entry').classList.remove('hidden');
@@ -937,7 +997,8 @@ class SoundEngine {
     else if (name === 'boxBreak') { this.noise(0.18, 0.28, 950); this.tone(160, 0.14, 'square', 0.15, null, 65); }
     else if (name === 'kick') { this.tone(180, 0.12, 'sine', 0.24, null, 75); }
   }
-  update(dt, inMatch) {    if (!this.started || !this.enabled || !this.ctx || !inMatch) return;
+  update(dt, inMatch) {
+    if (!this.started || !this.enabled || !this.ctx || !inMatch) return;
     this.musicTimer += dt;
     if (this.musicTimer >= 0.22) {
       this.musicTimer -= 0.22;
@@ -1452,15 +1513,17 @@ class Fighter {
 }
 
 // ============================================================================
-// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (SUPABASE REALTIME)
+// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (FIREBASE FIRESTORE)
 // ============================================================================
 async function broadcastAction(type, tx, ty) {
   if (!onlineRoom.active || !db || !currentUser || !playerFighter) return;
   onlineRoom.lastActionId++;
+  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
   try {
-    const {error}=await db.rpc('update_bogota_player',{p_code:onlineRoom.code,p_patch:{action:{id:onlineRoom.lastActionId,type,tx:Math.round(tx),ty:Math.round(ty)}},p_ball_state:null});
-    if(error)throw error;
-  } catch(e) { console.warn('No se pudo sincronizar el ataque:',e); }
+    await updateDoc(ref, {
+      [`players.${userId}.action`]: { id: onlineRoom.lastActionId, type, tx: Math.round(tx), ty: Math.round(ty) }
+    });
+  } catch (e) {}
 }
 
 async function syncOnlineFrame(dt) {
@@ -1468,14 +1531,18 @@ async function syncOnlineFrame(dt) {
   onlineRoom.syncTimer += dt;
   if (onlineRoom.syncTimer < 0.11) return;
   onlineRoom.syncTimer = 0;
-  const patch = {
-    x:Math.round(playerFighter.x), y:Math.round(playerFighter.y),
-    aimAngle:Number(playerFighter.aimAngle.toFixed(2)),
-    hp:Math.round(playerFighter.hp), alive:playerFighter.alive
+  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
+  const payload = {
+    [`players.${userId}.x`]: Math.round(playerFighter.x),
+    [`players.${userId}.y`]: Math.round(playerFighter.y),
+    [`players.${userId}.aimAngle`]: Number(playerFighter.aimAngle.toFixed(2)),
+    [`players.${userId}.hp`]: Math.round(playerFighter.hp),
+    [`players.${userId}.alive`]: playerFighter.alive
   };
-  const ballState=onlineRoom.isHost&&ball?{x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)}:null;
-  try { const {error}=await db.rpc('update_bogota_player',{p_code:onlineRoom.code,p_patch:patch,p_ball_state:ballState}); if(error)throw error; }
-  catch(e) { console.warn('Error de sincronización online:',e); }
+  if (onlineRoom.isHost && ball) {
+    payload.ballState = { x: Math.round(ball.x), y: Math.round(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy) };
+  }
+  try { await updateDoc(ref, payload); } catch (e) {}
 }
 
 function applyRemoteOnlineState(data) {
@@ -1930,7 +1997,8 @@ function updateAI(f, dt) {
 
 function endMatch(won, title, subtitle, cupDelta = 0) {
   if (gameState === 'ended') return;
-  gameState = 'ended';  document.getElementById('hud-layer').classList.add('hidden');
+  gameState = 'ended';
+  document.getElementById('hud-layer').classList.add('hidden');
   document.getElementById('respawn-overlay').classList.add('hidden');
   document.getElementById('end-screen').classList.remove('hidden');
 
@@ -2250,7 +2318,10 @@ document.getElementById('btn-open-lore').addEventListener('click', () => documen
 document.getElementById('btn-close-lore').addEventListener('click', () => document.getElementById('lore-modal').classList.add('hidden'));
 document.getElementById('btn-open-profile').addEventListener('click', () => document.getElementById('profile-modal').classList.remove('hidden'));
 document.getElementById('btn-close-profile').addEventListener('click', () => document.getElementById('profile-modal').classList.add('hidden'));
-document.getElementById('btn-save-username').addEventListener('click',()=>showToast('Tu username se administra desde MI CUENTA en UMBRA HUB'));
+document.getElementById('btn-save-username').addEventListener('click', () => {
+  const val = document.getElementById('input-username').value.trim().slice(0, 16);
+  if (val) { userProfile.username = val.toUpperCase(); saveUserProfile(); showToast('Username guardado: ' + userProfile.username); }
+});
 document.getElementById('btn-open-ranking').addEventListener('click', openRankingModal);
 document.getElementById('btn-close-ranking').addEventListener('click', () => document.getElementById('ranking-modal').classList.add('hidden'));
 
