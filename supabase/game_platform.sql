@@ -85,3 +85,22 @@ begin
     where code = r.code;
 end $$;
 grant execute on function public.update_bogota_player(text,jsonb,jsonb) to authenticated;
+
+create or replace function public.leave_bogota_room(p_code text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare r public.bogota_rooms;
+begin
+  if auth.uid() is null then raise exception 'Debes iniciar sesión'; end if;
+  select * into r from public.bogota_rooms where code = upper(trim(p_code)) for update;
+  if not found then return; end if;
+  if r.host_id = auth.uid() then
+    delete from public.bogota_rooms where code = r.code;
+  else
+    update public.bogota_rooms
+      set players = players - auth.uid()::text, updated_at = now()
+      where code = r.code;
+  end if;
+end $$;
+grant execute on function public.leave_bogota_room(text) to authenticated;
