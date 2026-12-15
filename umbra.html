@@ -592,9 +592,9 @@ function showAchievements(){
 }
 function showSaveManager(){
  const panel=document.getElementById('panel');
- panel.innerHTML=`<h1>CUENTA</h1><div class="sub">Progreso de ${escapeHtml(currentUser||'viajero')}</div><p class="intro">Tu partida se guarda automáticamente en la nube y también en este navegador.</p><div class="accountPill">● SESIÓN ACTIVA · ${escapeHtml(currentUser||'SIN USUARIO')}</div><p class="authNote">Tu progreso está vinculado a tu cuenta. Puedes iniciar sesión desde otro dispositivo para recuperar tu partida.</p><div class="screenActions"><button id="backSave">VOLVER AL JUEGO</button><button id="logoutBtn" class="secondaryAction">CERRAR SESIÓN</button></div>`;
+ panel.innerHTML=`<h1>CUENTA</h1><div class="sub">Progreso de ${escapeHtml(currentUser||'viajero')}</div><p class="intro">Tu partida se guarda automáticamente en la nube y también en este navegador.</p><div class="accountPill">● SESIÓN ACTIVA · ${escapeHtml(currentUser||'SIN USUARIO')}</div><p class="authNote">Tu progreso está vinculado a tu cuenta. Puedes iniciar sesión desde otro dispositivo para recuperar tu partida.</p><div class="screenActions"><button id="backSave">VOLVER AL JUEGO</button></div>`;
  panel.querySelector('#backSave').onclick=buildMenu;
- panel.querySelector('#logoutBtn').onclick=async()=>{try{if(cloudUserId){if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}const {error}=await supabaseClient.from('player_saves').upsert({user_id:cloudUserId,save_data:saveSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)console.warn('No se pudo guardar antes de cerrar sesión:',error.message);}else saveCareer();await supabaseClient.auth.signOut()}catch(e){console.warn(e)}currentUser=null;cloudUserId=null;cloudSaveReady=false;showHome()};
+ 
 }
 
 
@@ -1967,76 +1967,16 @@ function showLore(){
 function showHome(){
  active=false;ended=false;document.body.classList.remove('mobile-mode');document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
  const panel=document.getElementById('panel');panel.className='panel homePanel';
- panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><div class="homeRule"></div><p class="intro">Doce jefes. Doce destinos. Una sola arena.<br>Aprende sus patrones, domina tus armas y conquista la oscuridad.</p><div class="homeActions"><button id="homePlay" class="primaryAction">JUGAR</button><button id="homeAccount" class="secondaryAction">INICIAR SESIÓN</button></div><div class="menuActions"><button id="homeAnimation" class="secondaryAction">▶ ANIMACIÓN</button><button id="homeLore" class="secondaryAction">📜 LORE</button></div><div class="homeMeta">VIDEOJUEGO DE ACCIÓN · GRAN 2.0<br>CREADO POR</div><div style="font:24px 'Patrick Hand';letter-spacing:2px;margin-top:4px">RAFAEL GUARÍN</div><p class="small">UMBRA · HECHO POR RAFAEL GUARÍN</p>`;
- panel.querySelector('#homePlay').onclick=showDeviceSelect;panel.querySelector('#homeAccount').onclick=()=>showAuth('login',false);panel.querySelector('#homeAnimation').onclick=showIntro;panel.querySelector('#homeLore').onclick=showLore;
+ panel.innerHTML=`<div class="homeMark">☾</div><h1 class="homeTitle">UMBRA</h1><div class="homeSub">LA ARENA DE LOS OLVIDADOS</div><div class="homeRule"></div><p class="intro">Doce jefes. Doce destinos. Una sola arena.<br>Aprende sus patrones, domina tus armas y conquista la oscuridad.</p><div class="homeActions"><button id="homePlay" class="primaryAction">JUGAR</button></div><div class="menuActions"><button id="homeAnimation" class="secondaryAction">▶ ANIMACIÓN</button><button id="homeLore" class="secondaryAction">📜 LORE</button></div><div class="homeMeta">VIDEOJUEGO DE ACCIÓN · GRAN 2.0<br>CREADO POR</div><div style="font:24px 'Patrick Hand';letter-spacing:2px;margin-top:4px">RAFAEL GUARÍN</div><p class="small">UMBRA · HECHO POR RAFAEL GUARÍN</p>`;
+ panel.querySelector('#homePlay').onclick=showDeviceSelect;panel.querySelector('#homeAnimation').onclick=showIntro;panel.querySelector('#homeLore').onclick=showLore;
  document.getElementById('overlay').style.display='flex';if(!localStorage.getItem('umbra_intro_seen_v2'))showIntro();
 }
 function showDeviceSelect(){
  const panel=document.getElementById('panel');panel.className='panel homePanel';
  panel.innerHTML=`<h1>¿DÓNDE VAS A JUGAR?</h1><div class="sub">Elige tu dispositivo</div><p class="intro">Los controles y la interfaz se adaptarán a tu elección. Puedes cambiarla la próxima vez que entres.</p><div class="deviceChoices"><div class="deviceCard" id="choosePC"><span class="deviceIcon">🖥️</span><strong>COMPUTADOR</strong><p>WASD, ratón, teclas numéricas y espacio.</p></div><div class="deviceCard" id="chooseMobile"><span class="deviceIcon">📱</span><strong>MÓVIL</strong><p>Joystick táctil y botones grandes.</p></div></div><button id="deviceBack" class="secondaryAction">VOLVER</button>`;
- panel.querySelector('#choosePC').onclick=()=>{deviceMode='pc';document.body.classList.remove('mobile-mode');showAuth('login',true)};
- panel.querySelector('#chooseMobile').onclick=()=>{deviceMode='mobile';document.body.classList.add('mobile-mode');showAuth('login',true)};
+ panel.querySelector('#choosePC').onclick=()=>{deviceMode='pc';document.body.classList.remove('mobile-mode');buildMenu()};
+ panel.querySelector('#chooseMobile').onclick=()=>{deviceMode='mobile';document.body.classList.add('mobile-mode');buildMenu()};
  panel.querySelector('#deviceBack').onclick=showHome;
-}
-function showAuth(view='login',withBack=true,message=''){
- active=false;document.getElementById('hud').style.display='none';document.getElementById('touchControls').style.display='none';document.getElementById('shopBtn').style.display='none';document.getElementById('shopPanel').style.display='none';
- const panel=document.getElementById('panel');panel.className='panel homePanel';const creating=view==='register';let authSubmitting=false;
- panel.innerHTML=`<h1>${creating?'CREAR CUENTA':'INICIAR SESIÓN'}</h1><div class="sub">Tu progreso te espera</div><div class="authCard">${creating?'<label for="newDisplayName">NOMBRE DE JUGADOR</label><input id="newDisplayName" maxlength="18" minlength="3" autocomplete="nickname" placeholder="Cómo te verán tus amigos">':''}<label for="accountUser">CORREO ELECTRÓNICO</label><input id="accountUser" type="email" maxlength="254" autocomplete="email" placeholder="tu correo electrónico"><label for="accountPass">CONTRASEÑA</label><input id="accountPass" type="password" autocomplete="${creating?'new-password':'current-password'}" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError">${escapeHtml(message)}</div><button id="authSubmit" class="primaryAction" style="width:100%">${creating?'CREAR CUENTA':'ENTRAR'}</button></div><div class="authSwitch"><button id="authSwitch" class="secondaryAction">${creating?'YA TENGO CUENTA':'CREAR CUENTA NUEVA'}</button><button id="guestPlay" class="secondaryAction">JUGAR SIN CUENTA · GUARDADO LOCAL</button>${withBack?'<button id="authBack" class="secondaryAction">VOLVER</button>':''}</div><p class="authNote">Usa tu correo y contraseña para acceder desde distintos dispositivos. Si la confirmación de correo está desactivada en Supabase, entrarás directamente al crear tu cuenta. Tu progreso se guardará en la nube.</p>`;
- panel.querySelector('#authSwitch').onclick=()=>showAuth(creating?'login':'register',withBack);
- panel.querySelector('#guestPlay').onclick=()=>{currentUser='Invitado';cloudUserId=null;cloudSaveReady=false;if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=null;buildMenu();};
- if(withBack)panel.querySelector('#authBack').onclick=showDeviceSelect;
- panel.querySelector('#authSubmit').onclick=async()=>{
-  if(authSubmitting)return;
-  const email=panel.querySelector('#accountUser').value.trim().toLowerCase(),password=panel.querySelector('#accountPass').value,feedback=panel.querySelector('#authError'),btn=panel.querySelector('#authSubmit'),newName=creating?panel.querySelector('#newDisplayName').value.trim():'';
-  authSubmitting=true;
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){feedback.textContent='Escribe un correo electrónico válido.';authSubmitting=false;return}
-  if(creating&&!/^[a-zA-Z0-9_]{3,18}$/.test(newName)){feedback.textContent='El nombre debe tener entre 3 y 18 caracteres: letras, números o _. ';authSubmitting=false;return}
-  if(password.length<6){feedback.textContent='La contraseña debe tener al menos 6 caracteres.';authSubmitting=false;return}
-  btn.disabled=true;btn.textContent='CONECTANDO...';
-  if(!supabaseClient){feedback.textContent='No se pudo conectar con el servicio de cuentas. Puedes entrar como invitado y jugar con guardado local.';btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authSubmitting=false;return;}
-  try{
-   let authResult;
-   if(creating){
-    authResult=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname,data:{display_name:newName}}});
-    if(authResult.error)throw authResult.error;
-    if(!authResult.data.session){
-     feedback.textContent='La cuenta fue recibida, pero Supabase todavía exige confirmar el correo. Revisa Authentication → Providers → Email y desactiva la confirmación para permitir el acceso inmediato. Si el correo ya estaba registrado, vuelve a INICIAR SESIÓN.';
-     btn.disabled=false;btn.textContent='CREAR CUENTA';authSubmitting=false;return;
-    }
-   }else{
-    authResult=await supabaseClient.auth.signInWithPassword({email,password});
-    if(authResult.error)throw authResult.error;
-   }
-   const user=authResult.data.user,session=authResult.data.session;
-   if(creating&&user&&session){const {error:nameError}=await supabaseClient.from('player_profiles').upsert({user_id:user.id,display_name:newName,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(nameError)throw nameError;}
-   if(!user||!session)throw new Error('No se pudo iniciar la sesión. Confirma tu correo e inténtalo de nuevo.');
-   currentUser=email;cloudUserId=user.id;cloudSaveReady=false;
-   let accountNotice='';
-   try{await ensureCommunityProfile()}catch(profileError){console.warn('Perfil de comunidad pendiente:',profileError);accountNotice='Tu cuenta se creó correctamente. El perfil de comunidad se terminará de preparar al entrar en Comunidad.'}
-   const {data:remoteSave,error:loadError}=await supabaseClient.from('player_saves').select('save_data').eq('user_id',user.id).maybeSingle();
-   if(loadError){console.warn('No se pudo cargar el guardado en este momento:',loadError);accountNotice+=' No se pudo sincronizar el guardado ahora.'}
-   else if(remoteSave&&remoteSave.save_data){applySaveData(remoteSave.save_data)}
-   cloudSaveReady=true;saveCareer();
-   panel.className='panel';document.body.classList.toggle('mobile-mode',deviceMode==='mobile');buildMenu();
-   if(accountNotice)msg(accountNotice);
-  }catch(e){
-   const authMessage=String(e.message||'');
-   const networkFailure=e instanceof TypeError||/failed to fetch|networkerror|load failed|fetch failed/i.test(authMessage);
-   feedback.textContent=!navigator.onLine
-    ?'Tu dispositivo aparece sin conexión a Internet. Recupera la conexión e inténtalo de nuevo.'
-    :networkFailure
-     ?'No se pudo alcanzar el servidor de cuentas de UMBRA (Supabase). No es un error de contraseña. Comprueba que el proyecto de Supabase esté activo y que su URL siga siendo la configurada en el juego. Espera un momento y vuelve a intentarlo.'
-     :/rate limit|email rate exceeded|too many requests/i.test(authMessage)
-      ?'Supabase alcanzó temporalmente su límite de solicitudes. Espera un poco antes de volver a intentarlo.'
-      :/already registered|already exists|user exists|duplicate/i.test(authMessage)
-       ?'Este correo ya tiene una cuenta. Cambia a INICIAR SESIÓN.'
-       :authMessage||'No se pudo conectar con Supabase.';
-   btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authSubmitting=false;
-  }
- };
- panel.querySelector('#accountPass').addEventListener('keydown',e=>{if(e.key==='Enter')panel.querySelector('#authSubmit').click()});
- panel.querySelector('#accountUser').addEventListener('keydown',e=>{if(e.key==='Enter')panel.querySelector('#accountPass').focus()});
- document.getElementById('overlay').style.display='flex';
 }
 function setupTouchControls(){
  const base=document.getElementById('joyBase'),stick=document.getElementById('joyStick');
