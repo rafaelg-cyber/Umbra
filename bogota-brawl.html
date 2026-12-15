@@ -644,268 +644,183 @@
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // ============================================================================
 // 0. FIREBASE AUTH, PERFIL, COPAS Y SALAS PRIVADAS ONLINE
 // ============================================================================
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'bogota-brawl-default';
-let db = null, auth = null, currentUser = null, userId = null;
-
-const HERO_IDS_INIT = ['suntea','fungi','guarin','david','rafael','chistris','alan','mateo'];
-let userProfile = {
-  username: 'HÉROE_' + Math.floor(100 + Math.random() * 899),
-  totalCups: 0,
-  wins: 0,
-  heroCups: Object.fromEntries(HERO_IDS_INIT.map(id => [id, 0]))
+const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
+const SUPABASE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
+let db=null,auth=null,currentUser=null,userId=null;
+let pendingHubProfile=null;
+const HERO_IDS_INIT=['suntea','fungi','guarin','david','rafael','chistris','alan','mateo'];
+let userProfile={
+ username:'HÉROE_'+Math.floor(100+Math.random()*899),totalCups:0,wins:0,
+ heroCups:Object.fromEntries(HERO_IDS_INIT.map(id=>[id,0]))
 };
-
-let onlineRoom = {
-  active: false, code: null, isHost: false, data: null, unsub: null, syncTimer: 0, lastActionId: 0
-};
-
-function showToast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2600);
+let onlineRoom={active:false,code:null,isHost:false,data:null,unsub:null,channel:null,syncTimer:0,lastActionId:0};
+function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600)}
+function getHeroRank(cups){return Math.min(20,Math.floor(cups/25)+1)}
+function getRankColor(rank){if(rank>=15)return '#ef4444';if(rank>=10)return '#a855f7';if(rank>=5)return '#38bdf8';return '#f59e0b'}
+function getGlobalRankName(cups){if(cups>=600)return 'LEYENDA';if(cups>=300)return 'DIAMANTE';if(cups>=120)return 'ORO';if(cups>=40)return 'PLATA';return 'BRONCE'}
+function localProfileKey(){return 'bogota-brawl-profile-v1:'+userId}
+function readLocalProfile(){
+ try{const raw=localStorage.getItem(localProfileKey());if(raw){const d=JSON.parse(raw);userProfile={...userProfile,...d,heroCups:{...userProfile.heroCups,...(d.heroCups||{})}};recalcTotalCups()}}catch(e){console.warn('No se pudo leer el guardado local',e)}
 }
-
-function getHeroRank(cups) {
-  return Math.min(20, Math.floor(cups / 25) + 1);
+function writeLocalProfile(){
+ recalcTotalCups();
+ try{localStorage.setItem(localProfileKey(),JSON.stringify({username:userProfile.username,wins:userProfile.wins,heroCups:userProfile.heroCups,totalCups:userProfile.totalCups,updatedAt:Date.now()}))}catch(e){console.warn('No se pudo escribir el guardado local',e)}
 }
-function getRankColor(rank) {
-  if (rank >= 15) return '#ef4444';
-  if (rank >= 10) return '#a855f7';
-  if (rank >= 5) return '#38bdf8';
-  return '#f59e0b';
+async function initFirebase(){
+ if(!userId){userId=localStorage.getItem('bogota-brawl-guest-id');if(!userId){userId='guest_'+crypto.randomUUID();localStorage.setItem('bogota-brawl-guest-id',userId)}}
+ readLocalProfile();
+ document.getElementById('prof-uid').textContent=userId;
+ refreshProfileUI();
+ if(pendingHubProfile)await connectHubAccount(pendingHubProfile);
 }
-function getGlobalRankName(cups) {
-  if (cups >= 600) return 'LEYENDA';
-  if (cups >= 300) return 'DIAMANTE';
-  if (cups >= 120) return 'ORO';
-  if (cups >= 40) return 'PLATA';
-  return 'BRONCE';
+async function connectHubAccount(profile){
+ if(!profile?.userId||!profile?.accessToken||!profile?.refreshToken)return;
+ try{
+  if(!db)db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data,error}=await db.auth.setSession({access_token:profile.accessToken,refresh_token:profile.refreshToken});
+  if(error)throw error;
+  currentUser=data.user||{id:profile.userId};userId=profile.userId;
+  document.getElementById('prof-uid').textContent=userId;
+  const name=String(profile.userName||'JUGADOR').trim().slice(0,18);
+  if(name)userProfile.username=name.toUpperCase();
+  readLocalProfile();
+  await loadUserProfile();
+  showToast('Cuenta UMBRA conectada');
+ }catch(e){console.warn('No se pudo conectar la cuenta UMBRA:',e);showToast('No se pudo conectar la cuenta. Revisa tu sesión UMBRA.')}
 }
-
-async function initFirebase() {
-  try {
-    if (typeof __firebase_config === 'undefined') return;
-    const firebaseConfig = JSON.parse(__firebase_config);
-    const app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getFirestore(app);
-    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-      await signInWithCustomToken(auth, __initial_auth_token);
-    } else {
-      await signInAnonymously(auth);
-    }
-    currentUser = auth.currentUser;
-    userId = currentUser?.uid || ('u_' + Math.random().toString(36).slice(2, 10));
-    document.getElementById('prof-uid').textContent = userId;
-    await loadUserProfile();
-  } catch (err) {
-    console.warn('Modo offline activo:', err);
-  }
-}
-
-async function loadUserProfile() {
-  if (!db || !currentUser) return;
-  try {
-    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'profiles', userId);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const d = snap.data();
-      userProfile.username = d.username || userProfile.username;
-      userProfile.wins = d.wins || 0;
-      userProfile.heroCups = { ...userProfile.heroCups, ...(d.heroCups || {}) };
-      recalcTotalCups();
-    } else {
-      await saveUserProfile();
-    }
-    refreshProfileUI();
-  } catch (e) { console.warn(e); }
-}
-
-function recalcTotalCups() {
-  userProfile.totalCups = Object.values(userProfile.heroCups).reduce((a, b) => a + b, 0);
-}
-
-async function saveUserProfile() {
-  recalcTotalCups();
+window.addEventListener('message',e=>{
+ if(e.source!==window.parent||e.data?.type!=='UMBRA_PROFILE')return;
+ pendingHubProfile=e.data;
+ if(e.data.userId&&e.data.accessToken&&e.data.refreshToken)connectHubAccount(e.data);
+ else{currentUser=null;userId=e.data.userId||localStorage.getItem('bogota-brawl-guest-id')||userId;readLocalProfile();refreshProfileUI();showToast('Jugando como invitado: guardado local')}
+});
+window.parent.postMessage({type:'BOGOTA_BRAWL_READY'},'*');
+async function loadUserProfile(){
+ if(!db||!currentUser){refreshProfileUI();return}
+ try{
+  const {data,error}=await db.from('game_progress').select('data').eq('user_id',userId).eq('game_id','bogota-brawl').maybeSingle();
+  if(error)throw error;
+  if(data?.data){const d=data.data;userProfile.username=d.username||userProfile.username;userProfile.wins=Number(d.wins)||0;userProfile.heroCups={...userProfile.heroCups,...(d.heroCups||{})};recalcTotalCups();writeLocalProfile()}
+  else await saveUserProfile();
   refreshProfileUI();
-  if (!db || !currentUser) return;
-  try {
-    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'profiles', userId);
-    await setDoc(ref, {
-      uid: userId,
-      username: userProfile.username,
-      totalCups: userProfile.totalCups,
-      wins: userProfile.wins,
-      heroCups: userProfile.heroCups,
-      updatedAt: Date.now()
-    }, { merge: true });
-  } catch (e) { console.warn(e); }
+ }catch(e){console.warn('No se pudo cargar el perfil en la nube; se conserva el guardado local:',e);showToast('Guardado local activo. Revisa la migración Supabase')}
 }
-
-function refreshProfileUI() {
-  document.getElementById('menu-username').textContent = userProfile.username;
-  document.getElementById('menu-total-cups').textContent = userProfile.totalCups;
-  document.getElementById('prof-cups').textContent = userProfile.totalCups;
-  document.getElementById('prof-wins').textContent = userProfile.wins;
-  document.getElementById('prof-global-rank').textContent = getGlobalRankName(userProfile.totalCups);
-  document.getElementById('input-username').value = userProfile.username;
-  // Actualizar insignias de copas en la grilla de héroes
-  document.querySelectorAll('.hero-tab').forEach(tab => {
-    const id = tab.dataset.hero;
-    const cups = userProfile.heroCups[id] || 0;
-    const r = getHeroRank(cups);
-    const rb = tab.querySelector('.rank-badge');
-    const cb = tab.querySelector('.cups-badge');
-    if (rb) { rb.textContent = 'R' + r; rb.style.background = getRankColor(r); }
-    if (cb) cb.textContent = '🏆' + cups;
-  });
-  updateHeroPreviewUI();
+function recalcTotalCups(){userProfile.totalCups=Object.values(userProfile.heroCups).reduce((a,b)=>a+(Number(b)||0),0)}
+async function saveUserProfile(){
+ recalcTotalCups();refreshProfileUI();writeLocalProfile();
+ if(!db||!currentUser)return;
+ try{
+  const savedAt=new Date().toISOString();
+  const payload={uid:userId,username:userProfile.username,totalCups:userProfile.totalCups,wins:userProfile.wins,heroCups:userProfile.heroCups,updatedAt:savedAt};
+  const {error}=await db.from('game_progress').upsert({user_id:userId,game_id:'bogota-brawl',data:payload,updated_at:savedAt},{onConflict:'user_id,game_id'});
+  if(error)throw error;
+ }catch(e){console.warn('Error guardando Bogotá Brawl en Supabase:',e);showToast('No se pudo sincronizar. Tu progreso sigue guardado en este dispositivo')}
 }
-
-async function openRankingModal() {
-  document.getElementById('ranking-modal').classList.remove('hidden');
-  const listEl = document.getElementById('ranking-list');
-  if (!db || !currentUser) {
-    listEl.innerHTML = `<div class="lb-row me"><span>#1 ${userProfile.username} (TÚ)</span><span>🏆 ${userProfile.totalCups}</span></div>`;
-    return;
+function refreshProfileUI(){
+ document.getElementById('menu-username').textContent=userProfile.username;
+ document.getElementById('menu-total-cups').textContent=userProfile.totalCups;
+ document.getElementById('prof-cups').textContent=userProfile.totalCups;
+ document.getElementById('prof-wins').textContent=userProfile.wins;
+ document.getElementById('prof-global-rank').textContent=getGlobalRankName(userProfile.totalCups);
+ document.getElementById('input-username').value=userProfile.username;
+ document.querySelectorAll('.hero-tab').forEach(tab=>{const id=tab.dataset.hero,cups=userProfile.heroCups[id]||0,r=getHeroRank(cups),rb=tab.querySelector('.rank-badge'),cb=tab.querySelector('.cups-badge');if(rb){rb.textContent='R'+r;rb.style.background=getRankColor(r)}if(cb)cb.textContent='🏆'+cups});
+ updateHeroPreviewUI();
+}
+async function openRankingModal(){
+ document.getElementById('ranking-modal').classList.remove('hidden');
+ const listEl=document.getElementById('ranking-list');
+ if(!db||!currentUser){listEl.innerHTML='<div class="lb-row me"><span>#1 '+userProfile.username+' (TÚ)</span><span>🏆 '+userProfile.totalCups+'</span></div>';return}
+ listEl.innerHTML='<p style="text-align:center;">Cargando ranking...</p>';
+ try{
+  const {data,error}=await db.from('game_progress').select('user_id,data').eq('game_id','bogota-brawl').order('updated_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=(data||[]).map(r=>({...r.data,uid:r.user_id})).sort((a,b)=>(b.totalCups||0)-(a.totalCups||0));
+  listEl.innerHTML=rows.slice(0,15).map((r,i)=>'<div class="lb-row '+(r.uid===userId?'me':'')+'"><span>#'+(i+1)+' '+String(r.username||'HÉROE').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+' <small style="color:#94a3b8;">('+getGlobalRankName(r.totalCups||0)+')</small></span><span style="color:#facc15;">🏆 '+(r.totalCups||0)+'</span></div>').join('')||'<p style="text-align:center;">Aún no hay jugadores registrados.</p>';
+ }catch(e){console.warn(e);listEl.innerHTML='<p style="text-align:center;color:#f87171;">No se pudo cargar el ranking. Revisa la migración Supabase.</p>'}
+}
+function genRoomCode(){return 'BOG-'+Math.floor(100+Math.random()*900)}
+function mapRoomRow(row){return row?{code:row.code,hostId:row.host_id,mode:row.mode,status:row.status,players:row.players||{},ballState:row.ball_state||null}:null}
+async function fetchRoom(code){
+ const {data,error}=await db.from('bogota_rooms').select('*').eq('code',code).maybeSingle();
+ if(error)throw error;return mapRoomRow(data);
+}
+async function createPrivateRoom(){
+ if(!db||!currentUser){showToast('Inicia sesión en UMBRA HUB para jugar online');return}
+ try{
+  let code='',created=false;
+  for(let i=0;i<8&&!created;i++){
+   code=genRoomCode();
+   const myPlayer={uid:userId,username:userProfile.username,heroId:selectedHeroId,cups:userProfile.heroCups[selectedHeroId]||0,team:'blue',ready:true,x:240,y:725,aimAngle:0,hp:5000,alive:true,actionId:0};
+   const {error}=await db.from('bogota_rooms').insert({code,host_id:userId,mode:selectedMode==='practice'?'brawlball':selectedMode,status:'lobby',players:{[userId]:myPlayer}});
+   if(!error)created=true;else if(error.code!=='23505')throw error;
   }
-  listEl.innerHTML = '<p style="text-align:center;">Cargando ranking...</p>';
-  try {
-    const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'profiles'));
-    const rows = [];
-    snap.forEach(d => rows.push(d.data()));
-    rows.sort((a, b) => (b.totalCups || 0) - (a.totalCups || 0));
-    listEl.innerHTML = rows.slice(0, 15).map((r, i) => `
-      <div class="lb-row ${r.uid === userId ? 'me' : ''}">
-        <span>#${i + 1} ${r.username || 'HÉROE'} <small style="color:#94a3b8;">(${getGlobalRankName(r.totalCups || 0)})</small></span>
-        <span style="color:#facc15;">🏆 ${r.totalCups || 0}</span>
-      </div>
-    `).join('') || '<p style="text-align:center;">Aún no hay jugadores registrados.</p>';
-  } catch (e) {
-    listEl.innerHTML = '<p style="text-align:center;color:#f87171;">Error al cargar el ranking.</p>';
-  }
+  if(!created)throw new Error('No se pudo generar un código de sala. Inténtalo otra vez.');
+  await subscribeToRoom(code);
+ }catch(e){console.warn(e);showToast(e.message||'No se pudo crear la sala')}
 }
-
-// ---------- SALAS PRIVADAS ONLINE ----------
-function genRoomCode() {
-  return 'BOG-' + Math.floor(100 + Math.random() * 900);
+async function joinPrivateRoom(rawCode){
+ if(!db||!currentUser){showToast('Inicia sesión en UMBRA HUB para usar Salas Online');return}
+ const code=rawCode.trim().toUpperCase();if(!code){showToast('Escribe un código de sala');return}
+ try{
+  const {data,error}=await db.rpc('join_bogota_room',{p_code:code,p_player:{username:userProfile.username,heroId:selectedHeroId,cups:userProfile.heroCups[selectedHeroId]||0,team:'blue',ready:false,x:240,y:725,aimAngle:0,hp:5000,alive:true,actionId:0}});
+  if(error)throw error;
+  await subscribeToRoom(code);
+ }catch(e){console.warn(e);showToast(e.message||'No se pudo entrar a la sala')}
 }
-
-async function createPrivateRoom() {
-  if (!db || !currentUser) { showToast('Conéctate para usar Salas Online'); return; }
-  const code = genRoomCode();
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-  const myPlayer = {
-    uid: userId, username: userProfile.username, heroId: selectedHeroId,
-    cups: userProfile.heroCups[selectedHeroId] || 0, team: 'blue', ready: true,
-    x: 240, y: 725, aimAngle: 0, hp: 5000, alive: true, actionId: 0
-  };
-  await setDoc(ref, {
-    code, hostId: userId, mode: selectedMode === 'practice' ? 'brawlball' : selectedMode,
-    status: 'lobby', players: { [userId]: myPlayer }, createdAt: Date.now()
-  });
-  subscribeToRoom(code);
+function consumeRoomUpdate(row){
+ if(!row)return;
+ const data=mapRoomRow(row);if(!onlineRoom.active||data.code!==onlineRoom.code)return;
+ onlineRoom.data=data;onlineRoom.isHost=data.hostId===userId;renderLobbyUI(data);
+ if(data.status==='playing'&&gameState!=='playing'){selectedMode=data.mode;document.getElementById('rooms-modal').classList.add('hidden');startMatch(true)}
+ else if(data.status==='playing'&&gameState==='playing')applyRemoteOnlineState(data);
 }
-
-async function joinPrivateRoom(rawCode) {
-  if (!db || !currentUser) { showToast('Conéctate para usar Salas Online'); return; }
-  const code = rawCode.trim().toUpperCase();
-  if (!code) { showToast('Escribe un código de sala'); return; }
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) { showToast('Sala no encontrada: ' + code); return; }
-  const data = snap.data();
-  const count = Object.keys(data.players || {}).length;
-  if (count >= 8) { showToast('Sala llena'); return; }
-  const team = count % 2 === 0 ? 'blue' : 'red';
-  await updateDoc(ref, {
-    [`players.${userId}`]: {
-      uid: userId, username: userProfile.username, heroId: selectedHeroId,
-      cups: userProfile.heroCups[selectedHeroId] || 0, team, ready: false,
-      x: 240, y: 725, aimAngle: 0, hp: 5000, alive: true, actionId: 0
-    }
-  });
-  subscribeToRoom(code);
+async function subscribeToRoom(code){
+ if(onlineRoom.unsub)onlineRoom.unsub();
+ if(onlineRoom.channel)await db.removeChannel(onlineRoom.channel);
+ onlineRoom.active=true;onlineRoom.code=code;
+ document.getElementById('rooms-entry').classList.add('hidden');document.getElementById('rooms-lobby').classList.remove('hidden');document.getElementById('lobby-code').textContent=code;
+ const initial=await fetchRoom(code);if(!initial)throw new Error('La sala ya no existe');
+ onlineRoom.data=initial;onlineRoom.isHost=initial.hostId===userId;renderLobbyUI(initial);
+ onlineRoom.channel=db.channel('bogota-room-'+code).on('postgres_changes',{event:'*',schema:'public',table:'bogota_rooms',filter:'code=eq.'+code},payload=>{
+  if(payload.eventType==='DELETE'){showToast('El anfitrión cerró la sala');leavePrivateRoom(false);return}
+  consumeRoomUpdate(payload.new);
+ }).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime de sala:',status)});
+ if(initial.status==='playing'&&gameState!=='playing'){selectedMode=initial.mode;document.getElementById('rooms-modal').classList.add('hidden');startMatch(true)}
 }
-
-function subscribeToRoom(code) {
-  leavePrivateRoom(false);
-  onlineRoom.active = true; onlineRoom.code = code;
-  document.getElementById('rooms-entry').classList.add('hidden');
-  document.getElementById('rooms-lobby').classList.remove('hidden');
-  document.getElementById('lobby-code').textContent = code;
-
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-  onlineRoom.unsub = onSnapshot(ref, (snap) => {
-    if (!snap.exists()) {
-      showToast('El anfitrión cerró la sala');
-      leavePrivateRoom(false);
-      return;
-    }
-    const data = snap.data();
-    onlineRoom.data = data;
-    onlineRoom.isHost = (data.hostId === userId);
-    renderLobbyUI(data);
-
-    if (data.status === 'playing' && gameState !== 'playing') {
-      selectedMode = data.mode;
-      document.getElementById('rooms-modal').classList.add('hidden');
-      startMatch(true);
-    } else if (data.status === 'playing' && gameState === 'playing') {
-      applyRemoteOnlineState(data);
-    }
-  }, (err) => console.warn('Room snapshot error:', err));
+async function updateRoom(patch){
+ if(!onlineRoom.active||!db||!currentUser)return;
+ const playerPatch={},roomPatch={};
+ let ballState=null;
+ for(const [key,value] of Object.entries(patch)){
+  if(key==='ballState'){ballState=value;continue}
+  if(key==='mode'||key==='status'){roomPatch[key]=value;continue}
+  const m=key.match(/^players\.([^.]+)\.(.+)$/);
+  if(m){const [,uid,path]=m;playerPatch[uid]??={};playerPatch[uid][path]=value}
+ }
+ if(Object.keys(roomPatch).length){const {error}=await db.from('bogota_rooms').update(roomPatch).eq('code',onlineRoom.code);if(error)throw error}
+ if(Object.keys(playerPatch).length||ballState){
+  const {error}=await db.rpc('update_bogota_room',{p_code:onlineRoom.code,p_patch:{players:playerPatch},p_ball_state:ballState});
+  if(error)throw error;
+ }
 }
-
-function renderLobbyUI(data) {
-  const modeSel = document.getElementById('lobby-mode-select');
-  modeSel.value = data.mode || 'brawlball';
-  modeSel.disabled = !onlineRoom.isHost;
-  document.getElementById('btn-lobby-start').classList.toggle('hidden', !onlineRoom.isHost);
-
-  const list = document.getElementById('lobby-players-list');
-  const players = Object.values(data.players || {});
-  list.innerHTML = players.map(p => `
-    <div class="lobby-player ${p.team === 'red' ? 'red' : ''}">
-      <span>${HERO_DEFS[p.heroId]?.emoji || '🦸'} ${p.username} ${p.uid === data.hostId ? '👑' : ''} <small style="color:#facc15;">🏆${p.cups || 0}</small></span>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <span style="color:${p.team === 'red' ? '#f87171' : '#38bdf8'};">${p.team === 'red' ? 'ROJO' : 'AZUL'}</span>
-        <span>${p.ready ? '✅' : '⏳'}</span>
-        ${onlineRoom.isHost ? `<button class="mini-btn" data-swap="${p.uid}">⇄</button>` : ''}
-      </div>
-    </div>
-  `).join('');
-
-  list.querySelectorAll('[data-swap]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const targetUid = btn.dataset.swap;
-      const curTeam = data.players[targetUid].team;
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
-      await updateDoc(ref, { [`players.${targetUid}.team`]: curTeam === 'blue' ? 'red' : 'blue' });
-    });
-  });
+async function renderLobbyUI(data){
+ const modeSel=document.getElementById('lobby-mode-select');modeSel.value=data.mode||'brawlball';modeSel.disabled=!onlineRoom.isHost;
+ document.getElementById('btn-lobby-start').classList.toggle('hidden',!onlineRoom.isHost);
+ const list=document.getElementById('lobby-players-list'),players=Object.values(data.players||{});
+ list.innerHTML=players.map(p=>'<div class="lobby-player '+(p.team==='red'?'red':'')+'"><span>'+(HERO_DEFS[p.heroId]?.emoji||'🦸')+' '+String(p.username||'HÉROE')+' '+(p.uid===data.hostId?'👑':'')+' <small style="color:#facc15;">🏆'+(p.cups||0)+'</small></span><div style="display:flex;gap:6px;align-items:center;"><span style="color:'+(p.team==='red'?'#f87171':'#38bdf8')+';">'+(p.team==='red'?'ROJO':'AZUL')+'</span><span>'+(p.ready?'✅':'⏳')+'</span>'+(onlineRoom.isHost?'<button class="mini-btn" data-swap="'+p.uid+'">⇄</button>':'')+'</div></div>').join('');
+ list.querySelectorAll('[data-swap]').forEach(btn=>btn.addEventListener('click',async()=>{const uid=btn.dataset.swap,team=data.players[uid].team;try{await updateRoom({['players.'+uid+'.team']:team==='blue'?'red':'blue'})}catch(e){showToast('No se pudo cambiar el equipo')}}));
 }
-
-async function leavePrivateRoom(deleteIfHost = true) {
-  if (onlineRoom.unsub) { onlineRoom.unsub(); onlineRoom.unsub = null; }
-  if (onlineRoom.active && onlineRoom.code && db && currentUser) {
-    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
-    try {
-      if (deleteIfHost && onlineRoom.isHost) await deleteDoc(ref);
-    } catch (e) {}
-  }
-  onlineRoom.active = false; onlineRoom.code = null; onlineRoom.isHost = false; onlineRoom.data = null;
-  document.getElementById('rooms-entry').classList.remove('hidden');
-  document.getElementById('rooms-lobby').classList.add('hidden');
+async function leavePrivateRoom(deleteIfHost=true){
+ if(onlineRoom.channel&&db){try{await db.removeChannel(onlineRoom.channel)}catch(e){}onlineRoom.channel=null}
+ if(onlineRoom.active&&onlineRoom.code&&db&&currentUser&&deleteIfHost){try{const {error}=await db.rpc('leave_bogota_room',{p_code:onlineRoom.code});if(error)console.warn(error)}catch(e){console.warn(e)}}
+ onlineRoom.active=false;onlineRoom.code=null;onlineRoom.isHost=false;onlineRoom.data=null;
+ document.getElementById('rooms-entry').classList.remove('hidden');document.getElementById('rooms-lobby').classList.add('hidden');
 }
-
 // ============================================================================
 // 1. CANVAS, UTILIDADES Y AUDIO PROCEDURAL
 // ============================================================================
@@ -1515,34 +1430,23 @@ class Fighter {
 // ============================================================================
 // 6. SINCRONIZACIÓN ONLINE EN PARTIDA (FIREBASE FIRESTORE)
 // ============================================================================
-async function broadcastAction(type, tx, ty) {
-  if (!onlineRoom.active || !db || !currentUser || !playerFighter) return;
-  onlineRoom.lastActionId++;
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
-  try {
-    await updateDoc(ref, {
-      [`players.${userId}.action`]: { id: onlineRoom.lastActionId, type, tx: Math.round(tx), ty: Math.round(ty) }
-    });
-  } catch (e) {}
+async function broadcastAction(type,tx,ty){
+ if(!onlineRoom.active||!db||!currentUser||!playerFighter)return;
+ onlineRoom.lastActionId++;
+ try{await updateRoom({[`players.${userId}.action`]:{id:onlineRoom.lastActionId,type,tx:Math.round(tx),ty:Math.round(ty)}})}catch(e){}
 }
-
-async function syncOnlineFrame(dt) {
-  if (!onlineRoom.active || !db || !currentUser || !playerFighter) return;
-  onlineRoom.syncTimer += dt;
-  if (onlineRoom.syncTimer < 0.11) return;
-  onlineRoom.syncTimer = 0;
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
-  const payload = {
-    [`players.${userId}.x`]: Math.round(playerFighter.x),
-    [`players.${userId}.y`]: Math.round(playerFighter.y),
-    [`players.${userId}.aimAngle`]: Number(playerFighter.aimAngle.toFixed(2)),
-    [`players.${userId}.hp`]: Math.round(playerFighter.hp),
-    [`players.${userId}.alive`]: playerFighter.alive
-  };
-  if (onlineRoom.isHost && ball) {
-    payload.ballState = { x: Math.round(ball.x), y: Math.round(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy) };
-  }
-  try { await updateDoc(ref, payload); } catch (e) {}
+async function syncOnlineFrame(dt){
+ if(!onlineRoom.active||!db||!currentUser||!playerFighter)return;
+ onlineRoom.syncTimer+=dt;if(onlineRoom.syncTimer<0.18)return;onlineRoom.syncTimer=0;
+ const patch={
+  [`players.${userId}.x`]:Math.round(playerFighter.x),
+  [`players.${userId}.y`]:Math.round(playerFighter.y),
+  [`players.${userId}.aimAngle`]:Number(playerFighter.aimAngle.toFixed(2)),
+  [`players.${userId}.hp`]:Math.round(playerFighter.hp),
+  [`players.${userId}.alive`]:playerFighter.alive
+ };
+ if(onlineRoom.isHost&&ball)patch.ballState={x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)};
+ try{await updateRoom(patch)}catch(e){}
 }
 
 function applyRemoteOnlineState(data) {
@@ -2335,16 +2239,16 @@ document.getElementById('btn-copy-code').addEventListener('click', () => {
 });
 document.getElementById('lobby-mode-select').addEventListener('change', async (e) => {
   if (!onlineRoom.active || !onlineRoom.isHost || !db) return;
-  await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code), { mode: e.target.value });
+  await updateRoom({mode:e.target.value});
 });
 document.getElementById('btn-lobby-ready').addEventListener('click', async () => {
   if (!onlineRoom.active || !db) return;
   const cur = onlineRoom.data?.players?.[userId]?.ready;
-  await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code), { [`players.${userId}.ready`]: !cur });
+  await updateRoom({[`players.${userId}.ready`]:!cur});
 });
 document.getElementById('btn-lobby-start').addEventListener('click', async () => {
   if (!onlineRoom.active || !onlineRoom.isHost || !db) return;
-  await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code), { status: 'playing' });
+  await updateRoom({status:'playing'});
 });
 document.getElementById('btn-lobby-leave').addEventListener('click', () => { leavePrivateRoom(true); document.getElementById('rooms-modal').classList.add('hidden'); });
 
