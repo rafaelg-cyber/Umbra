@@ -681,7 +681,7 @@ async function initFirebase(){
 async function connectHubAccount(profile){
  if(!profile?.userId||!profile?.accessToken||!profile?.refreshToken)return;
  try{
-  if(!db)db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  if(!db)db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data,error}=await db.auth.setSession({access_token:profile.accessToken,refresh_token:profile.refreshToken});
   if(error)throw error;
   currentUser=data.user||{id:profile.userId};userId=profile.userId;
@@ -802,9 +802,8 @@ async function updateRoom(patch){
   const m=key.match(/^players\.([^.]+)\.(.+)$/);
   if(m){const [,uid,path]=m;playerPatch[uid]??={};playerPatch[uid][path]=value}
  }
- if(Object.keys(roomPatch).length){const {error}=await db.from('bogota_rooms').update(roomPatch).eq('code',onlineRoom.code);if(error)throw error}
- if(Object.keys(playerPatch).length||ballState){
-  const {error}=await db.rpc('update_bogota_room',{p_code:onlineRoom.code,p_patch:{players:playerPatch},p_ball_state:ballState});
+ if(Object.keys(roomPatch).length||Object.keys(playerPatch).length||ballState){
+  const {error}=await db.rpc('update_bogota_room',{p_code:onlineRoom.code,p_patch:{...roomPatch,players:playerPatch},p_ball_state:ballState});
   if(error)throw error;
  }
 }
