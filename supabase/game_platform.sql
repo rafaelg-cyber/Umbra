@@ -64,3 +64,24 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+-- Actualización atómica de la posición/acción de cada jugador: evita que dos clientes
+-- se sobrescriban entre sí al enviar movimiento en tiempo real.
+create or replace function public.update_bogota_player(p_code text, p_patch jsonb, p_ball_state jsonb default null)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare r public.bogota_rooms;
+begin
+  if auth.uid() is null then raise exception 'Debes iniciar sesión'; end if;
+  select * into r from public.bogota_rooms where code = upper(trim(p_code)) for update;
+  if not found then raise exception 'Sala no encontrada'; end if;
+  if not (r.players ? auth.uid()::text) then raise exception 'No perteneces a esta sala'; end if;
+  update public.bogota_rooms
+    set players = jsonb_set(players, array[auth.uid()::text],
+          coalesce(players->auth.uid()::text,'{}'::jsonb) || coalesce(p_patch,'{}'::jsonb), true),
+        ball_state = case when host_id = auth.uid() and p_ball_state is not null then p_ball_state else ball_state end,
+        updated_at = now()
+    where code = r.code;
+end $$;
+grant execute on function public.update_bogota_player(text,jsonb,jsonb) to authenticated;
