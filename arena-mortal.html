@@ -3797,6 +3797,7 @@
     }
 
     function endGame(isVictory, killerName = '') {
+        if (arenaNet.accountId && window.parent !== window) window.parent.postMessage({type:'UMBRA_GAME_SAVE',gameId:'shooter-secreto',stats:{matches:1,wins:isVictory?1:0,kills:player.kills||0,damage:Math.round(player.damageDealt||0)}},'*');
         gameActive = false;
         document.body.classList.remove('touch-playing');
         // Give the final knockout broadcast a moment to reach the other fighters.
