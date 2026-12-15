@@ -35,7 +35,7 @@ begin
  if not found then raise exception 'Sala no encontrada'; end if;
  if r.status<>'lobby' then raise exception 'La partida ya comenzó'; end if;
  select count(*) into player_count from jsonb_object_keys(coalesce(r.players,'{}'::jsonb));
- if player_count>=8 and not(r.players ? uid) then raise exception 'Sala llena'; end if;
+ if player_count >= case when r.mode='duels' then 2 when r.mode in('knockout','brawlball','gemgrab','hotzone') then 6 else 8 end and not(r.players ? uid) then raise exception 'Sala llena'; end if;
  r.players:=jsonb_set(r.players,array[uid],coalesce(p_player,'{}'::jsonb)||jsonb_build_object('uid',uid,'team',case when mod(player_count,2)=0 then 'blue' else 'red' end),true);
  update public.bogota_rooms set players=r.players,updated_at=now() where code=r.code returning * into r;
  return r;
