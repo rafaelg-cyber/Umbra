@@ -1455,9 +1455,9 @@ class Fighter {
 }
 
 // ============================================================================
-// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (FIREBASE FIRESTORE)
+// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (SUPABASE REALTIME)
 // ============================================================================
-async function broadcastOnlineAction(type, tx, ty) {
+async function broadcastAction(type, tx, ty) {
   if (!onlineRoom.active || !db || !currentUser || !playerFighter) return;
   onlineRoom.lastActionId++;
   try {
