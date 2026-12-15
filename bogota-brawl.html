@@ -838,10 +838,7 @@ async function leavePrivateRoom(deleteIfHost = true) {
     const code=onlineRoom.code;
     try {
       if (deleteIfHost && onlineRoom.isHost) await db.from('bogota_rooms').delete().eq('code',code);
-      else {
-        const q=await db.from('bogota_rooms').select('players').eq('code',code).maybeSingle();
-        if(q.data){const players={...(q.data.players||{})};delete players[userId];await db.from('bogota_rooms').update({players,updated_at:new Date().toISOString()}).eq('code',code)}
-      }
+      else { const {error}=await db.rpc('leave_bogota_room',{p_code:code}); if(error)throw error; }
     } catch (e) { console.warn('No se pudo abandonar la sala:',e); }
   }
   onlineRoom.active = false; onlineRoom.code = null; onlineRoom.isHost = false; onlineRoom.data = null;
