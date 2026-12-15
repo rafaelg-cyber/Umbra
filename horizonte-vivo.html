@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horizonte Vivo: Crónicas del Viento — Edición Definitiva</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: #0d172a; color: #f8fafc;
+    }
+
+    #game-container { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .svg-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .svg-ico svg { width: 100%; height: 100%; display: block; }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+
+    .glass {
+      background: rgba(12, 20, 38, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+      border-radius: 16px;
+    }
+
+    /* Brújula Superior estilo RPG */
+    #compass-wrap {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      width: min(440px, 68vw); height: 42px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0 12px;
+    }
+    #compass-track { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .compass-mark {
+      position: absolute; top: 50%; transform: translate(-50%, -50%);
+      font-size: 0.72rem; font-weight: 800; color: rgba(226, 232, 240, 0.65);
+      pointer-events: none; white-space: nowrap;
+    }
+    .compass-pin {
+      position: absolute; top: 50%; transform: translate(-50%, -50%);
+      display: flex; align-items: center; gap: 3px;
+      padding: 2px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: 800;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.28);
+      white-space: nowrap;
+    }
+    #compass-center-line {
+      position: absolute; top: 0; left: 50%; width: 2px; height: 8px;
+      background: #fde047; transform: translateX(-50%);
+    }
+
+    /* Marcador 3D en pantalla (Waypoint) */
+    #waypoint-3d {
+      position: absolute; top: 0; left: 0; transform: translate(-50%, -100%);
+      display: none; flex-direction: column; align-items: center; gap: 2px;
+      pointer-events: none; z-index: 9;
+    }
+    .wp-badge {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(12, 20, 38, 0.84); border: 1.5px solid #fde047;
+      font-size: 0.75rem; font-weight: 800; color: #fef08a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45); white-space: nowrap;
+    }
+    .wp-badge.side { border-color: #38bdf8; color: #bae6fd; }
+    .wp-arrow {
+      width: 0; height: 0;
+      border-left: 6px solid transparent; border-right: 6px solid transparent;
+      border-top: 8px solid #fde047;
+    }
+    .wp-arrow.side { border-top-color: #38bdf8; }
+
+    /* Esquina Superior Izquierda */
+    #top-left {
+      position: absolute; top: 12px; left: 12px;
+      display: flex; flex-direction: column; gap: 7px; max-width: 290px;
+    }
+    #zone-badge { padding: 7px 13px; display: flex; align-items: center; gap: 8px; }
+    #zone-dot { width: 11px; height: 11px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px #34d399; }
+    #zone-name { font-family: 'Fredoka', sans-serif; font-size: 1.02rem; }
+
+    #stats-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stat-pill {
+      padding: 5px 10px; display: flex; align-items: center; gap: 5px;
+      font-weight: 800; font-size: 0.82rem;
+    }
+    .key-dots { display: flex; gap: 4px; margin-left: 3px; }
+    .key-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.08);
+      transition: all 0.25s;
+    }
+    .key-dot.ruby.active { background: #ff476f; box-shadow: 0 0 8px #ff476f; border-color: #fff; }
+    .key-dot.sapphire.active { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; border-color: #fff; }
+    .key-dot.amber.active { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; border-color: #fff; }
+    .key-dot.emerald.active { background: #34d399; box-shadow: 0 0 8px #34d399; border-color: #fff; }
+    .key-dot.amethyst.active { background: #e879f9; box-shadow: 0 0 8px #e879f9; border-color: #fff; }
+
+    /* Rastreador de Misiones (colapsable) */
+    #quest-tracker { padding: 9px 12px; pointer-events: auto; }
+    .qt-header {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: 'Fredoka', sans-serif; font-size: 0.88rem; color: #fde047;
+      cursor: pointer; margin-bottom: 5px;
+    }
+    .qt-item {
+      border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px; margin-top: 6px;
+      font-size: 0.77rem; line-height: 1.3;
+    }
+    .qt-title { display: flex; align-items: center; gap: 5px; font-weight: 800; color: #f8fafc; margin-bottom: 2px; }
+    .qt-desc { color: #cbd5e1; }
+    .qt-bar-bg { width: 100%; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); margin-top: 4px; overflow: hidden; }
+    .qt-bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #34d399); transition: width 0.3s; }
+    .qt-bar-fill.main { background: linear-gradient(90deg, #f59e0b, #fde047); }
+
+    /* Esquina Superior Derecha */
+    #top-right {
+      position: absolute; top: 12px; right: 12px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    }
+    #minimap-wrap { padding: 6px; }
+    #minimap { width: 152px; height: 152px; border-radius: 11px; background: rgba(8, 14, 28, 0.86); display: block; }
+    .hud-actions { display: flex; gap: 5px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 280px; }
+    .mini-btn {
+      padding: 6px 9px; border-radius: 10px;
+      border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(15, 24, 44, 0.84); color: #fff;
+      font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.74rem;
+      display: inline-flex; align-items: center; gap: 5px;
+      cursor: pointer; transition: transform 0.14s, background 0.2s;
+    }
+    .mini-btn:hover { background: rgba(56, 189, 248, 0.34); transform: translateY(-1px); }
+
+    /* Barra de 6 Habilidades con SVG reales y Tooltips */
+    #abilities-bar {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 7px; padding: 7px 10px; pointer-events: auto;
+    }
+    .ability-slot {
+      width: 90px; padding: 7px 5px; border-radius: 12px;
+      background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      opacity: 0.36; transition: all 0.25s; position: relative;
+    }
+    .ability-slot.unlocked {
+      opacity: 1; background: rgba(255,255,255,0.14);
+      border-color: rgba(255,255,255,0.45); box-shadow: 0 0 14px rgba(56, 189, 248, 0.24);
+    }
+    .ability-title { font-size: 0.67rem; font-weight: 800; text-align: center; line-height: 1.1; }
+    .ability-key { font-size: 0.6rem; color: #cbd5e1; }
+    #dash-cd-bar {
+      position: absolute; bottom: 0; left: 0; height: 3px; width: 100%;
+      background: linear-gradient(90deg, #fb923c, #fde047);
+      transform-origin: left; transform: scaleX(1); border-radius: 0 0 12px 12px;
+    }
+    .ability-tooltip {
+      position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+      width: 190px; padding: 8px 10px; border-radius: 11px;
+      background: rgba(9, 15, 29, 0.96); border: 1.5px solid rgba(255,255,255,0.28);
+      font-size: 0.72rem; line-height: 1.3; color: #e2e8f0; text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 25;
+    }
+    .ability-slot:hover .ability-tooltip { opacity: 1; }
+
+    /* Prompts contextuales (Gancho, NPC, Contrarreloj) */
+    #context-prompt {
+      position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%);
+      padding: 8px 16px; font-size: 0.86rem; font-weight: 800; color: #fde047;
+      border-color: #fde047; display: none; align-items: center; gap: 7px;
+    }
+    #trial-banner {
+      position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+      padding: 7px 16px; font-family: 'Fredoka', sans-serif; font-size: 1rem;
+      color: #fde047; border-color: #fde047; display: none; align-items: center; gap: 7px;
+    }
+
+    /* Toast AAA con icono SVG */
+    #toast {
+      position: absolute; top: 108px; left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      padding: 11px 20px; display: flex; align-items: center; gap: 12px;
+      opacity: 0; transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1); max-width: 90vw;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast-title { font-family: 'Fredoka', sans-serif; font-size: 1.08rem; color: #fde047; }
+    #toast-sub { font-size: 0.84rem; color: #f1f5f9; }
+
+    #pointer-hint {
+      position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
+      padding: 4px 12px; font-size: 0.73rem; font-weight: 700; color: #fef08a; display: none;
+    }
+
+    /* Modales */
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 30% 20%, rgba(56, 189, 248, 0.28), rgba(8, 15, 30, 0.92));
+      backdrop-filter: blur(8px); padding: 14px;
+    }
+    .card {
+      width: min(860px, 96vw); max-height: 92vh; overflow-y: auto;
+      padding: 22px 26px; border-radius: 22px;
+      background: linear-gradient(145deg, rgba(20, 32, 60, 0.96), rgba(10, 18, 36, 0.98));
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); text-align: center;
+    }
+    .game-title {
+      font-family: 'Fredoka', sans-serif; font-size: clamp(1.6rem, 4vw, 2.55rem);
+      background: linear-gradient(90deg, #fde047, #34d399, #38bdf8, #f472b6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 5px;
+    }
+    .subtitle { font-size: 0.92rem; color: #cbd5e1; margin-bottom: 16px; }
+
+    .controls-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px; margin-bottom: 16px; text-align: left;
+    }
+    .ctrl-item {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; padding: 8px 10px; font-size: 0.79rem;
+    }
+    .ctrl-item b { color: #fde047; display: block; margin-bottom: 2px; }
+
+    .primary-btn {
+      font-family: 'Fredoka', sans-serif; font-size: 1.06rem;
+      padding: 11px 26px; border: none; border-radius: 999px;
+      color: #0f172a; background: linear-gradient(135deg, #fde047, #34d399);
+      box-shadow: 0 8px 22px rgba(52, 211, 153, 0.35);
+      cursor: pointer; transition: transform 0.14s;
+    }
+    .primary-btn:hover { transform: translateY(-2px) scale(1.02); }
+    .secondary-btn {
+      font-family: 'Fredoka', sans-serif; font-size: 0.94rem;
+      padding: 9px 18px; border: 1.5px solid rgba(255,255,255,0.28); border-radius: 999px;
+      color: #fff; background: rgba(255,255,255,0.1); cursor: pointer; margin-left: 8px;
+    }
+    .danger-btn {
+      font-family: 'Fredoka', sans-serif; font-size: 0.88rem;
+      padding: 8px 15px; border: 1.5px solid rgba(244,63,94,0.55); border-radius: 999px;
+      color: #fda4af; background: rgba(244,63,94,0.14); cursor: pointer; margin-left: 8px;
+    }
+
+    /* Pestañas del Diario de Misiones */
+    .tabs-row { display: flex; justify-content: center; gap: 8px; margin: 10px 0 14px; }
+    .tab-btn {
+      padding: 7px 16px; border-radius: 999px; font-weight: 800; font-size: 0.82rem;
+      border: 1.5px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06);
+      color: #cbd5e1; cursor: pointer;
+    }
+    .tab-btn.active { background: rgba(56, 189, 248, 0.28); border-color: #38bdf8; color: #fff; }
+    .quest-list { display: flex; flex-direction: column; gap: 9px; text-align: left; margin-bottom: 14px; }
+    .quest-card {
+      padding: 12px 14px; border-radius: 14px;
+      background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.15);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .quest-card.tracked { border-color: #fde047; background: rgba(253, 224, 71, 0.1); }
+    .quest-card.done { border-color: #34d399; opacity: 0.85; }
+    .qc-left { display: flex; align-items: flex-start; gap: 10px; flex: 1; }
+    .qc-title { font-family: 'Fredoka', sans-serif; font-size: 1rem; color: #f8fafc; }
+    .qc-desc { font-size: 0.8rem; color: #cbd5e1; margin: 2px 0 4px; }
+    .qc-meta { font-size: 0.74rem; color: #fde047; font-weight: 800; }
+
+    /* Mapa y Guardarropa */
+    #fullmap-canvas {
+      width: 100%; height: 320px; border-radius: 14px;
+      background: rgba(7, 13, 26, 0.92); border: 1.5px solid rgba(255,255,255,0.18);
+      margin: 10px 0; cursor: pointer;
+    }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+
+    .outfit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0 16px; text-align: left; }
+    .outfit-card {
+      padding: 12px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06); cursor: pointer; transition: all 0.2s;
+    }
+    .outfit-card.active { border-color: #fde047; background: rgba(253, 224, 71, 0.14); }
+    .outfit-card.locked { opacity: 0.45; cursor: not-allowed; }
+    .swatch-row { display: flex; gap: 6px; margin-bottom: 6px; }
+    .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; }
+
+    /* Diálogo NPC */
+    #npc-modal .card { width: min(560px, 94vw); text-align: left; }
+    .npc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .npc-name { font-family: 'Fredoka', sans-serif; font-size: 1.25rem; color: #38bdf8; }
+    .npc-text { font-size: 0.92rem; line-height: 1.5; color: #e2e8f0; margin-bottom: 16px; }
+
+    .hidden { display: none !important; }
+    @media (max-width: 760px) {
+      #quest-tracker { display: none; }
+      #minimap { width: 112px; height: 112px; }
+      .ability-slot { width: 60px; }
+      .ability-key { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <!-- Brújula RPG Superior -->
+    <div id="compass-wrap" class="glass">
+      <div id="compass-center-line"></div>
+      <div id="compass-track"></div>
+    </div>
+
+    <!-- Waypoint 3D proyectado en pantalla -->
+    <div id="waypoint-3d">
+      <div class="wp-badge" id="wp-badge">
+        <span class="svg-ico" id="wp-icon" style="width:15px;height:15px;"></span>
+        <span id="wp-text">Objetivo • 0 m</span>
+      </div>
+      <div class="wp-arrow" id="wp-arrow"></div>
+    </div>
+
+    <!-- Superior Izquierda: Región, Recursos y Rastreador de Misiones -->
+    <div id="top-left">
+      <div id="zone-badge" class="glass">
+        <div id="zone-dot"></div>
+        <div id="zone-name">Valle del Amanecer</div>
+      </div>
+      <div id="stats-row">
+        <div class="stat-pill glass">
+          <span class="svg-ico" id="ico-stat-key" style="width:16px;height:16px;"></span>
+          <span id="keys-count">0</span>/5
+          <div class="key-dots">
+            <div class="key-dot ruby" id="kd-ruby" title="Llave Rubí"></div>
+            <div class="key-dot sapphire" id="kd-sapphire" title="Llave Zafiro"></div>
+            <div class="key-dot amber" id="kd-amber" title="Llave Ámbar"></div>
+            <div class="key-dot emerald" id="kd-emerald" title="Llave Esmeralda"></div>
+            <div class="key-dot amethyst" id="kd-amethyst" title="Llave Amatista"></div>
+          </div>
+        </div>
+        <div class="stat-pill glass">
+          <span class="svg-ico" id="ico-stat-star" style="width:16px;height:16px;"></span>
+          <span id="gems-count">0</span>/30
+        </div>
+        <div class="stat-pill glass">
+          <span class="svg-ico" id="ico-stat-relic" style="width:16px;height:16px;"></span>
+          <span id="relics-count">0</span>/8
+        </div>
+      </div>
+
+      <div id="quest-tracker" class="glass">
+        <div class="qt-header" id="qt-toggle">
+          <span style="display:flex;align-items:center;gap:6px;">
+            <span class="svg-ico" id="ico-qt-head" style="width:16px;height:16px;"></span>
+            Misiones Activas
+          </span>
+          <span id="qt-arrow">▾</span>
+        </div>
+        <div id="qt-body"></div>
+      </div>
+    </div>
+
+    <!-- Superior Derecha: Minimapa y Botones con Iconos SVG -->
+    <div id="top-right">
+      <div id="minimap-wrap" class="glass">
+        <canvas id="minimap" width="152" height="152"></canvas>
+      </div>
+      <div class="hud-actions">
+        <button class="mini-btn" id="btn-journal"><span class="svg-ico" id="ico-btn-j" style="width:15px;height:15px;"></span>Diario (J)</button>
+        <button class="mini-btn" id="btn-map"><span class="svg-ico" id="ico-btn-m" style="width:15px;height:15px;"></span>Mapa (M)</button>
+        <button class="mini-btn" id="btn-wardrobe"><span class="svg-ico" id="ico-btn-v" style="width:15px;height:15px;"></span>Atuendos (V)</button>
+        <button class="mini-btn" id="btn-help"><span class="svg-ico" id="ico-btn-h" style="width:15px;height:15px;"></span>Guía (H)</button>
+        <button class="mini-btn" id="btn-respawn"><span class="svg-ico" id="ico-btn-r" style="width:15px;height:15px;"></span>(R)</button>
+        <button class="mini-btn" id="btn-mute"><span class="svg-ico" id="ico-btn-s" style="width:15px;height:15px;"></span></button>
+      </div>
+    </div>
+
+    <!-- Banners Contextuales -->
+    <div id="trial-banner" class="glass"></div>
+    <div id="context-prompt" class="glass"></div>
+    <div id="pointer-hint" class="glass">Clic en pantalla para cámara con ratón (o arrastra / usa Flechas) • Rueda: Zoom</div>
+
+    <!-- Toast AAA -->
+    <div id="toast" class="glass">
+      <div class="svg-ico" id="toast-icon" style="width:30px;height:30px;"></div>
+      <div>
+        <div id="toast-title">Título</div>
+        <div id="toast-sub">Subtítulo</div>
+      </div>
+    </div>
+
+    <!-- Barra Inferior de 6 Habilidades -->
+    <div id="abilities-bar" class="glass">
+      <div class="ability-slot" id="ab-double">
+        <div class="svg-ico" id="ico-ab-double" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Doble Salto</div>
+        <div class="ability-key">Espacio ×2</div>
+        <div class="ability-tooltip"><b>Doble Salto</b><br>Pulsa Espacio de nuevo en el aire para realizar un segundo impulso ascendente.</div>
+      </div>
+      <div class="ability-slot" id="ab-dash">
+        <div class="svg-ico" id="ico-ab-dash" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Dash Aéreo</div>
+        <div class="ability-key">Shift</div>
+        <div id="dash-cd-bar"></div>
+        <div class="ability-tooltip"><b>Dash Aéreo</b><br>Pulsa Shift para impulsarte horizontalmente y cruzar abismos largos.</div>
+      </div>
+      <div class="ability-slot" id="ab-wall">
+        <div class="svg-ico" id="ico-ab-wall" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Salto Pared</div>
+        <div class="ability-key">Pared+Esp.</div>
+        <div class="ability-tooltip"><b>Salto en Paredes</b><br>Deslízate sobre muros turquesa escalables y pulsa Espacio para rebotar hacia arriba.</div>
+      </div>
+      <div class="ability-slot" id="ab-slam">
+        <div class="svg-ico" id="ico-ab-slam" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Golpe Sísmico</div>
+        <div class="ability-key">C / Ctrl Aire</div>
+        <div class="ability-tooltip"><b>Golpe Sísmico</b><br>Pulsa C o Ctrl en el aire para caer con fuerza, romper suelos agrietados y activar placas pesadas.</div>
+      </div>
+      <div class="ability-slot" id="ab-glide">
+        <div class="svg-ico" id="ico-ab-glide" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Alas Viento</div>
+        <div class="ability-key">Mant. Espacio</div>
+        <div class="ability-tooltip"><b>Alas del Viento</b><br>Mantén pulsado Espacio en el aire para planear suavemente y elevararte en corrientes térmicas.</div>
+      </div>
+      <div class="ability-slot" id="ab-grapple">
+        <div class="svg-ico" id="ico-ab-grapple" style="width:24px;height:24px;"></div>
+        <div class="ability-title">Gancho Luz</div>
+        <div class="ability-key">E / Clic Der.</div>
+        <div class="ability-tooltip"><b>Gancho de Luz</b><br>Pulsa E o Clic Derecho cerca de un Orbe Dorado para lanzarte hacia él con un haz luminoso.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Inicio -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="card">
+      <h1 class="game-title">HORIZONTE VIVO: EDICIÓN DEFINITIVA</h1>
+      <p class="subtitle">Metroidvania 3D con 10 regiones interconectadas, sistema de iconos vectoriales reales, brújula RPG, 7 pasos de misión principal y 7 misiones secundarias con NPCs.</p>
+      <div class="controls-grid">
+        <div class="ctrl-item"><b>WASD</b>Mover al explorador</div>
+        <div class="ctrl-item"><b>Ratón / Flechas / Rueda</b>Girar cámara y Zoom</div>
+        <div class="ctrl-item"><b>Espacio</b>Saltar / Doble Salto / Mantener Planear</div>
+        <div class="ctrl-item"><b>Shift / C (aire) / E</b>Dash / Golpe Sísmico / Gancho</div>
+        <div class="ctrl-item"><b>F</b>Hablar con Espíritus Guía (NPCs)</div>
+        <div class="ctrl-item"><b>J / M / V / H / R</b>Diario / Mapa / Atuendos / Guía / Respawn</div>
+      </div>
+      <div>
+        <button class="primary-btn" id="btn-play">¡Comenzar Aventura!</button>
+        <button class="danger-btn" id="btn-reset-start">Reiniciar Partida</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diario de Misiones (J) -->
+  <div id="journal-modal" class="overlay-screen hidden">
+    <div class="card">
+      <h2 class="game-title" style="font-size:1.85rem;">Diario de Misiones</h2>
+      <p class="subtitle" style="margin-bottom:8px;">Selecciona cualquier misión para fijar tu brújula superior y el marcador 3D hacia su objetivo.</p>
+      <div class="tabs-row">
+        <button class="tab-btn active" data-tab="main">Principales</button>
+        <button class="tab-btn" data-tab="side">Secundarias</button>
+        <button class="tab-btn" data-tab="done">Completadas</button>
+      </div>
+      <div class="quest-list" id="journal-list"></div>
+      <button class="primary-btn" id="btn-close-journal">Volver al Mundo</button>
+    </div>
+  </div>
+
+  <!-- Mapa Interactivo + Viaje Rápido (M) -->
+  <div id="map-modal" class="overlay-screen hidden">
+    <div class="card">
+      <h2 class="game-title" style="font-size:1.85rem;">Mapa de Horizonte Vivo & Viaje Rápido</h2>
+      <p class="subtitle" style="margin-bottom:6px;">Haz clic en cualquier <b>Altar de Viaje Rápido descubierto</b> para teletransportarte al instante.</p>
+      <canvas id="fullmap-canvas" width="780" height="320"></canvas>
+      <div class="legend-row" id="map-legend"></div>
+      <div>
+        <button class="primary-btn" id="btn-close-map">Continuar Explorando</button>
+        <button class="danger-btn" id="btn-reset-map">Reiniciar Partida</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guardarropa de Atuendos (V) -->
+  <div id="wardrobe-modal" class="overlay-screen hidden">
+    <div class="card">
+      <h2 class="game-title" style="font-size:1.85rem;">Guardarropa del Explorador</h2>
+      <p class="subtitle" style="margin-bottom:8px;">Desbloquea atuendos completando misiones secundarias o reuniendo Fragmentos de Estrella.</p>
+      <div class="outfit-grid" id="outfit-grid"></div>
+      <button class="primary-btn" id="btn-close-wardrobe">Cerrar Guardarropa</button>
+    </div>
+  </div>
+
+  <!-- Guía Rápida de Controles (H) -->
+  <div id="help-modal" class="overlay-screen hidden">
+    <div class="card">
+      <h2 class="game-title" style="font-size:1.8rem;">Guía Rápida de Controles</h2>
+      <div class="controls-grid" style="margin-top:12px;">
+        <div class="ctrl-item"><b>Movimiento</b>W A S D</div>
+        <div class="ctrl-item"><b>Cámara y Zoom</b>Arrastrar Ratón / Clic / Flechas / Rueda</div>
+        <div class="ctrl-item"><b>Saltar y Doble Salto</b>Espacio (×2 en el aire)</div>
+        <div class="ctrl-item"><b>Dash Aéreo</b>Shift</div>
+        <div class="ctrl-item"><b>Salto en Paredes</b>Tocar muro turquesa + Espacio</div>
+        <div class="ctrl-item"><b>Golpe Sísmico</b>C o Ctrl en el aire (rompe suelos agrietados)</div>
+        <div class="ctrl-item"><b>Alas del Viento</b>Mantener Espacio en el aire / Corrientes térmicas</div>
+        <div class="ctrl-item"><b>Gancho de Luz</b>E o Clic Derecho cerca de un Orbe Dorado</div>
+        <div class="ctrl-item"><b>Hablar con NPCs</b>F cerca de un Espíritu Guía</div>
+        <div class="ctrl-item"><b>Menús</b>J: Misiones • M: Mapa • V: Atuendos • R: Checkpoint</div>
+      </div>
+      <button class="primary-btn" id="btn-close-help">¡Entendido!</button>
+    </div>
+  </div>
+
+  <!-- Modal de Diálogo NPC (F) -->
+  <div id="npc-modal" class="overlay-screen hidden">
+    <div class="card">
+      <div class="npc-head">
+        <span class="svg-ico" id="npc-modal-icon" style="width:28px;height:28px;"></span>
+        <div class="npc-name" id="npc-modal-name">Espíritu Guía</div>
+      </div>
+      <div class="npc-text" id="npc-modal-text"></div>
+      <div style="text-align:right;">
+        <button class="primary-btn" id="btn-npc-accept">Aceptar / Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Victoria -->
+  <div id="victory-screen" class="overlay-screen hidden">
+    <div class="card">
+      <h1 class="game-title">¡CORAZÓN DEL HORIZONTE!</h1>
+      <p class="subtitle">Has completado las 10 regiones, dominado las 6 reliquias del viento y restaurado el Horizonte Vivo.</p>
+      <div class="controls-grid" id="victory-stats"></div>
+      <div>
+        <button class="primary-btn" id="btn-continue">Seguir Explorando (100%)</button>
+        <button class="secondary-btn" id="btn-restart">Nueva Partida</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BIBLIOTECA CENTRALIZADA DE ICONOS VECTORIALES REALES (SVG + CANVAS2D)
+    // =========================================================================
+    const ICON_PATHS = {
+      doubleJump: `<path d="M12 19V5M6 11l6-6 6 6M6 17l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      dash: `<path d="M3 12h11M14 7l7 5-7 5M5 7h6M5 17h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      wallJump: `<path d="M5 3v18M19 6l-6 5 6 5M13 11H8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      slam: `<path d="M12 3v12M7 10l5 5 5-5M4 19h16M7 22h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      glide: `<path d="M12 12C9 6 4 5 2 6c1 5 4 8 10 9 6-1 9-4 10-9-2-1-7 0-10 6z" stroke="currentColor" stroke-width="2.2" fill="currentColor" fill-opacity="0.28"/>`,
+      grapple: `<circle cx="17" cy="7" r="3.5" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M14.5 9.5L4 20M4 14v6h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      key: `<circle cx="8" cy="12" r="4" stroke="currentColor" stroke-width="2.3" fill="currentColor" fill-opacity="0.25"/><path d="M12 12h9M17 12v3M20 12v4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>`,
+      star: `<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7L12 2z" stroke="currentColor" stroke-width="1.8" fill="currentColor" fill-opacity="0.35"/>`,
+      relic: `<path d="M6 3h10l3 3v15H6V3zM9 9h7M9 13h7M9 17h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>`,
+      altar: `<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.2" fill="currentColor" fill-opacity="0.18"/><path d="M12 6l2.2 6-2.2 6-2.2-6L12 6z" fill="currentColor"/>`,
+      trial: `<circle cx="12" cy="13" r="7" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M12 9v4l3 2M9 3h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`,
+      mainQuest: `<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z" stroke="currentColor" stroke-width="1.8" fill="currentColor" fill-opacity="0.4"/>`,
+      sideQuest: `<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.2" fill="currentColor" fill-opacity="0.2"/><path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>`,
+      npc: `<path d="M4 5h16v11H8l-4 4V5z" stroke="currentColor" stroke-width="2.2" fill="currentColor" fill-opacity="0.22"/><circle cx="9" cy="10.5" r="1.2" fill="currentColor"/><circle cx="15" cy="10.5" r="1.2" fill="currentColor"/>`,
+      lock: `<rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2.2" fill="currentColor" fill-opacity="0.25"/><path d="M8 11V7a4 4 0 018 0v4" stroke="currentColor" stroke-width="2.2" fill="none"/>`,
+      check: `<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      journal: `<path d="M5 4h11a3 3 0 013 3v13H7a2 2 0 01-2-2V4zM9 9h6M9 13h6" stroke="currentColor" stroke-width="2.1" fill="none"/>`,
+      map: `<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14" stroke="currentColor" stroke-width="2" fill="none"/>`,
+      wardrobe: `<path d="M12 5a2 2 0 100-4 2 2 0 000 4zm0 0l7 5v9H5v-9l7-5z" stroke="currentColor" stroke-width="2" fill="none"/>`,
+      help: `<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M9.5 9a2.5 2.5 0 014.8.8c0 1.8-2.3 2.2-2.3 3.7M12 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`,
+      respawn: `<path d="M4 12a8 8 0 102.3-5.6L4 9M4 4v5h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+      soundOn: `<path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none"/>`,
+      soundOff: `<path d="M4 9v6h4l5 4V5L8 9H4zM16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none"/>`
+    };
+
+    function getSvg(name, color = '#ffffff') {
+      const p = ICON_PATHS[name] || ICON_PATHS.star;
+      return `<svg viewBox="0 0 24 24" style="color:${color}">${p}</svg>`;
+    }
+
+    // Genera un cartel/holograma 3D de alta resolución con icono vectorial real
+    function makeSignTexture(iconName, label, accentHex, status = 'locked') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 180;
+      const ctx = c.getContext('2d');
+
+      const bg = status === 'unlocked' ? 'rgba(6, 78, 59, 0.9)' : status === 'npc' ? 'rgba(12, 74, 110, 0.92)' : 'rgba(15, 23, 42, 0.92)';
+      const border = status === 'unlocked' ? '#34d399' : accentHex;
+
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.roundRect(12, 12, 488, 156, 28); ctx.fill();
+      ctx.lineWidth = 7; ctx.strokeStyle = border; ctx.stroke();
+
+      // Círculo del icono
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath(); ctx.arc(82, 90, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = border; ctx.stroke();
+
+      // Dibujo vectorial nítido del icono dentro del círculo
+      ctx.save();
+      ctx.translate(82, 90);
+      ctx.strokeStyle = border; ctx.fillStyle = border; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (iconName === 'doubleJump') {
+        ctx.beginPath(); ctx.moveTo(0, 22); ctx.lineTo(0, -22); ctx.moveTo(-16, -6); ctx.lineTo(0, -22); ctx.lineTo(16, -6);
+        ctx.moveTo(-16, 12); ctx.lineTo(0, -4); ctx.lineTo(16, 12); ctx.stroke();
+      } else if (iconName === 'dash') {
+        ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(22, 0); ctx.moveTo(8, -16); ctx.lineTo(24, 0); ctx.lineTo(8, 16);
+        ctx.moveTo(-22, -14); ctx.lineTo(-4, -14); ctx.moveTo(-22, 14); ctx.lineTo(-4, 14); ctx.stroke();
+      } else if (iconName === 'wallJump') {
+        ctx.beginPath(); ctx.moveTo(-18, -24); ctx.lineTo(-18, 24); ctx.moveTo(20, -14); ctx.lineTo(-4, 0); ctx.lineTo(20, 14); ctx.stroke();
+      } else if (iconName === 'slam') {
+        ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(0, 10); ctx.moveTo(-14, -4); ctx.lineTo(0, 10); ctx.lineTo(14, -4);
+        ctx.moveTo(-22, 20); ctx.lineTo(22, 20); ctx.stroke();
+      } else if (iconName === 'glide') {
+        ctx.beginPath(); ctx.moveTo(0, 4); ctx.quadraticCurveTo(-22, -20, -28, -4); ctx.quadraticCurveTo(-16, 16, 0, 14);
+        ctx.quadraticCurveTo(16, 16, 28, -4); ctx.quadraticCurveTo(22, -20, 0, 4); ctx.stroke();
+      } else if (iconName === 'grapple') {
+        ctx.beginPath(); ctx.arc(12, -12, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(-20, 20); ctx.moveTo(-20, 4); ctx.lineTo(-20, 20); ctx.lineTo(-4, 20); ctx.stroke();
+      } else if (iconName === 'key') {
+        ctx.beginPath(); ctx.arc(-12, 0, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(24, 0); ctx.moveTo(14, 0); ctx.lineTo(14, 10); ctx.moveTo(22, 0); ctx.lineTo(22, 12); ctx.stroke();
+      } else if (iconName === 'npc') {
+        ctx.font = 'bold 54px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('!', 0, 4);
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Texto
+      ctx.fillStyle = status === 'unlocked' ? '#a7f3d0' : '#f8fafc';
+      ctx.font = 'bold 28px Fredoka, sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, 146, 74);
+
+      ctx.fillStyle = status === 'unlocked' ? '#34d399' : '#cbd5e1';
+      ctx.font = 'bold 21px Nunito, sans-serif';
+      const sub = status === 'unlocked' ? '✓ Desbloqueado — ¡Puedes avanzar!' : status === 'npc' ? 'Pulsa [F] para hablar' : '🔒 Bloqueado';
+      ctx.fillText(sub, 146, 118);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // Inyectar iconos SVG en el HUD estático
+    function initStaticIcons() {
+      document.getElementById('ico-stat-key').innerHTML = getSvg('key', '#fde047');
+      document.getElementById('ico-stat-star').innerHTML = getSvg('star', '#fde047');
+      document.getElementById('ico-stat-relic').innerHTML = getSvg('relic', '#f0abfc');
+      document.getElementById('ico-qt-head').innerHTML = getSvg('mainQuest', '#fde047');
+      document.getElementById('ico-btn-j').innerHTML = getSvg('journal', '#fde047');
+      document.getElementById('ico-btn-m').innerHTML = getSvg('map', '#38bdf8');
+      document.getElementById('ico-btn-v').innerHTML = getSvg('wardrobe', '#f472b6');
+      document.getElementById('ico-btn-h').innerHTML = getSvg('help', '#cbd5e1');
+      document.getElementById('ico-btn-r').innerHTML = getSvg('respawn', '#34d399');
+      document.getElementById('ico-btn-s').innerHTML = getSvg('soundOn', '#f8fafc');
+      document.getElementById('ico-ab-double').innerHTML = getSvg('doubleJump', '#38bdf8');
+      document.getElementById('ico-ab-dash').innerHTML = getSvg('dash', '#fb923c');
+      document.getElementById('ico-ab-wall').innerHTML = getSvg('wallJump', '#c084fc');
+      document.getElementById('ico-ab-slam').innerHTML = getSvg('slam', '#fb7185');
+      document.getElementById('ico-ab-glide').innerHTML = getSvg('glide', '#2dd4bf');
+      document.getElementById('ico-ab-grapple').innerHTML = getSvg('grapple', '#fde047');
+
+      document.getElementById('map-legend').innerHTML = `
+        <span class="legend-item"><span class="svg-ico" style="width:14px;height:14px;">${getSvg('altar','#fde047')}</span>Altar Viaje Rápido (Clic)</span>
+        <span class="legend-item"><span class="svg-ico" style="width:14px;height:14px;">${getSvg('mainQuest','#fde047')}</span>Objetivo Misión</span>
+        <span class="legend-item"><span class="svg-ico" style="width:14px;height:14px;">${getSvg('npc','#38bdf8')}</span>Espíritu Guía (NPC)</span>
+        <span class="legend-item"><span class="svg-ico" style="width:14px;height:14px;">${getSvg('lock','#f43f5e')}</span>Bifurcación Habilidad</span>
+      `;
+    }
+
+    // =========================================================================
+    // 2. AUDIO PROCEDURAL (WEB AUDIO API)
+    // =========================================================================
+    class SoundEngine {
+      constructor() { this.ctx = null; this.muted = false; this.ambientStarted = false; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        if (!this.ambientStarted && this.ctx) {
+          this.ambientStarted = true;
+          const notes = [261.6, 329.6, 392.0, 493.9, 523.2, 587.3];
+          setInterval(() => {
+            if (this.muted || !this.ctx || !game.started || game.paused) return;
+            const n = notes[Math.floor(Math.random() * notes.length)];
+            this.playTone(n, n * 1.004, 2.0, 'sine', 0.018);
+          }, 3000);
+        }
+      }
+      playTone(f1, f2, dur, type = 'sine', vol = 0.11, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(f1, t);
+        if (f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+        g.gain.setValueAtTime(0.0008, t); g.gain.linearRampToValueAtTime(vol, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.03);
+      }
+      step() { this.playTone(135 + Math.random() * 25, 85, 0.04, 'triangle', 0.028); }
+      jump() { this.playTone(270, 540, 0.14, 'triangle', 0.11); }
+      doubleJump() { this.playTone(430, 820, 0.16, 'sine', 0.11); this.playTone(650, 1040, 0.14, 'triangle', 0.08, 0.04); }
+      wallJump() { this.playTone(360, 720, 0.14, 'triangle', 0.11); }
+      dash() { this.playTone(620, 190, 0.22, 'sawtooth', 0.08); this.playTone(900, 320, 0.18, 'triangle', 0.08); }
+      slam() { this.playTone(170, 48, 0.3, 'sawtooth', 0.15); this.playTone(110, 38, 0.35, 'triangle', 0.13); }
+      grapple() { this.playTone(540, 1180, 0.16, 'sine', 0.11); }
+      bounce() { this.playTone(210, 860, 0.24, 'sine', 0.14); }
+      gem() { this.playTone(760, 1180, 0.11, 'sine', 0.1); this.playTone(1040, 1560, 0.14, 'triangle', 0.08, 0.05); }
+      ring() { this.playTone(660, 990, 0.12, 'sine', 0.1); }
+      checkpoint() { this.playTone(523, 659, 0.15, 'sine', 0.11); this.playTone(659, 784, 0.2, 'sine', 0.11, 0.08); }
+      switchOn(p = 440) { this.playTone(p, p * 1.4, 0.14, 'triangle', 0.11); }
+      unlock() { [523, 659, 784, 1046].forEach((f, i) => this.playTone(f, f * 1.02, 0.22, 'triangle', 0.12, i * 0.08)); }
+      hurt() { this.playTone(210, 85, 0.2, 'sawtooth', 0.1); }
+    }
+    const sfx = new SoundEngine();
+
+    // =========================================================================
+    // 3. FÍSICA CALIBRADA, ATUENDOS, MISIONES Y ESTADO + LOCALSTORAGE
+    // =========================================================================
+    const SAVE_KEY = 'horizonte_vivo_definitiva_v1';
+    const PHYS = {
+      GRAVITY: 28,
+      RUN_SPEED: 11.5,
+      JUMP_VEL: 13.5,
+      DOUBLE_JUMP_VEL: 12.8,
+      DASH_SPEED: 24,
+      DASH_DUR: 0.26,
+      DASH_CD: 1.0,
+      WALL_JUMP_Y: 13.5,
+      WALL_JUMP_X: 10.0,
+      COYOTE_TIME: 0.20,
+      JUMP_BUFFER: 0.18,
+      BOUNCE_VEL: 21.5,
+      GLIDE_FALL: -3.4,
+      THERMAL_LIFT: 12.2,
+      SLAM_VEL: -30,
+      GRAPPLE_RANGE: 27
+    };
+
+    const OUTFITS = [
+      { id: 'default', name: 'Explorador Celeste', desc: 'Atuendo inicial del Valle.', tunic: 0x0ea5e9, scarf: 0xf43f5e, wings: 0x38bdf8, unlockBy: 'Inicio' },
+      { id: 'solar', name: 'Explorador Solar', desc: 'Recompensa: Misión "Cartógrafo del Horizonte" (5 Altares).', tunic: 0xf59e0b, scarf: 0xfef08a, wings: 0xfbbf24, unlockBy: 'sq_altars' },
+      { id: 'estelar', name: 'Atuendo Estelar', desc: 'Recompensa: Misión "Cazador de Estrellas" (12 Estrellas).', tunic: 0x6366f1, scarf: 0xfde047, wings: 0x818cf8, unlockBy: 'sq_stars' },
+      { id: 'sabio', name: 'Sabio de Cristal', desc: 'Recompensa: Misión "Cronista del Viento" (4 Reliquias).', tunic: 0x8b5cf6, scarf: 0x38bdf8, wings: 0xc084fc, unlockBy: 'sq_relics' },
+      { id: 'relampago', name: 'Atuendo Relámpago', desc: 'Recompensa: Misión "Velocista de los Anillos" (3 Contrarrelojes).', tunic: 0xf97316, scarf: 0xffffff, wings: 0xfde047, unlockBy: 'sq_trials' },
+      { id: 'esmeralda', name: 'Guardián Esmeralda', desc: 'Recompensa: Misión "Eco de los Pilares" o "Rompedor de Secretos".', tunic: 0x10b981, scarf: 0x6ee7b7, wings: 0x34d399, unlockBy: 'sq_echo' }
+    ];
+
+    const game = {
+      started: false, paused: false, won: false,
+      time: 0, deaths: 0,
+      abilities: { doubleJump: false, dash: false, wallJump: false, slam: false, glide: false, grapple: false },
+      keys: { ruby: false, sapphire: false, amber: false, emerald: false, amethyst: false },
+      collectedIds: new Set(),
+      discoveredAltars: new Set(['Valle del Amanecer']),
+      unlockedTags: new Set(),
+      brokenCracked: new Set(),
+      completedTrials: new Set(),
+      acceptedSideQuests: new Set(),
+      completedSideQuests: new Set(),
+      unlockedOutfits: new Set(['default']),
+      echoSolved: false,
+      auroraPeakReached: false,
+      trackedQuestId: 'main',
+      gemsCollected: 0,
+      relicsCollected: 0,
+      outfitId: 'default',
+      checkpoint: new THREE.Vector3(0, 2.2, 4),
+      currentZone: 'Valle del Amanecer',
+      visitedZones: new Set(['Valle del Amanecer']),
+      portalOpened: false
+    };
+
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          time: game.time, deaths: game.deaths,
+          abilities: game.abilities, keys: game.keys,
+          collectedIds: [...game.collectedIds],
+          discoveredAltars: [...game.discoveredAltars],
+          unlockedTags: [...game.unlockedTags],
+          brokenCracked: [...game.brokenCracked],
+          completedTrials: [...game.completedTrials],
+          acceptedSideQuests: [...game.acceptedSideQuests],
+          completedSideQuests: [...game.completedSideQuests],
+          unlockedOutfits: [...game.unlockedOutfits],
+          echoSolved: game.echoSolved,
+          auroraPeakReached: game.auroraPeakReached,
+          trackedQuestId: game.trackedQuestId,
+          outfitId: game.outfitId,
+          checkpoint: [game.checkpoint.x, game.checkpoint.y, game.checkpoint.z],
+          visitedZones: [...game.visitedZones],
+          portalOpened: game.portalOpened
+        }));
+      } catch (e) {}
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        game.time = d.time || 0; game.deaths = d.deaths || 0;
+        Object.assign(game.abilities, d.abilities || {});
+        Object.assign(game.keys, d.keys || {});
+        game.collectedIds = new Set(d.collectedIds || []);
+        game.discoveredAltars = new Set(d.discoveredAltars || ['Valle del Amanecer']);
+        game.unlockedTags = new Set(d.unlockedTags || []);
+        game.brokenCracked = new Set(d.brokenCracked || []);
+        game.completedTrials = new Set(d.completedTrials || []);
+        game.acceptedSideQuests = new Set(d.acceptedSideQuests || []);
+        game.completedSideQuests = new Set(d.completedSideQuests || []);
+        game.unlockedOutfits = new Set(d.unlockedOutfits || ['default']);
+        game.echoSolved = !!d.echoSolved;
+        game.auroraPeakReached = !!d.auroraPeakReached;
+        game.trackedQuestId = d.trackedQuestId || 'main';
+        game.outfitId = d.outfitId || 'default';
+        if (d.checkpoint) game.checkpoint.set(d.checkpoint[0], d.checkpoint[1], d.checkpoint[2]);
+        game.visitedZones = new Set(d.visitedZones || ['Valle del Amanecer']);
+        game.portalOpened = !!d.portalOpened;
+      } catch (e) {}
+    }
+
+    function resetSave() {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      location.reload();
+    }
+    loadGame();
+
+    // =========================================================================
+    // 4. DEFINICIÓN DE MISIONES PRINCIPALES (7 PASOS) + 7 SECUNDARIAS
+    // =========================================================================
+    function getMainQuestStep() {
+      if (!game.abilities.doubleJump) return {
+        id: 'main', step: 1, title: '1. El Despertar del Alba',
+        desc: 'Explora el Bosque de los Vientos (Norte) y obtén las Alas del Céfiro (Doble Salto).',
+        icon: 'doubleJump', target: new THREE.Vector3(0, 11, -96), progress: '0/1'
+      };
+      if (!game.abilities.dash || !game.keys.ruby) return {
+        id: 'main', step: 2, title: '2. Ráfaga del Cañón',
+        desc: !game.abilities.dash ? 'Cruza al Cañón del Relámpago (Este) para conseguir el Dash Aéreo.' : 'Usa el Dash en la bifurcación Norte del Cañón para obtener la Llave Rubí.',
+        icon: !game.abilities.dash ? 'dash' : 'key',
+        target: !game.abilities.dash ? new THREE.Vector3(102, 7.5, 0) : new THREE.Vector3(102, 13.6, -30),
+        progress: `${(game.abilities.dash?1:0)+(game.keys.ruby?1:0)}/2`
+      };
+      if (!game.abilities.wallJump || !game.keys.sapphire) return {
+        id: 'main', step: 3, title: '3. Ascenso de Cristal',
+        desc: !game.abilities.wallJump ? 'Escala la Torre de Cristal (Oeste) para conseguir el Salto en Paredes.' : 'Sube por la chimenea turquesa hasta la cúspide para la Llave Zafiro.',
+        icon: !game.abilities.wallJump ? 'wallJump' : 'key',
+        target: !game.abilities.wallJump ? new THREE.Vector3(-56, 18.2, 6) : new THREE.Vector3(-56, 33.8, -16),
+        progress: `${(game.abilities.wallJump?1:0)+(game.keys.sapphire?1:0)}/2`
+      };
+      if (!game.abilities.slam || !game.keys.amber) return {
+        id: 'main', step: 4, title: '4. Fuerza de la Tierra',
+        desc: !game.abilities.slam ? 'Desciende a las Grutas de Ámbar (Suroeste) y consigue el Golpe Sísmico.' : 'Usa el Golpe Sísmico (C en el aire) en el suelo agrietado para la Llave Ámbar.',
+        icon: !game.abilities.slam ? 'slam' : 'key',
+        target: !game.abilities.slam ? new THREE.Vector3(-74, -1, 54) : new THREE.Vector3(-74, -8.4, 66),
+        progress: `${(game.abilities.slam?1:0)+(game.keys.amber?1:0)}/2`
+      };
+      if (!game.abilities.glide || !game.keys.emerald) return {
+        id: 'main', step: 5, title: '5. Vuelo sobre el Coral',
+        desc: !game.abilities.glide ? 'Explora la Bahía de Coral Flotante (Sureste) para obtener las Alas del Viento.' : 'Resuelve el Templo de los Ecos (Noroeste) para conseguir la Llave Esmeralda.',
+        icon: !game.abilities.glide ? 'glide' : 'key',
+        target: !game.abilities.glide ? new THREE.Vector3(98, 15.6, 89) : new THREE.Vector3(-74, 10.8, -90),
+        progress: `${(game.abilities.glide?1:0)+(game.keys.emerald?1:0)}/2`
+      };
+      if (!game.abilities.grapple || !game.keys.amethyst) return {
+        id: 'main', step: 6, title: '6. Lazo de Luz',
+        desc: !game.abilities.grapple ? 'Conquista las Ruinas del Reloj Solar (Sur) para obtener el Gancho de Luz.' : 'Sube por la corriente térmica del Cañón a los Jardines de la Aurora para la Llave Amatista.',
+        icon: !game.abilities.grapple ? 'grapple' : 'key',
+        target: !game.abilities.grapple ? new THREE.Vector3(0, 8.2, 108) : new THREE.Vector3(90, 42.8, -106),
+        progress: `${(game.abilities.grapple?1:0)+(game.keys.amethyst?1:0)}/2`
+      };
+      return {
+        id: 'main', step: 7, title: '7. La Cumbre Celestial',
+        desc: !game.portalOpened ? 'Regresa al Altar Central del Valle del Amanecer para abrir el Gran Portal de los 5 Sellos.' : 'Asciende el Santuario Celestial sobre el Valle hasta el Corazón del Horizonte.',
+        icon: 'mainQuest',
+        target: !game.portalOpened ? new THREE.Vector3(0, 2, 0) : new THREE.Vector3(0, 52.2, 0),
+        progress: game.portalOpened ? 'Portal Abierto' : '5/5 Llaves'
+      };
+    }
+
+    const SIDE_QUESTS = [
+      {
+        id: 'sq_altars', title: 'Cartógrafo del Horizonte', icon: 'altar', rewardText: 'Atuendo Explorador Solar + 3 Estrellas',
+        desc: 'Activa 5 Altares de Viaje Rápido en distintas regiones.',
+        target: new THREE.Vector3(46, 5, -4),
+        getProgress: () => [Math.min(5, game.discoveredAltars.size), 5],
+        onComplete: () => { game.unlockedOutfits.add('solar'); game.gemsCollected = Math.min(30, game.gemsCollected + 3); }
+      },
+      {
+        id: 'sq_stars', title: 'Cazador de Estrellas', icon: 'star', rewardText: 'Atuendo Estelar',
+        desc: 'Recoge 12 Fragmentos de Estrella repartidos por el mundo.',
+        target: new THREE.Vector3(24, 23, -94),
+        getProgress: () => [Math.min(12, game.gemsCollected), 12],
+        onComplete: () => { game.unlockedOutfits.add('estelar'); }
+      },
+      {
+        id: 'sq_relics', title: 'Cronista del Viento', icon: 'relic', rewardText: 'Atuendo Sabio de Cristal',
+        desc: 'Descubre 4 Reliquias de Crónicas antiguas.',
+        target: new THREE.Vector3(-7, 2, 0),
+        getProgress: () => [Math.min(4, game.relicsCollected), 4],
+        onComplete: () => { game.unlockedOutfits.add('sabio'); }
+      },
+      {
+        id: 'sq_trials', title: 'Velocista de los Anillos', icon: 'trial', rewardText: 'Atuendo Relámpago',
+        desc: 'Completa 3 Contrarrelojes de Anillos de Luz.',
+        target: new THREE.Vector3(-6, 1, -4),
+        getProgress: () => [Math.min(3, game.completedTrials.size), 3],
+        onComplete: () => { game.unlockedOutfits.add('relampago'); }
+      },
+      {
+        id: 'sq_cracked', title: 'Rompedor de Secretos', icon: 'slam', rewardText: 'Guardián Esmeralda',
+        desc: 'Usa el Golpe Sísmico para romper 3 suelos agrietados ocultos.',
+        target: new THREE.Vector3(8, 0, 0),
+        getProgress: () => [Math.min(3, game.brokenCracked.size), 3],
+        onComplete: () => { game.unlockedOutfits.add('esmeralda'); }
+      },
+      {
+        id: 'sq_echo', title: 'Eco de los Pilares', icon: 'key', rewardText: 'Guardián Esmeralda + 3 Estrellas',
+        desc: 'Resuelve el puzzle de secuencia de 4 cristales en el Templo de los Ecos.',
+        target: new THREE.Vector3(-74, 9, -70),
+        getProgress: () => [game.echoSolved ? 1 : 0, 1],
+        onComplete: () => { game.unlockedOutfits.add('esmeralda'); game.gemsCollected = Math.min(30, game.gemsCollected + 3); }
+      },
+      {
+        id: 'sq_aurora', title: 'Mirador de la Aurora', icon: 'glide', rewardText: 'Título "Maestro del Viento"',
+        desc: 'Alcanza la isla flotante secreta sobre los Jardines de la Aurora usando Planeador y Gancho.',
+        target: new THREE.Vector3(114, 48, -106),
+        getProgress: () => [game.auroraPeakReached ? 1 : 0, 1],
+        onComplete: () => { game.unlockedOutfits.add('estelar'); }
+      }
+    ];
+
+    function checkSideQuestsCompletion() {
+      let changed = false;
+      for (const sq of SIDE_QUESTS) {
+        if (game.completedSideQuests.has(sq.id)) continue;
+        const [cur, max] = sq.getProgress();
+        if (cur >= max) {
+          game.acceptedSideQuests.add(sq.id);
+          game.completedSideQuests.add(sq.id);
+          sq.onComplete();
+          sfx.unlock();
+          showToast(`¡Misión Completada: ${sq.title}!`, `Recompensa: ${sq.rewardText}`, sq.icon, '#34d399');
+          if (game.trackedQuestId === sq.id) game.trackedQuestId = 'main';
+          changed = true;
+        }
+      }
+      if (changed) { updateHUD(); saveGame(); }
+    }
+
+    function getTrackedQuestInfo() {
+      if (game.trackedQuestId === 'main') {
+        const m = getMainQuestStep();
+        return { isMain: true, title: m.title, icon: m.icon, target: m.target };
+      }
+      const sq = SIDE_QUESTS.find(q => q.id === game.trackedQuestId);
+      if (sq && !game.completedSideQuests.has(sq.id)) {
+        return { isMain: false, title: sq.title, icon: sq.icon, target: sq.target };
+      }
+      const m = getMainQuestStep();
+      return { isMain: true, title: m.title, icon: m.icon, target: m.target };
+    }
+
+    // =========================================================================
+    // 5. ESCENA THREE.JS, CIELO, MAR, NUBES Y PARTÍCULAS
+    // =========================================================================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xa5dcff, 0.0023);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 760);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x2563eb) },
+        midColor: { value: new THREE.Color(0x7dd3fc) },
+        bottomColor: { value: new THREE.Color(0xfef3c7) }
+      },
+      vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `
+        uniform vec3 topColor, midColor, bottomColor; varying vec3 vW;
+        void main(){
+          float h = normalize(vW).y;
+          vec3 c = mix(bottomColor, midColor, smoothstep(-0.12, 0.22, h));
+          c = mix(c, topColor, smoothstep(0.22, 0.82, h));
+          gl_FragColor = vec4(c, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(590, 26, 16), skyMat));
+
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0xfde68a, 0.92));
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048; sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 220;
+    const sd = 64;
+    sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
+    sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
+    sunLight.shadow.bias = -0.0007;
+    scene.add(sunLight); scene.add(sunLight.target);
+
+    const waterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1100, 1100),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.2, roughness: 0.2, transparent: true, opacity: 0.85 })
+    );
+    waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = -18;
+    scene.add(waterMesh);
+
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.82 });
+    const cloudGeo = new THREE.DodecahedronGeometry(1, 1);
+    for (let i = 0; i < 38; i++) {
+      const g = new THREE.Group();
+      const s = 3 + Math.random() * 4.5;
+      const b1 = new THREE.Mesh(cloudGeo, cloudMat); b1.scale.setScalar(s);
+      const b2 = new THREE.Mesh(cloudGeo, cloudMat); b2.scale.setScalar(s * 0.72); b2.position.set(s * 0.9, -s * 0.15, 0);
+      g.add(b1, b2);
+      g.position.set((Math.random() - 0.5) * 480, 62 + Math.random() * 28, (Math.random() - 0.5) * 480);
+      scene.add(g);
+      clouds.push({ g, speed: 0.5 + Math.random() * 1.0 });
+    }
+
+    const fxParticles = [];
+    const fxGeo = new THREE.SphereGeometry(0.16, 6, 6);
+    function spawnBurst(pos, color, count = 12, speed = 5.5) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+        m.position.copy(pos); scene.add(m);
+        fxParticles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * speed, Math.random() * speed * 0.95, (Math.random() - 0.5) * speed),
+          life: 0.5 + Math.random() * 0.3, maxLife: 0.8
+        });
+      }
+    }
+
+    const grappleLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: 0xfde047 })
+    );
+    grappleLine.visible = false; scene.add(grappleLine);
+
+    const shockwaveMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.3, 1.0, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    shockwaveMesh.rotation.x = -Math.PI / 2; scene.add(shockwaveMesh);
+    let shockwaveTimer = 0;
+
+    // =========================================================================
+    // 6. PERSONAJE 3D ARTICULADO + ALAS + SOMBRA DE ATERRIZAJE
+    // =========================================================================
+    const charMats = {
+      tunic: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45 }),
+      scarf: new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.48 }),
+      wings: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    };
+
+    function applyOutfit(id) {
+      const o = OUTFITS.find(x => x.id === id) || OUTFITS[0];
+      game.outfitId = o.id;
+      charMats.tunic.color.setHex(o.tunic);
+      charMats.scarf.color.setHex(o.scarf);
+      charMats.wings.color.setHex(o.wings);
+      charMats.wings.emissive.setHex(o.wings);
+      saveGame();
+    }
+
+    function createExplorer() {
+      const root = new THREE.Group(), bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+      const skin = new THREE.MeshStandardMaterial({ color: 0xf5c29b, roughness: 0.58 });
+      const hair = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.72 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32, metalness: 0.35 });
+      const pants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const boots = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 });
+      const packMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.62 });
+
+      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.28), pants);
+      pelvis.position.y = 0.86; pelvis.castShadow = true; bodyPivot.add(pelvis);
+
+      const torso = new THREE.Group(); torso.position.y = 0.98; bodyPivot.add(torso);
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 0.3), charMats.tunic);
+      chest.position.y = 0.28; chest.castShadow = true; torso.add(chest);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.32), gold); belt.position.y = 0.05; torso.add(belt);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.2), packMat); pack.position.set(0, 0.3, -0.23); pack.castShadow = true; torso.add(pack);
+
+      const wingsGroup = new THREE.Group(); wingsGroup.position.set(0, 0.44, -0.26);
+      const wg = new THREE.BoxGeometry(1.45, 0.06, 0.58);
+      const lw = new THREE.Mesh(wg, charMats.wings); lw.position.x = -0.82; lw.rotation.z = 0.14;
+      const rw = new THREE.Mesh(wg, charMats.wings); rw.position.x = 0.82; rw.rotation.z = -0.14;
+      wingsGroup.add(lw, rw); wingsGroup.visible = false; torso.add(wingsGroup);
+
+      const scarfNeck = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.06, 8, 16), charMats.scarf);
+      scarfNeck.rotation.x = Math.PI / 2; scarfNeck.position.y = 0.58; torso.add(scarfNeck);
+      const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.05), charMats.scarf);
+      scarfTail.position.set(0.04, 0.42, -0.35); scarfTail.rotation.x = 0.35; torso.add(scarfTail);
+
+      const headGroup = new THREE.Group(); headGroup.position.y = 0.62; torso.add(headGroup);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), skin); head.position.y = 0.18; head.castShadow = true; headGroup.add(head);
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hair); hairCap.position.set(0, 0.2, -0.02); headGroup.add(hairCap);
+      const headband = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 8, 16), gold); headband.rotation.x = Math.PI / 2; headband.position.y = 0.24; headGroup.add(headband);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat); lEye.position.set(-0.075, 0.19, 0.19);
+      const rEye = lEye.clone(); rEye.position.x = 0.075; headGroup.add(lEye, rEye);
+
+      function makeArm(side) {
+        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.34, 0.52, 0);
+        const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.32, 8), charMats.tunic); upper.position.y = -0.15; upper.castShadow = true; shoulder.add(upper);
+        const elbow = new THREE.Group(); elbow.position.y = -0.31; shoulder.add(elbow);
+        const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.052, 0.28, 8), skin); fore.position.y = -0.13; fore.castShadow = true; elbow.add(fore);
+        torso.add(shoulder); return { shoulder, elbow };
+      }
+      function makeLeg(side) {
+        const hip = new THREE.Group(); hip.position.set(side * 0.14, 0.82, 0);
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.42, 8), pants); thigh.position.y = -0.2; thigh.castShadow = true; hip.add(thigh);
+        const knee = new THREE.Group(); knee.position.y = -0.41; hip.add(knee);
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.065, 0.38, 8), pants); shin.position.y = -0.18; shin.castShadow = true; knee.add(shin);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.24), boots); boot.position.set(0, -0.36, 0.04); boot.castShadow = true; knee.add(boot);
+        bodyPivot.add(hip); return { hip, knee };
+      }
+      return { root, bodyPivot, torso, headGroup, scarfTail, wingsGroup, leftArm: makeArm(-1), rightArm: makeArm(1), leftLeg: makeLeg(-1), rightLeg: makeLeg(1) };
+    }
+
+    const charRig = createExplorer();
+    scene.add(charRig.root);
+    applyOutfit(game.outfitId);
+
+    const dropShadow = new THREE.Mesh(
+      new THREE.RingGeometry(0.12, 0.62, 24),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    dropShadow.rotation.x = -Math.PI / 2; scene.add(dropShadow);
+    const dropCenter = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 18),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    dropCenter.rotation.x = -Math.PI / 2; dropShadow.add(dropCenter);
+
+    // =========================================================================
+    // 7. CONSTRUCTORES DEL MUNDO + CARTELES 3D CON ICONOS REALES + NPCS
+    // =========================================================================
+    const platforms = [], hazards = [], pickups = [], checkpoints = [], switches = [];
+    const gates = {}, thermals = [], grappleOrbs = [], altars = [], trials = [];
+    const branchSigns = [], npcs = [];
+
+    function addPlatform(x, y, z, w, h, d, color, opts = {}) {
+      const mat = new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.52, metalness: opts.metalness ?? 0.08,
+        emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissiveIntensity ?? 0.25,
+        transparent: opts.transparent ?? false, opacity: opts.opacity ?? 1
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z); mesh.receiveShadow = true; mesh.castShadow = !opts.noCast;
+      scene.add(mesh);
+
+      if (opts.type === 'bounce') {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(w, d) * 0.35, 0.13, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ring.rotation.x = Math.PI / 2; ring.position.y = h / 2 + 0.06; mesh.add(ring);
+      } else if (opts.type === 'wallJump') {
+        mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h * 0.9, d + 0.08), new THREE.MeshBasicMaterial({ color: 0x67e8f9, wireframe: true })));
+      } else if (opts.type === 'cracked') {
+        mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, h + 0.06, d + 0.06), new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true })));
+      } else if (opts.type === 'boost') {
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.5, 4), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        arrow.rotation.x = Math.PI / 2; arrow.position.y = h / 2 + 0.14;
+        if (opts.boostDir) arrow.rotation.z = -Math.atan2(opts.boostDir.x, opts.boostDir.z);
+        mesh.add(arrow);
+      }
+
+      const isUnlocked = opts.groupTag && game.unlockedTags.has(opts.groupTag);
+      const isBroken = opts.crackedId && game.brokenCracked.has(opts.crackedId);
+      const active = isBroken ? false : (isUnlocked ? true : (opts.active !== undefined ? opts.active : true));
+
+      const p = {
+        mesh, type: opts.type || 'static', w, h, d,
+        basePos: new THREE.Vector3(x, y, z), prevPos: new THREE.Vector3(x, y, z),
+        moveOffset: opts.moveOffset || null, moveSpeed: opts.moveSpeed || 1.1, movePhase: opts.movePhase || 0,
+        spinSpeed: opts.spinSpeed || 0, boostDir: opts.boostDir || new THREE.Vector3(0, 0, 1), boostPower: opts.boostPower || 22,
+        active, fragileState: 'solid', fragileTimer: 0, blinkPeriod: opts.blinkPeriod || 0, blinkPhase: opts.blinkPhase || 0,
+        origColor: new THREE.Color(color), groupTag: opts.groupTag || null, crackedId: opts.crackedId || null
+      };
+      if (!p.active) mesh.visible = false;
+      platforms.push(p);
+      if (opts.gateId) gates[opts.gateId] = p;
+      return p;
+    }
+
+    function addBranchSign(x, y, z, reqType, label) {
+      const colors = { doubleJump: '#38bdf8', dash: '#fb923c', wallJump: '#c084fc', slam: '#fb7185', glide: '#2dd4bf', grapple: '#fde047', key: '#fde047' };
+      const col = colors[reqType] || '#fde047';
+      const unlocked = !!game.abilities[reqType];
+      const tex = makeSignTexture(reqType, label, col, unlocked ? 'unlocked' : 'locked');
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sprite.position.set(x, y + 2.8, z);
+      sprite.scale.set(5.2, 1.85, 1);
+      scene.add(sprite);
+      branchSigns.push({ sprite, x, z, reqType, label, col, unlocked });
+    }
+
+    function refreshBranchSigns() {
+      for (const b of branchSigns) {
+        const nowUnlocked = !!game.abilities[b.reqType];
+        if (nowUnlocked !== b.unlocked) {
+          b.unlocked = nowUnlocked;
+          b.sprite.material.map = makeSignTexture(b.reqType, b.label, b.col, nowUnlocked ? 'unlocked' : 'locked');
+          b.sprite.material.needsUpdate = true;
+        }
+      }
+    }
+
+    function addNPC(x, y, z, name, questId, dialogText) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const body = new THREE.Mesh(
+        new THREE.ConeGeometry(0.55, 1.5, 10),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, transparent: true, opacity: 0.9 })
+      );
+      body.position.y = 0.85;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x7dd3fc, emissiveIntensity: 0.6 }));
+      head.position.y = 1.85;
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 2.25;
+      g.add(body, head, halo);
+
+      const tex = makeSignTexture('npc', name, '#38bdf8', 'npc');
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.position.y = 3.4; sp.scale.set(4.6, 1.6, 1);
+      g.add(sp);
+      scene.add(g);
+      npcs.push({ pos: new THREE.Vector3(x, y + 1, z), name, questId, dialogText, group: g, halo });
+    }
+
+    function addThermal(x, y, z, radius = 3.2, height = 16) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.85, radius, height, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+      col.position.y = height / 2; g.add(col);
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.85, 0.08, 6, 18), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.65 }));
+        r.rotation.x = Math.PI / 2; r.position.y = (i / 3) * height; g.add(r);
+      }
+      scene.add(g);
+      thermals.push({ x, y, z, radius, height, group: g });
+    }
+
+    function addGrappleOrb(x, y, z) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 1), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.8 })));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.09, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      g.add(ring); scene.add(g);
+      grappleOrbs.push({ pos: new THREE.Vector3(x, y, z), group: g, ring });
+    }
+
+    function addAltar(x, y, z, regionName, color) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 0.35, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+      base.position.y = 0.18;
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6 }));
+      crystal.position.y = 2.0;
+      g.add(base, crystal); scene.add(g);
+      altars.push({ pos: new THREE.Vector3(x, y + 1.5, z), regionName, color, crystal, discovered: game.discoveredAltars.has(regionName) });
+    }
+
+    function addTree(x, y, z, leafColor = 0x22c55e, scale = 1) {
+      const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(scale);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
+      trunk.position.y = 1.25; trunk.castShadow = true;
+      const f1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.65 }));
+      f1.position.y = 3.2; f1.castShadow = true;
+      g.add(trunk, f1); scene.add(g);
+    }
+
+    function addSpikes(x, y, z, cx, cz, retract = true, phase = 0) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const bw = cx * 1.05, bd = cz * 1.05;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.24, bd), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      g.add(base);
+      const cones = new THREE.Group();
+      const cm = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.35 });
+      for (let ix = 0; ix < cx; ix++) for (let iz = 0; iz < cz; iz++) {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.92, 6), cm);
+        c.position.set((ix - (cx - 1) / 2) * 1.0, 0.54, (iz - (cz - 1) / 2) * 1.0);
+        cones.add(c);
+      }
+      g.add(cones); scene.add(g);
+      hazards.push({ kind: retract ? 'retract' : 'fixed', group: g, conesGroup: cones, baseMat: base.material, pos: new THREE.Vector3(x, y + 0.45, z), halfW: bw / 2 - 0.28, halfH: 0.42, halfD: bd / 2 - 0.28, phase, active: true });
+    }
+
+    function addSpinner(x, y, z, length = 6.5, speed = 1.3) {
+      const pivot = new THREE.Group(); pivot.position.set(x, y, z);
+      pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.75, 10), new THREE.MeshStandardMaterial({ color: 0x475569 })));
+      pivot.add(new THREE.Mesh(new THREE.BoxGeometry(length, 0.32, 0.32), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.45 })));
+      scene.add(pivot);
+      hazards.push({ kind: 'spinner', group: pivot, pos: new THREE.Vector3(x, y, z), length: length - 0.4, speed });
+    }
+
+    function addCheckpoint(x, y, z, label) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 })); base.position.y = 0.15;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x475569 })); pole.position.y = 1.0;
+      const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 });
+      const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), mat); lantern.position.y = 2.0;
+      g.add(base, pole, lantern); scene.add(g);
+      checkpoints.push({ pos: new THREE.Vector3(x, y + 1.5, z), lantern, mat, activated: false, label });
+    }
+
+    function addPickup(x, y, z, kind, id, color, title = '', desc = '', iconName = 'star') {
+      if (game.collectedIds.has(id)) {
+        if (kind === 'gem') game.gemsCollected++;
+        if (kind === 'relic') game.relicsCollected++;
+        return;
+      }
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      let m;
+      if (kind === 'gem') m = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.65 }));
+      else if (kind === 'relic') m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.16), new THREE.MeshStandardMaterial({ color: 0xf0abfc, emissive: 0xc026d3, emissiveIntensity: 0.6 }));
+      else if (kind === 'key') {
+        const km = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65, metalness: 0.5, roughness: 0.2 });
+        m = new THREE.Group();
+        m.add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.12, 10, 18), km));
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.74, 0.12), km); sh.position.y = -0.64; m.add(sh);
+      } else if (kind === 'crown') m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.8, 0.22, 52, 8), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.7, metalness: 0.6 }));
+      else m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7 }));
+      g.add(m); scene.add(g);
+      pickups.push({ group: g, pos: new THREE.Vector3(x, y, z), kind, id, color, title, desc, iconName, collected: false });
+    }
+
+    function addSwitch(x, y, z, puzzleGroup, color, opts = {}) {
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.3 });
+      const mesh = new THREE.Mesh(opts.crystal ? new THREE.OctahedronGeometry(0.65, 0) : new THREE.CylinderGeometry(1.15, 1.3, 0.26, 16), mat);
+      mesh.position.set(x, y + (opts.crystal ? 1.15 : 0.13), z); scene.add(mesh);
+      switches.push({
+        mesh, mat, pos: new THREE.Vector3(x, y + (opts.crystal ? 1.15 : 0.2), z),
+        puzzleGroup, order: opts.order || 0, duration: opts.duration || 0, heavy: !!opts.heavy,
+        active: false, timer: 0, baseColor: new THREE.Color(color), targetTag: opts.targetTag || null, message: opts.message || null, pitch: opts.pitch || 440
+      });
+    }
+
+    function addTrial(id, x, y, z, duration, ringCoords, rewardGemId) {
+      const done = game.completedTrials.has(id);
+      const plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.2, 1.35, 0.25, 16),
+        new THREE.MeshStandardMaterial({ color: done ? 0x34d399 : 0x38bdf8, emissive: done ? 0x10b981 : 0x0284c7, emissiveIntensity: 0.5 })
+      );
+      plate.position.set(x, y + 0.13, z); scene.add(plate);
+      const rings = ringCoords.map(rc => {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.15, 8, 22), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.7 }));
+        m.position.set(rc[0], rc[1], rc[2]); m.visible = false; scene.add(m);
+        return { mesh: m, pos: new THREE.Vector3(rc[0], rc[1], rc[2]), hit: false };
+      });
+      trials.push({ id, pos: new THREE.Vector3(x, y + 0.3, z), plate, duration, rings, rewardGemId, done });
+    }
+
+    // =========================================================================
+    // 8. CONSTRUCCIÓN DE LAS 10 REGIONES CONTINUAS + NPCS DE MISIONES
+    // =========================================================================
+    function buildWorld() {
+      // 1. VALLE DEL AMANECER (Hub Central)
+      addPlatform(0, -1, 0, 22, 2, 22, 0x34d399);
+      addCheckpoint(0, 0, 4, 'Valle del Amanecer — Plaza Central');
+      addAltar(0, 0, 0, 'Valle del Amanecer', 0x34d399);
+      addTree(-8, 0, -8, 0x10b981, 1.2); addTree(8, 0, -8, 0x22c55e, 1.1); addTree(-8, 0, 8, 0x22c55e, 1.0);
+      addPickup(7, 1.6, 7, 'gem', 'star_01', 0xfde047);
+      addPickup(-7, 1.6, 0, 'relic', 'relic_01', 0xf0abfc, 'Crónica I: El Alba', 'Los Antiguos tejieron el cielo con cinco llaves elementales.', 'relic');
+
+      // NPCs en el Hub (Misiones Secundarias)
+      addNPC(-5, 0, 6, 'Guía del Alba', 'sq_altars', '¡Bienvenido, explorador! Tu brújula superior señala siempre tu objetivo. Si activas 5 Altares de Viaje Rápido podrás teletransportarte desde el Mapa (M) y ganarás el Atuendo Explorador Solar.');
+      addNPC(5, 0, -6, 'Cronista Ael', 'sq_relics', 'Las 8 Reliquias de Crónicas guardan la memoria del Horizonte. Encuentra al menos 4 para desbloquear el Atuendo Sabio de Cristal.');
+
+      // Suelo agrietado 1 en el Hub (Golpe Sísmico)
+      addBranchSign(8, 0, 0, 'slam', 'Requiere: Golpe Sísmico');
+      addPlatform(8, -0.8, 0, 4.5, 0.6, 4.5, 0xd97706, { type: 'cracked', crackedId: 'hub_crack' });
+      addPlatform(8, -7, 0, 10, 1.4, 10, 0xf59e0b);
+      addPickup(8, -5.2, 0, 'gem', 'star_02', 0xfde047);
+      addPlatform(12, -6.5, 0, 3.5, 1.0, 3.5, 0x10b981, { type: 'bounce', emissive: 0x059669 });
+
+      addTrial('trial_1', -6, 0, -4, 18, [[-12, 2, -12], [-6, 2.5, -18], [4, 2.5, -18], [10, 2, -10]], 'star_t1');
+      addPlatform(-12, 0, -14, 5, 1, 5, 0x4ade80); addPlatform(0, 0.5, -18, 6, 1, 6, 0x4ade80); addPlatform(10, 0, -12, 5, 1, 5, 0x4ade80);
+
+      // 2. BOSQUE DE LOS VIENTOS (Norte -> Doble Salto)
+      addPlatform(0, 0, -28, 7, 1.4, 7, 0x2dd4bf);
+      addPlatform(0, 1, -39, 7, 1.4, 7, 0x5eead4, { type: 'moving', moveOffset: new THREE.Vector3(4, 0, 0), moveSpeed: 1.0 });
+      addPlatform(0, 2, -52, 12, 1.8, 12, 0x2dd4bf);
+      addCheckpoint(0, 2.9, -52, 'Bosque de los Vientos');
+      addAltar(-4, 2.9, -52, 'Bosque de los Vientos', 0x2dd4bf);
+      addNPC(4, 2.9, -50, 'Espíritu Estelar', 'sq_stars', 'Hay 30 Fragmentos de Estrella ocultos en rutas secundarias. Reúne 12 para obtener el Atuendo Estelar.');
+
+      addPlatform(0, 2.5, -64, 5, 1.2, 5, 0x10b981, { type: 'bounce', emissive: 0x059669 });
+      addPlatform(0, 8.5, -74, 8, 1.5, 8, 0x5eead4);
+      addPlatform(0, 8.5, -84, 5, 1.0, 5, 0xf59e0b, { type: 'fragile' });
+      addPlatform(0, 8.5, -94, 12, 1.8, 12, 0x2dd4bf);
+      addCheckpoint(0, 9.4, -94, 'Santuario del Céfiro');
+      addPickup(0, 11.0, -96, 'ability', 'doubleJump', 0x38bdf8, '¡Doble Salto Desbloqueado!', 'Pulsa Espacio dos veces para alcanzar plataformas altas.', 'doubleJump');
+      addPickup(4, 11.0, -92, 'gem', 'star_03', 0xfde047);
+
+      addBranchSign(6, 9.4, -94, 'glide', 'Requiere: Alas del Viento');
+      addThermal(14, 9, -94, 3.4, 16);
+      addPlatform(24, 21, -94, 9, 1.5, 9, 0x99f6e4);
+      addPickup(24, 23, -94, 'gem', 'star_04', 0xfde047);
+      addPickup(27, 23, -94, 'relic', 'relic_02', 0xf0abfc, 'Crónica II: El Viento', 'Quien escucha el viento descubre corrientes hacia la Aurora.', 'relic');
+
+      // 3. GRUTAS DE ÁMBAR (Suroeste -> Golpe Sísmico + Llave Ámbar)
+      addPlatform(-18, -1.5, 16, 7, 1.4, 7, 0xd97706);
+      addPlatform(-28, -3.0, 26, 8, 1.5, 8, 0xf59e0b);
+      addCheckpoint(-28, -2.25, 26, 'Entrada Grutas de Ámbar');
+      addAltar(-31, -2.25, 26, 'Grutas de Ámbar', 0xf59e0b);
+      addNPC(-25, -2.25, 28, 'Minero de Ámbar', 'sq_cracked', 'Cuando domines el Golpe Sísmico (C en el aire), rompe 3 suelos agrietados ocultos para desbloquear el atuendo Guardián Esmeralda.');
+
+      addPlatform(-40, -3.5, 34, 5, 1.0, 5, 0xf59e0b, { type: 'fragile' });
+      addPlatform(-50, -3.5, 42, 10, 1.5, 10, 0xd97706);
+      addSpinner(-50, -2.0, 42, 6.6, 1.25);
+      addCheckpoint(-50, -2.75, 46, 'Cámara de las Runas');
+
+      addSwitch(-54, -2.75, 40, 'amberRunes', 0xfbbf24, { duration: 16, targetTag: 'amberBridge', message: '¡Puente de Ámbar activado!' });
+      addSwitch(-46, -2.75, 40, 'amberRunes', 0xfbbf24, { duration: 16, targetTag: 'amberBridge', message: '¡Puente de Ámbar activado!' });
+      addSwitch(-50, -2.75, 37, 'amberRunes', 0xfbbf24, { duration: 16, targetTag: 'amberBridge', message: '¡Puente de Ámbar activado!' });
+      addPlatform(-62, -3.5, 48, 10, 1.2, 5, 0xfde047, { active: false, groupTag: 'amberBridge', emissive: 0xd97706 });
+
+      addPlatform(-74, -3.5, 54, 12, 1.8, 12, 0xf59e0b);
+      addCheckpoint(-74, -2.6, 54, 'Altar del Impacto');
+      addPickup(-74, -1.0, 54, 'ability', 'slam', 0xfb7185, '¡Golpe Sísmico Desbloqueado!', 'Pulsa C o Ctrl en el aire para romper suelos agrietados.', 'slam');
+      addPickup(-78, -1.0, 58, 'gem', 'star_05', 0xfde047);
+
+      // Suelo agrietado 2 -> Llave Ámbar
+      addBranchSign(-74, -2.6, 61, 'slam', 'Requiere: Golpe Sísmico');
+      addPlatform(-74, -3.2, 66, 6, 0.8, 6, 0xb45309, { type: 'cracked', crackedId: 'amber_crack' });
+      addPlatform(-74, -10.5, 66, 12, 1.6, 12, 0xfbbf24);
+      addPickup(-74, -8.4, 66, 'key', 'amber', 0xf59e0b, '¡Llave Ámbar Obtenida!', 'Llave Elemental para el Gran Portal del Valle.', 'key');
+      addPickup(-78, -8.5, 66, 'relic', 'relic_03', 0xf0abfc, 'Crónica III: La Tierra', 'Bajo la roca cálida late el pulso antiguo del valle.', 'relic');
+      addPlatform(-69, -10.0, 66, 4, 1.0, 4, 0x10b981, { type: 'bounce', emissive: 0x059669 });
+      addTrial('trial_2', -50, -2.75, 44, 18, [[-40, -1, 34], [-28, -0.5, 26], [-18, 1, 16]], 'star_t2');
+
+      // 4. CAÑÓN DEL RELÁMPAGO (Este -> Dash Aéreo + Llave Rubí)
+      addPlatform(22, 0.5, 0, 7, 1.4, 7, 0xfb923c);
+      addPlatform(34, 2.0, 0, 7, 1.4, 7, 0xf97316, { type: 'blink', blinkPeriod: 4.0, blinkPhase: 0 });
+      addPlatform(46, 3.0, 0, 12, 1.8, 12, 0xfb923c);
+      addCheckpoint(46, 3.9, 0, 'Entrada Cañón del Relámpago');
+      addAltar(46, 3.9, -4, 'Cañón del Relámpago', 0xf97316);
+      addNPC(42, 3.9, 4, 'Corredor Solar', 'sq_trials', '¿Te gusta la velocidad? Pisa las placas azules de Contrarreloj y completa 3 desafíos de Anillos de Luz para ganar el Atuendo Relámpago.');
+
+      addPlatform(59, 3.5, 0, 7, 1.4, 7, 0xfde047, { type: 'boost', boostDir: new THREE.Vector3(1, 0, 0), boostPower: 20 });
+      addPlatform(75, 4.0, 0, 10, 1.6, 10, 0xf97316);
+      addSpikes(75, 4.8, 0, 2, 2, true, 0.5);
+      addPlatform(88, 4.5, 0, 7, 1.4, 7, 0xfb7185, { type: 'blink', blinkPeriod: 4.0, blinkPhase: 1.5 });
+      addPlatform(102, 5.0, 0, 12, 1.8, 12, 0xfda4af);
+      addCheckpoint(102, 5.9, 4, 'Altar del Impulso Solar');
+      addPickup(102, 7.5, 0, 'ability', 'dash', 0xfb923c, '¡Dash Aéreo Desbloqueado!', 'Pulsa Shift para impulsarte horizontalmente.', 'dash');
+      addPickup(106, 7.5, -4, 'gem', 'star_06', 0xfde047);
+
+      // Suelo agrietado 3 en el Cañón
+      addPlatform(102, 5.2, 6, 4.2, 0.6, 4.2, 0xb45309, { type: 'cracked', crackedId: 'canyon_crack' });
+      addPlatform(102, -1.5, 6, 8, 1.4, 8, 0xfb923c);
+      addPickup(102, 0.5, 6, 'gem', 'star_25', 0xfde047);
+      addPlatform(105, -1.0, 6, 3.5, 1.0, 3.5, 0x10b981, { type: 'bounce', emissive: 0x059669 });
+
+      addBranchSign(102, 5.9, -5.5, 'dash', 'Requiere: Dash Aéreo');
+      addPlatform(102, 8.0, -17, 8, 1.5, 8, 0xfb7185);
+      addPlatform(102, 11.0, -30, 10, 1.6, 10, 0xff476f);
+      addCheckpoint(102, 11.8, -30, 'Cima Rubí');
+      addPickup(102, 13.6, -30, 'key', 'ruby', 0xff476f, '¡Llave Rubí Obtenida!', 'Llave Elemental para el Gran Portal del Valle.', 'key');
+      addPickup(98, 13.5, -30, 'gem', 'star_07', 0xfde047);
+      addPickup(106, 13.5, -30, 'relic', 'relic_04', 0xf0abfc, 'Crónica IV: El Rayo', 'El relámpago da impulso a quienes se atreven a saltar.', 'relic');
+      addTrial('trial_3', 46, 3.9, 4, 16, [[59, 6, 0], [75, 7, 0], [88, 7.5, 0], [102, 8, 0]], 'star_t3');
+
+      // 5. BAHÍA DE CORAL FLOTANTE (Sureste -> Alas del Viento)
+      addPlatform(46, 3.0, 16, 7, 1.4, 7, 0x22d3ee);
+      addPlatform(54, 2.5, 29, 10, 1.6, 10, 0x06b6d4);
+      addCheckpoint(54, 3.3, 29, 'Muelles de Coral');
+      addAltar(50, 3.3, 29, 'Bahía de Coral Flotante', 0x06b6d4);
+
+      addPlatform(66, 2.5, 40, 5, 1.2, 5, 0x10b981, { type: 'bounce', emissive: 0x059669 });
+      addPlatform(76, 8.5, 50, 9, 1.5, 9, 0x67e8f9);
+      addPlatform(88, 9.0, 60, 7, 1.4, 7, 0x22d3ee, { type: 'moving', moveOffset: new THREE.Vector3(0, 4.5, 0), moveSpeed: 1.0 });
+      addPlatform(98, 13.0, 72, 14, 1.8, 14, 0x06b6d4);
+      addCheckpoint(98, 13.9, 72, 'Atolón de Caracolas');
+      addPickup(103, 15.5, 76, 'gem', 'star_08', 0xfde047);
+
+      addSwitch(94, 13.9, 69, 'coralSeq', 0x38bdf8, { crystal: true, order: 1, pitch: 440 });
+      addSwitch(98, 13.9, 76, 'coralSeq', 0xe879f9, { crystal: true, order: 2, pitch: 554 });
+      addSwitch(102, 13.9, 69, 'coralSeq', 0xfbbf24, { crystal: true, order: 3, pitch: 659 });
+      addPlatform(98, 17.5, 80, 7, 5.5, 1, 0x22d3ee, { gateId: 'coralGate', transparent: true, opacity: 0.65, emissive: 0x0891b2 });
+
+      addPlatform(98, 13.5, 89, 10, 1.6, 10, 0x99f6e4);
+      addPickup(98, 15.6, 89, 'ability', 'glide', 0x2dd4bf, '¡Alas del Viento Desbloqueadas!', 'Mantén Espacio en el aire para planear y subir por corrientes térmicas.', 'glide');
+      addPickup(94, 15.5, 92, 'gem', 'star_09', 0xfde047);
+      addThermal(110, 13, 89, 3.5, 16);
+      addPlatform(110, 26, 75, 8, 1.4, 8, 0x67e8f9);
+      addPickup(110, 28, 75, 'gem', 'star_10', 0xfde047);
+
+      // 6. TORRE DE CRISTAL (Oeste -> Salto en Paredes + Llave Zafiro)
+      addPlatform(-24, 1.0, 0, 7, 1.4, 7, 0xa78bfa);
+      addPlatform(-38, 2.5, 0, 7, 1.4, 7, 0xc084fc);
+      addPlatform(-54, 4.0, 0, 12, 1.8, 12, 0xa78bfa);
+      addCheckpoint(-54, 4.9, 0, 'Base Torre de Cristal');
+      addAltar(-54, 4.9, 4, 'Torre de Cristal', 0xa78bfa);
+
+      addPlatform(-68, 6.5, -8, 7, 1.4, 7, 0x818cf8);
+      addPlatform(-78, 9.5, 2, 7, 1.4, 7, 0xc084fc, { type: 'blink', blinkPeriod: 4.2, blinkPhase: 0 });
+      addPlatform(-68, 12.5, 12, 8, 1.5, 8, 0xa78bfa);
+      addSpikes(-68, 13.25, 12, 2, 2, true, 0);
+      addPlatform(-56, 15.5, 6, 10, 1.6, 10, 0xc4b5fd);
+      addCheckpoint(-56, 16.3, 6, 'Terraza del Prisma');
+      addPickup(-56, 18.2, 6, 'ability', 'wallJump', 0xc084fc, '¡Salto en Paredes Desbloqueado!', 'Deslízate y salta entre muros turquesa.', 'wallJump');
+      addPickup(-52, 18.0, 9, 'gem', 'star_11', 0xfde047);
+
+      addBranchSign(-56, 16.3, -1, 'wallJump', 'Requiere: Salto en Paredes');
+      addPlatform(-59.1, 23.5, -7, 1.2, 15, 6, 0x06b6d4, { type: 'wallJump', emissive: 0x0891b2 });
+      addPlatform(-52.9, 23.5, -7, 1.2, 15, 6, 0x06b6d4, { type: 'wallJump', emissive: 0x0891b2 });
+      addPlatform(-56, 31.0, -16, 12, 1.8, 12, 0xddd6fe);
+      addCheckpoint(-56, 31.9, -16, 'Cúspide Torre de Cristal');
+      addPickup(-56, 33.8, -16, 'key', 'sapphire', 0x38bdf8, '¡Llave Zafiro Obtenida!', 'Llave Elemental para el Gran Portal del Valle.', 'key');
+      addPickup(-60, 33.8, -16, 'gem', 'star_12', 0xfde047);
+      addPickup(-52, 33.8, -16, 'relic', 'relic_05', 0xf0abfc, 'Crónica V: El Prisma', 'La torre refleja la luz de cinco mundos.', 'relic');
+      addTrial('trial_4', -54, 4.9, -4, 18, [[-68, 9, -8], [-78, 12, 2], [-68, 15, 12], [-56, 18, 6]], 'star_t4');
+
+      // 7. RUINAS DEL RELOJ SOLAR (Sur -> Gancho de Luz)
+      addPlatform(0, 0.5, 24, 7, 1.4, 7, 0xfbbf24);
+      addPlatform(0, 1.5, 38, 12, 1.8, 12, 0xf59e0b);
+      addCheckpoint(0, 2.4, 38, 'Pórtico del Reloj Solar');
+      addAltar(4, 2.4, 38, 'Ruinas del Reloj Solar', 0xfbbf24);
+
+      addPlatform(0, 2.5, 52, 9, 1.2, 9, 0xd97706, { type: 'gear', spinSpeed: 0.7 });
+      addPlatform(0, 3.5, 66, 9, 1.2, 9, 0xa855f7, { type: 'gear', spinSpeed: -0.8 });
+      addSpinner(0, 5.0, 66, 7.0, 1.2);
+      addPlatform(0, 4.5, 82, 14, 1.8, 14, 0xfbbf24);
+      addCheckpoint(0, 5.4, 82, 'Esfera del Reloj');
+      addPickup(-5, 7.0, 82, 'gem', 'star_13', 0xfde047);
+
+      addSwitch(0, 5.4, 77, 'sunClock', 0xfde047, { duration: 18, targetTag: 'clockBridge', message: '¡Puente Solar desplegado!' });
+      addSwitch(5, 5.4, 82, 'sunClock', 0xfde047, { duration: 18, targetTag: 'clockBridge', message: '¡Puente Solar desplegado!' });
+      addSwitch(0, 5.4, 87, 'sunClock', 0xfde047, { duration: 18, targetTag: 'clockBridge', message: '¡Puente Solar desplegado!' });
+      addPlatform(0, 5.0, 96, 6, 1.0, 10, 0xfde047, { active: false, groupTag: 'clockBridge', emissive: 0xf59e0b });
+
+      addPlatform(0, 5.5, 108, 12, 1.8, 12, 0xfef08a);
+      addCheckpoint(0, 6.4, 108, 'Altar del Gancho de Luz');
+      addPickup(0, 8.2, 108, 'ability', 'grapple', 0xfde047, '¡Gancho de Luz Desbloqueado!', 'Pulsa E o Clic Derecho cerca de un Orbe Dorado.', 'grapple');
+      addPickup(4, 8.0, 111, 'gem', 'star_14', 0xfde047);
+      addPickup(-4, 8.0, 111, 'relic', 'relic_06', 0xf0abfc, 'Crónica VI: El Tiempo', 'El reloj solar mide la distancia entre un sueño y su estrella.', 'relic');
+
+      addGrappleOrb(16, 11, 96);
+      addPlatform(22, 8.0, 84, 8, 1.4, 8, 0xfbbf24);
+      addPickup(22, 10.0, 84, 'gem', 'star_15', 0xfde047);
+      addTrial('trial_5', 0, 2.4, 42, 18, [[0, 5, 52], [0, 6, 66], [0, 7.5, 82]], 'star_t5');
+
+      // 8. TEMPLO DE LOS ECOS (Noroeste -> Llave Esmeralda)
+      addPlatform(-30, 3.0, -30, 8, 1.5, 8, 0x10b981);
+      addPlatform(-46, 5.0, -46, 12, 1.8, 12, 0x34d399);
+      addCheckpoint(-46, 5.9, -46, 'Atrio del Templo de los Ecos');
+      addAltar(-46, 5.9, -42, 'Templo de los Ecos', 0x10b981);
+      addNPC(-42, 5.9, -46, 'Guardián del Eco', 'sq_echo', 'Activa los 4 cristales del Templo en orden: Cian, Verde, Magenta y Dorado. Resolver el enigma te recompensará con 3 Estrellas y el atuendo Guardián Esmeralda.');
+
+      addPlatform(-60, 6.0, -58, 6, 1.0, 6, 0xf59e0b, { type: 'fragile' });
+      addPlatform(-74, 7.0, -70, 14, 1.8, 14, 0x10b981);
+      addCheckpoint(-74, 7.9, -70, 'Sala de los 4 Cristales');
+      addPickup(-79, 9.5, -70, 'gem', 'star_16', 0xfde047);
+
+      addSwitch(-78, 7.9, -66, 'echoSeq', 0x38bdf8, { crystal: true, order: 1, pitch: 440 });
+      addSwitch(-70, 7.9, -66, 'echoSeq', 0x34d399, { crystal: true, order: 2, pitch: 523 });
+      addSwitch(-78, 7.9, -74, 'echoSeq', 0xe879f9, { crystal: true, order: 3, pitch: 659 });
+      addSwitch(-70, 7.9, -74, 'echoSeq', 0xfbbf24, { crystal: true, order: 4, pitch: 784 });
+      addPlatform(-74, 11.5, -79, 7, 5.5, 1, 0x34d399, { gateId: 'echoGate', transparent: true, opacity: 0.65, emissive: 0x10b981 });
+
+      addPlatform(-74, 8.0, -90, 12, 1.8, 12, 0x6ee7b7);
+      addCheckpoint(-74, 8.9, -87, 'Santuario Esmeralda');
+      addPickup(-74, 10.8, -90, 'key', 'emerald', 0x34d399, '¡Llave Esmeralda Obtenida!', 'Llave Elemental para el Gran Portal del Valle.', 'key');
+      addPickup(-78, 10.5, -93, 'gem', 'star_17', 0xfde047);
+      addPickup(-70, 10.5, -93, 'relic', 'relic_07', 0xf0abfc, 'Crónica VII: Los Ecos', 'Cada nota cristalina despierta un puente olvidado.', 'relic');
+
+      addSwitch(-46, 5.9, -50, 'echoShortcut', 0xf59e0b, { heavy: true, targetTag: 'hubEchoBridge', message: '¡Atajo al Valle del Amanecer activado!' });
+      addPlatform(-18, 1.5, -18, 6, 1.0, 6, 0x34d399, { active: false, groupTag: 'hubEchoBridge', emissive: 0x10b981 });
+
+      // 9. JARDINES DE LA AURORA (Cielo Noreste -> Llave Amatista + Mirador Secreto)
+      addBranchSign(46, 3.9, -5.5, 'glide', 'Requiere: Alas del Viento');
+      addThermal(46, 4, -18, 3.8, 22);
+      addPlatform(46, 22.0, -34, 10, 1.6, 10, 0xf472b6);
+      addCheckpoint(46, 22.8, -34, 'Umbral de la Aurora');
+      addAltar(42, 22.8, -34, 'Jardines de la Aurora', 0xf472b6);
+      addNPC(49, 22.8, -32, 'Vigía de la Aurora', 'sq_aurora', 'Más allá del Trono de la Aurora flota el Mirador Secreto. Usa tus Alas del Viento y el Gancho de Luz para alcanzarlo.');
+      addPickup(50, 24.5, -34, 'gem', 'star_18', 0xfde047);
+
+      addGrappleOrb(58, 27, -48);
+      addPlatform(68, 24.5, -60, 10, 1.6, 10, 0xe879f9);
+      addPickup(68, 26.5, -60, 'gem', 'star_19', 0xfde047);
+
+      addGrappleOrb(80, 30, -72);
+      addPlatform(90, 27.5, -84, 12, 1.8, 12, 0xf472b6);
+      addCheckpoint(90, 28.4, -84, 'Jardín Pastel');
+      addPickup(94, 30.0, -84, 'gem', 'star_20', 0xfde047);
+
+      addPlatform(86.9, 34.0, -96, 1.2, 13, 6, 0x06b6d4, { type: 'wallJump', emissive: 0x0891b2 });
+      addPlatform(93.1, 34.0, -96, 1.2, 13, 6, 0x06b6d4, { type: 'wallJump', emissive: 0x0891b2 });
+      addPlatform(90, 40.0, -106, 12, 1.8, 12, 0xf0abfc);
+      addCheckpoint(90, 40.9, -106, 'Trono de la Aurora');
+      addPickup(90, 42.8, -106, 'key', 'amethyst', 0xe879f9, '¡Llave Amatista Obtenida!', '¡Última Llave Elemental! Regresa al Altar Central del Valle.', 'key');
+      addPickup(94, 42.6, -106, 'gem', 'star_21', 0xfde047);
+      addPickup(86, 42.6, -106, 'relic', 'relic_08', 0xf0abfc, 'Crónica VIII: La Aurora', 'Cuando las cinco luces se reúnen, el cielo abre su corona.', 'relic');
+
+      // Isla flotante secreta: Mirador de la Aurora (Misión Secundaria 7)
+      addGrappleOrb(103, 45, -106);
+      addPlatform(114, 46.5, -106, 9, 1.5, 9, 0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.25 });
+      addPickup(114, 48.5, -106, 'gem', 'star_26', 0xfde047);
+
+      addTrial('trial_6', 46, 22.8, -38, 20, [[58, 27, -48], [68, 27, -60], [80, 30, -72], [90, 30, -84]], 'star_t6');
+
+      // Estrellas adicionales
+      addPlatform(22, 7, 16, 6, 1.2, 6, 0x34d399); addPickup(22, 9, 16, 'gem', 'star_22', 0xfde047);
+      addPlatform(-24, 8, -14, 6, 1.2, 6, 0xa78bfa); addPickup(-24, 10, -14, 'gem', 'star_23', 0xfde047);
+      addPlatform(75, 11, 14, 6, 1.2, 6, 0xfb923c); addPickup(75, 13, 14, 'gem', 'star_24', 0xfde047);
+
+      // 10. SANTUARIO CELESTIAL (Ascenso Final sobre el Hub)
+      addThermal(0, 0, -10, 3.6, 16);
+      addPlatform(0, 14.0, -10, 10, 1.5, 10, 0xfef08a, { active: game.portalOpened, groupTag: 'celestialPath', emissive: 0xf59e0b, emissiveIntensity: 0.25 });
+      addCheckpoint(0, 14.8, -10, 'Santuario Celestial — Fase I');
+      addPlatform(0, 16.0, 4, 8, 1.4, 8, 0xfde047, { active: game.portalOpened, groupTag: 'celestialPath' });
+      addGrappleOrb(0, 23, 16);
+      addPlatform(0, 24.0, 26, 10, 1.6, 10, 0xfef08a, { active: game.portalOpened, groupTag: 'celestialPath' });
+      addCheckpoint(0, 24.8, 26, 'Santuario Celestial — Fase II');
+      addPlatform(0, 25.0, 36, 5, 1.2, 5, 0x10b981, { type: 'bounce', active: game.portalOpened, groupTag: 'celestialPath', emissive: 0x059669 });
+      addPlatform(0, 33.0, 24, 9, 1.5, 9, 0xfde047, { active: game.portalOpened, groupTag: 'celestialPath' });
+      addPlatform(-3.1, 41.0, 12, 1.2, 15, 6, 0x06b6d4, { type: 'wallJump', active: game.portalOpened, groupTag: 'celestialPath', emissive: 0x0891b2 });
+      addPlatform(3.1, 41.0, 12, 1.2, 15, 6, 0x06b6d4, { type: 'wallJump', active: game.portalOpened, groupTag: 'celestialPath', emissive: 0x0891b2 });
+      addPlatform(0, 49.0, 0, 16, 2.0, 16, 0xfde047, { active: game.portalOpened, groupTag: 'celestialPath', emissive: 0xf59e0b, emissiveIntensity: 0.35 });
+      addAltar(5, 50.0, 0, 'Santuario Celestial', 0xfde047);
+      addPickup(0, 52.2, 0, 'crown', 'crown_final', 0xfde047, '¡Corazón del Horizonte!', 'Has completado Horizonte Vivo: Edición Definitiva.', 'mainQuest');
+    }
+
+    initStaticIcons();
+    buildWorld();
+
+    // =========================================================================
+    // 9. FÍSICA DEL JUGADOR, CÁMARA (CON ZOOM) Y CONTROLES
+    // =========================================================================
+    const player = {
+      pos: game.checkpoint.clone(), vel: new THREE.Vector3(),
+      radius: 0.45, height: 1.8, facingYaw: 0,
+      grounded: false, coyoteTimer: 0, jumpBuffer: 0, doubleJumpReady: false,
+      dashTimer: 0, dashCooldown: 0, dashDir: new THREE.Vector3(),
+      wallSlideNormal: null, gliding: false, slamming: false,
+      grappleTarget: null, grappleTimer: 0, nearestOrb: null, nearestNpc: null,
+      flipTimer: 0, landSquash: 0, walkCycle: 0, stepTimer: 0
+    };
+
+    const camState = { yaw: 0, pitch: 0.36, dist: 9.2, currentPos: new THREE.Vector3(0, 6, 10), pointerLocked: false, dragging: false };
+
+    const keysDown = {};
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (!game.started || game.won) return;
+      if (e.code === 'Escape') { closeAllModals(); return; }
+      if (game.paused) return;
+      if (e.code === 'Space') { e.preventDefault(); player.jumpBuffer = PHYS.JUMP_BUFFER; }
+      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tryDash();
+      else if ((e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !player.grounded) trySlam();
+      else if (e.code === 'KeyE') tryGrapple();
+      else if (e.code === 'KeyF' && player.nearestNpc) openNpcDialog(player.nearestNpc);
+      else if (e.code === 'KeyR') respawnPlayer(false);
+      else if (e.code === 'KeyJ') openModal('journal-modal', renderJournal);
+      else if (e.code === 'KeyM') openModal('map-modal', drawFullMap);
+      else if (e.code === 'KeyV') openModal('wardrobe-modal', renderWardrobe);
+      else if (e.code === 'KeyH') openModal('help-modal');
+    });
+    window.addEventListener('keyup', (e) => { keysDown[e.code] = false; });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (!game.started || game.paused || game.won) return;
+      if (e.button === 2) tryGrapple();
+      else {
+        camState.dragging = true;
+        if (!camState.pointerLocked) renderer.domElement.requestPointerLock?.();
+      }
+    });
+    window.addEventListener('mouseup', () => { camState.dragging = false; });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('wheel', (e) => {
+      if (!game.started || game.paused) return;
+      camState.dist = Math.max(5.5, Math.min(15, camState.dist + e.deltaY * 0.006));
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      camState.pointerLocked = document.pointerLockElement === renderer.domElement;
+      document.getElementById('pointer-hint').style.display = (game.started && !camState.pointerLocked && !game.paused && !game.won) ? 'block' : 'none';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if ((!camState.pointerLocked && !camState.dragging) || game.paused || !game.started) return;
+      camState.yaw -= e.movementX * 0.0026;
+      camState.pitch = Math.max(0.08, Math.min(1.15, camState.pitch + e.movementY * 0.0024));
+    });
+
+    function tryDash() {
+      if (!game.abilities.dash || player.dashCooldown > 0 || player.dashTimer > 0) return;
+      player.dashTimer = PHYS.DASH_DUR; player.dashCooldown = PHYS.DASH_CD; player.slamming = false;
+      player.dashDir.set(Math.sin(player.facingYaw), 0, Math.cos(player.facingYaw)).normalize();
+      player.vel.set(player.dashDir.x * PHYS.DASH_SPEED, 0.5, player.dashDir.z * PHYS.DASH_SPEED);
+      sfx.dash(); spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xfb923c, 14, 7);
+    }
+
+    function trySlam() {
+      if (!game.abilities.slam || player.slamming || player.grounded) return;
+      player.slamming = true; player.dashTimer = 0; player.grappleTarget = null;
+      player.vel.set(0, PHYS.SLAM_VEL, 0); sfx.dash();
+    }
+
+    function tryGrapple() {
+      if (!game.abilities.grapple || !player.nearestOrb) return;
+      player.grappleTarget = player.nearestOrb.pos.clone();
+      player.grappleTimer = 0.55; player.slamming = false;
+      player.doubleJumpReady = game.abilities.doubleJump;
+      sfx.grapple(); spawnBurst(player.grappleTarget, 0xfde047, 12, 6);
+    }
+
+    function respawnPlayer(isDeath = true) {
+      if (isDeath) { game.deaths++; sfx.hurt(); spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xf43f5e, 14, 7); }
+      player.pos.copy(game.checkpoint); player.vel.set(0, 0, 0);
+      player.dashTimer = 0; player.slamming = false; player.grappleTarget = null; player.wallSlideNormal = null;
+    }
+
+    // =========================================================================
+    // 10. UI: TOASTS, RASTREADOR, DIARIO, NPCS, GUARDARROPA, BRÚJULA Y WAYPOINT
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(title, sub, iconName = 'mainQuest', color = '#fde047') {
+      document.getElementById('toast-icon').innerHTML = getSvg(iconName, color);
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-sub').textContent = sub;
+      const el = document.getElementById('toast');
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+    }
+
+    function openModal(id, renderFn) {
+      closeAllModals();
+      game.paused = true;
+      document.exitPointerLock?.();
+      document.getElementById(id).classList.remove('hidden');
+      if (renderFn) renderFn();
+    }
+    function closeAllModals() {
+      ['journal-modal', 'map-modal', 'wardrobe-modal', 'help-modal', 'npc-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      game.paused = false;
+    }
+
+    let activeNpc = null;
+    function openNpcDialog(npc) {
+      activeNpc = npc;
+      document.getElementById('npc-modal-icon').innerHTML = getSvg('npc', '#38bdf8');
+      document.getElementById('npc-modal-name').textContent = npc.name;
+      document.getElementById('npc-modal-text').textContent = npc.dialogText;
+      openModal('npc-modal');
+    }
+
+    document.getElementById('btn-npc-accept').addEventListener('click', () => {
+      if (activeNpc && activeNpc.questId) {
+        const isNew = !game.acceptedSideQuests.has(activeNpc.questId);
+        game.acceptedSideQuests.add(activeNpc.questId);
+        const sq = SIDE_QUESTS.find(q => q.id === activeNpc.questId);
+        if (isNew && sq) showToast(`Misión Aceptada: ${sq.title}`, sq.desc, 'sideQuest', '#38bdf8');
+        checkSideQuestsCompletion();
+        updateHUD(); saveGame();
+      }
+      closeAllModals();
+    });
+
+    function updateHUD() {
+      const kc = ['ruby', 'sapphire', 'amber', 'emerald', 'amethyst'].filter(k => game.keys[k]).length;
+      document.getElementById('keys-count').textContent = kc;
+      ['ruby', 'sapphire', 'amber', 'emerald', 'amethyst'].forEach(k => document.getElementById('kd-' + k).classList.toggle('active', game.keys[k]));
+      document.getElementById('gems-count').textContent = game.gemsCollected;
+      document.getElementById('relics-count').textContent = game.relicsCollected;
+
+      document.getElementById('ab-double').classList.toggle('unlocked', game.abilities.doubleJump);
+      document.getElementById('ab-dash').classList.toggle('unlocked', game.abilities.dash);
+      document.getElementById('ab-wall').classList.toggle('unlocked', game.abilities.wallJump);
+      document.getElementById('ab-slam').classList.toggle('unlocked', game.abilities.slam);
+      document.getElementById('ab-glide').classList.toggle('unlocked', game.abilities.glide);
+      document.getElementById('ab-grapple').classList.toggle('unlocked', game.abilities.grapple);
+
+      // Rastreador de Misiones
+      const mainQ = getMainQuestStep();
+      let html = `
+        <div class="qt-item">
+          <div class="qt-title"><span class="svg-ico" style="width:14px;height:14px;">${getSvg('mainQuest','#fde047')}</span>${mainQ.title}</div>
+          <div class="qt-desc">${mainQ.desc}</div>
+          <div class="qt-bar-bg"><div class="qt-bar-fill main" style="width:${(mainQ.step / 7) * 100}%"></div></div>
+        </div>
+      `;
+      const trackedSide = SIDE_QUESTS.find(q => q.id === game.trackedQuestId && !game.completedSideQuests.has(q.id));
+      if (trackedSide) {
+        const [cur, max] = trackedSide.getProgress();
+        html += `
+          <div class="qt-item">
+            <div class="qt-title" style="color:#7dd3fc;"><span class="svg-ico" style="width:14px;height:14px;">${getSvg(trackedSide.icon,'#38bdf8')}</span>${trackedSide.title} (${cur}/${max})</div>
+            <div class="qt-desc">${trackedSide.desc}</div>
+            <div class="qt-bar-bg"><div class="qt-bar-fill" style="width:${(cur / max) * 100}%"></div></div>
+          </div>
+        `;
+      }
+      document.getElementById('qt-body').innerHTML = html;
+      refreshBranchSigns();
+    }
+
+    let currentJournalTab = 'main';
+    function renderJournal() {
+      const list = document.getElementById('journal-list');
+      list.innerHTML = '';
+      if (currentJournalTab === 'main') {
+        const m = getMainQuestStep();
+        const isTr = game.trackedQuestId === 'main';
+        list.innerHTML = `
+          <div class="quest-card ${isTr ? 'tracked' : ''}">
+            <div class="qc-left">
+              <span class="svg-ico" style="width:26px;height:26px;">${getSvg(m.icon, '#fde047')}</span>
+              <div>
+                <div class="qc-title">${m.title}</div>
+                <div class="qc-desc">${m.desc}</div>
+                <div class="qc-meta">Paso ${m.step} de 7 • Progreso: ${m.progress}</div>
+              </div>
+            </div>
+            <button class="mini-btn" onclick="trackQuest('main')">${isTr ? 'Siguiendo' : 'Seguir misión'}</button>
+          </div>
+        `;
+      } else if (currentJournalTab === 'side') {
+        SIDE_QUESTS.filter(q => !game.completedSideQuests.has(q.id)).forEach(sq => {
+          const [cur, max] = sq.getProgress();
+          const isTr = game.trackedQuestId === sq.id;
+          const div = document.createElement('div');
+          div.className = 'quest-card' + (isTr ? ' tracked' : '');
+          div.innerHTML = `
+            <div class="qc-left">
+              <span class="svg-ico" style="width:24px;height:24px;">${getSvg(sq.icon, '#38bdf8')}</span>
+              <div>
+                <div class="qc-title">${sq.title} (${cur}/${max})</div>
+                <div class="qc-desc">${sq.desc}</div>
+                <div class="qc-meta">Recompensa: ${sq.rewardText}</div>
+              </div>
+            </div>
+            <button class="mini-btn" onclick="trackQuest('${sq.id}')">${isTr ? 'Siguiendo' : 'Seguir misión'}</button>
+          `;
+          list.appendChild(div);
+        });
+      } else {
+        const done = SIDE_QUESTS.filter(q => game.completedSideQuests.has(q.id));
+        if (!done.length) list.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:18px;">Aún no has completado misiones secundarias.</div>`;
+        done.forEach(sq => {
+          const div = document.createElement('div');
+          div.className = 'quest-card done';
+          div.innerHTML = `
+            <div class="qc-left">
+              <span class="svg-ico" style="width:24px;height:24px;">${getSvg('check', '#34d399')}</span>
+              <div>
+                <div class="qc-title">${sq.title}</div>
+                <div class="qc-desc">${sq.desc}</div>
+                <div class="qc-meta" style="color:#34d399;">Completada • ${sq.rewardText}</div>
+              </div>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      }
+    }
+
+    window.trackQuest = function(id) {
+      game.trackedQuestId = id;
+      sfx.switchOn(580);
+      renderJournal(); updateHUD(); saveGame();
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentJournalTab = btn.dataset.tab;
+        renderJournal();
+      });
+    });
+
+    function renderWardrobe() {
+      const grid = document.getElementById('outfit-grid');
+      grid.innerHTML = '';
+      OUTFITS.forEach(o => {
+        const unlocked = game.unlockedOutfits.has(o.id);
+        const card = document.createElement('div');
+        card.className = 'outfit-card' + (game.outfitId === o.id ? ' active' : '') + (!unlocked ? ' locked' : '');
+        card.innerHTML = `
+          <div class="swatch-row">
+            <span class="swatch" style="background:#${o.tunic.toString(16).padStart(6,'0')}"></span>
+            <span class="swatch" style="background:#${o.scarf.toString(16).padStart(6,'0')}"></span>
+            <span class="swatch" style="background:#${o.wings.toString(16).padStart(6,'0')}"></span>
+          </div>
+          <div style="font-family:'Fredoka',sans-serif;font-size:0.98rem;margin-bottom:3px;">${o.name}</div>
+          <div style="font-size:0.75rem;color:#cbd5e1;">${unlocked ? (game.outfitId === o.id ? 'Equipado' : 'Clic para equipar') : o.desc}</div>
+        `;
+        if (unlocked) card.onclick = () => { applyOutfit(o.id); sfx.switchOn(620); renderWardrobe(); };
+        grid.appendChild(card);
+      });
+    }
+
+    // Brújula RPG + Marcador 3D en pantalla
+    function updateCompassAndWaypoint() {
+      const track = document.getElementById('compass-track');
+      const tracked = getTrackedQuestInfo();
+      const camForwardYaw = camState.yaw; // 0 = -Z (Norte)
+      let html = '';
+
+      const dirs = [{ l: 'N', a: 0 }, { l: 'E', a: -Math.PI / 2 }, { l: 'S', a: Math.PI }, { l: 'O', a: Math.PI / 2 }];
+      dirs.forEach(d => {
+        let diff = d.a - camForwardYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) < 1.25) {
+          const pct = 50 - (diff / 1.25) * 48;
+          html += `<div class="compass-mark" style="left:${pct}%">${d.l}</div>`;
+        }
+      });
+
+      // Pin del objetivo de misión en la brújula
+      const dx = tracked.target.x - player.pos.x, dz = tracked.target.z - player.pos.z;
+      const dist = Math.round(player.pos.distanceTo(tracked.target));
+      const targetAngle = Math.atan2(-dx, -dz);
+      let diff = targetAngle - camForwardYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const pct = Math.max(6, Math.min(94, 50 - (diff / 1.25) * 48));
+      const col = tracked.isMain ? '#fde047' : '#38bdf8';
+      html += `<div class="compass-pin" style="left:${pct}%;border-color:${col};color:${col};"><span class="svg-ico" style="width:13px;height:13px;">${getSvg(tracked.icon, col)}</span>${dist}m</div>`;
+      track.innerHTML = html;
+
+      // Marcador 3D proyectado en pantalla
+      const wpEl = document.getElementById('waypoint-3d');
+      const proj = tracked.target.clone().add(new THREE.Vector3(0, 2.2, 0)).project(camera);
+      if (proj.z < 1 && dist > 5) {
+        const sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
+        wpEl.style.display = 'flex';
+        wpEl.style.left = Math.max(70, Math.min(window.innerWidth - 70, sx)) + 'px';
+        wpEl.style.top = Math.max(90, Math.min(window.innerHeight - 110, sy)) + 'px';
+        document.getElementById('wp-icon').innerHTML = getSvg(tracked.icon, col);
+        document.getElementById('wp-text').textContent = `${dist} m`;
+        document.getElementById('wp-badge').className = 'wp-badge' + (tracked.isMain ? '' : ' side');
+        document.getElementById('wp-arrow').className = 'wp-arrow' + (tracked.isMain ? '' : ' side');
+      } else {
+        wpEl.style.display = 'none';
+      }
+    }
+
+    // =========================================================================
+    // 11. PUZZLES, CONTRARRELOJES, FÍSICA Y COLISIONES
+    // =========================================================================
+    const seqState = { coralSeq: 1, echoSeq: 1 };
+    function handleSwitch(sw, fromSlam = false) {
+      if (sw.heavy && !fromSlam) return;
+      if (sw.puzzleGroup === 'coralSeq' || sw.puzzleGroup === 'echoSeq') {
+        if (sw.active) return;
+        const maxOrder = sw.puzzleGroup === 'coralSeq' ? 3 : 4;
+        if (sw.order === seqState[sw.puzzleGroup]) {
+          sw.active = true; sw.mat.emissiveIntensity = 1.0; seqState[sw.puzzleGroup]++;
+          sfx.switchOn(sw.pitch); spawnBurst(sw.pos, sw.baseColor, 10, 5);
+          if (seqState[sw.puzzleGroup] > maxOrder) {
+            const gId = sw.puzzleGroup === 'coralSeq' ? 'coralGate' : 'echoGate';
+            const g = gates[gId];
+            if (g && g.active) { g.active = false; g.mesh.visible = false; sfx.unlock(); spawnBurst(g.mesh.position, 0xfef08a, 24, 9); }
+            if (sw.puzzleGroup === 'echoSeq') { game.echoSolved = true; checkSideQuestsCompletion(); }
+            showToast('¡Secuencia Completada!', 'La barrera luminosa se ha abierto.', 'check', '#34d399');
+          }
+        } else {
+          seqState[sw.puzzleGroup] = 1;
+          switches.filter(s => s.puzzleGroup === sw.puzzleGroup).forEach(s => { s.active = false; s.mat.emissiveIntensity = 0.25; });
+          sfx.hurt(); showToast('Secuencia incorrecta', 'Orden: Cian → Verde/Magenta → Dorado.', 'help', '#fb7185');
+        }
+        return;
+      }
+      if (!sw.active) { sw.active = true; sw.mat.emissiveIntensity = 1.0; sfx.switchOn(520); spawnBurst(sw.pos, sw.baseColor, 8, 4); }
+      if (sw.duration > 0) sw.timer = sw.duration;
+      const grp = switches.filter(s => s.puzzleGroup === sw.puzzleGroup);
+      if (grp.every(s => s.active) && sw.targetTag) {
+        let act = false;
+        platforms.filter(p => p.groupTag === sw.targetTag).forEach(p => { if (!p.active) { p.active = true; p.mesh.visible = true; act = true; } });
+        if (act) { game.unlockedTags.add(sw.targetTag); sfx.unlock(); showToast(sw.message || '¡Mecanismo Activado!', 'Se ha abierto un nuevo camino.', 'check', '#34d399'); saveGame(); }
+      }
+    }
+
+    let activeTrial = null;
+    function updateTrials(dt) {
+      const banner = document.getElementById('trial-banner');
+      if (!activeTrial) {
+        banner.style.display = 'none';
+        for (const tr of trials) {
+          if (!tr.done && player.pos.distanceTo(tr.pos) < 1.8) {
+            activeTrial = tr; tr.timeLeft = tr.duration;
+            tr.rings.forEach(r => { r.hit = false; r.mesh.visible = true; });
+            sfx.switchOn(620); showToast('¡Contrarreloj Iniciado!', 'Atraviesa todos los Anillos de Luz.', 'trial', '#fde047');
+          }
+        }
+      } else {
+        activeTrial.timeLeft -= dt;
+        let hitCount = 0;
+        for (const r of activeTrial.rings) {
+          if (r.hit) { hitCount++; continue; }
+          r.mesh.rotation.y += dt * 2.5;
+          if (player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)).distanceTo(r.pos) < 2.2) {
+            r.hit = true; r.mesh.visible = false; hitCount++; sfx.ring(); spawnBurst(r.pos, 0xfde047, 10, 6);
+          }
+        }
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span class="svg-ico" style="width:18px;height:18px;">${getSvg('trial','#fde047')}</span>Anillos: ${hitCount}/${activeTrial.rings.length} — ${Math.max(0, activeTrial.timeLeft).toFixed(1)}s`;
+        if (hitCount === activeTrial.rings.length) {
+          activeTrial.done = true; activeTrial.plate.material.color.setHex(0x34d399);
+          game.completedTrials.add(activeTrial.id);
+          if (!game.collectedIds.has(activeTrial.rewardGemId)) { game.collectedIds.add(activeTrial.rewardGemId); game.gemsCollected++; }
+          sfx.unlock(); showToast('¡Contrarreloj Superado!', 'Has ganado un Fragmento de Estrella.', 'star', '#fde047');
+          activeTrial = null; checkSideQuestsCompletion(); updateHUD(); saveGame();
+        } else if (activeTrial.timeLeft <= 0) {
+          activeTrial.rings.forEach(r => r.mesh.visible = false); sfx.hurt();
+          showToast('Tiempo agotado', 'Pisa la placa azul para intentarlo de nuevo.', 'trial', '#fb7185');
+          activeTrial = null;
+        }
+      }
+    }
+
+    function updatePlatforms(dt, t) {
+      for (const p of platforms) {
+        p.prevPos.copy(p.mesh.position);
+        if (!p.active) continue;
+        if (p.type === 'moving' && p.moveOffset) p.mesh.position.copy(p.basePos).addScaledVector(p.moveOffset, Math.sin(t * p.moveSpeed + p.movePhase));
+        else if (p.type === 'gear' && p.spinSpeed) p.mesh.rotation.y += p.spinSpeed * dt;
+        else if (p.type === 'fragile') {
+          if (p.fragileState === 'shaking') {
+            p.fragileTimer -= dt; p.mesh.position.x = p.basePos.x + (Math.random() - 0.5) * 0.16; p.mesh.material.color.setHex(0xef4444);
+            if (p.fragileTimer <= 0) { p.fragileState = 'gone'; p.fragileTimer = 3.0; p.mesh.visible = false; }
+          } else if (p.fragileState === 'gone') {
+            p.fragileTimer -= dt;
+            if (p.fragileTimer <= 0) { p.fragileState = 'solid'; p.mesh.visible = true; p.mesh.position.copy(p.basePos); p.mesh.material.color.copy(p.origColor); }
+          }
+        } else if (p.type === 'blink') {
+          const solid = ((t + p.blinkPhase) % p.blinkPeriod) < p.blinkPeriod * 0.68;
+          p.fragileState = solid ? 'solid' : 'gone'; p.mesh.visible = solid;
+        }
+      }
+    }
+
+    function updatePlayer(dt) {
+      if (keysDown['ArrowLeft']) camState.yaw += 2.2 * dt;
+      if (keysDown['ArrowRight']) camState.yaw -= 2.2 * dt;
+      if (keysDown['ArrowUp']) camState.pitch = Math.max(0.08, camState.pitch - 1.5 * dt);
+      if (keysDown['ArrowDown']) camState.pitch = Math.min(1.15, camState.pitch + 1.5 * dt);
+
+      let ix = 0, iz = 0;
+      if (keysDown['KeyW']) iz -= 1; if (keysDown['KeyS']) iz += 1;
+      if (keysDown['KeyA']) ix -= 1; if (keysDown['KeyD']) ix += 1;
+
+      const moveDir = new THREE.Vector3();
+      if (ix !== 0 || iz !== 0) {
+        const len = Math.hypot(ix, iz); ix /= len; iz /= len;
+        const s = Math.sin(camState.yaw), c = Math.cos(camState.yaw);
+        moveDir.set(ix * c + iz * s, 0, -ix * s + iz * c).normalize();
+        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+        let diff = targetYaw - player.facingYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.facingYaw += diff * Math.min(1, dt * 14);
+      }
+
+      if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      if (player.jumpBuffer > 0) player.jumpBuffer -= dt;
+      if (player.coyoteTimer > 0) player.coyoteTimer -= dt;
+      if (player.flipTimer > 0) player.flipTimer = Math.max(0, player.flipTimer - dt);
+      if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - dt * 5);
+
+      // Detectar Orbe de Gancho o NPC cercano
+      player.nearestOrb = null;
+      if (game.abilities.grapple) {
+        let bestD = PHYS.GRAPPLE_RANGE;
+        for (const orb of grappleOrbs) {
+          const d = player.pos.distanceTo(orb.pos);
+          if (d < bestD && d > 2.2) { bestD = d; player.nearestOrb = orb; }
+        }
+      }
+      player.nearestNpc = null;
+      for (const n of npcs) { if (player.pos.distanceTo(n.pos) < 3.8) { player.nearestNpc = n; break; } }
+
+      const cpEl = document.getElementById('context-prompt');
+      if (player.nearestNpc) {
+        cpEl.style.display = 'flex';
+        cpEl.innerHTML = `<span class="svg-ico" style="width:18px;height:18px;">${getSvg('npc','#38bdf8')}</span>[F] Hablar con ${player.nearestNpc.name}`;
+      } else if (player.nearestOrb && !player.grappleTarget) {
+        cpEl.style.display = 'flex';
+        cpEl.innerHTML = `<span class="svg-ico" style="width:18px;height:18px;">${getSvg('grapple','#fde047')}</span>[E / Clic Der.] Gancho de Luz`;
+      } else cpEl.style.display = 'none';
+
+      player.gliding = false;
+      if (player.grappleTarget) {
+        player.grappleTimer -= dt;
+        const toOrb = player.grappleTarget.clone().sub(player.pos);
+        if (toOrb.length() < 2.2 || player.grappleTimer <= 0) {
+          player.grappleTarget = null; player.vel.y = 10.5; grappleLine.visible = false;
+        } else {
+          player.vel.copy(toOrb.normalize().multiplyScalar(30));
+          grappleLine.visible = true;
+          grappleLine.geometry.setFromPoints([player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), player.grappleTarget]);
+        }
+      } else {
+        grappleLine.visible = false;
+        if (player.dashTimer > 0) {
+          player.dashTimer -= dt;
+          player.vel.set(player.dashDir.x * PHYS.DASH_SPEED, 0, player.dashDir.z * PHYS.DASH_SPEED);
+          if (Math.random() < 0.7) spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xfb923c, 1, 2);
+        } else if (player.slamming) {
+          player.vel.set(0, PHYS.SLAM_VEL, 0);
+        } else {
+          const accel = player.grounded ? 16 : 9.5;
+          player.vel.x += (moveDir.x * PHYS.RUN_SPEED - player.vel.x) * Math.min(1, dt * accel);
+          player.vel.z += (moveDir.z * PHYS.RUN_SPEED - player.vel.z) * Math.min(1, dt * accel);
+          player.vel.y -= PHYS.GRAVITY * dt;
+
+          if (game.abilities.glide && !player.grounded && keysDown['Space'] && player.vel.y < 1.5) {
+            player.gliding = true;
+            let inThermal = false;
+            for (const th of thermals) {
+              if (Math.hypot(player.pos.x - th.x, player.pos.z - th.z) <= th.radius + 0.5 && player.pos.y >= th.y - 1 && player.pos.y <= th.y + th.height) {
+                inThermal = true; break;
+              }
+            }
+            if (inThermal) player.vel.y = Math.min(PHYS.THERMAL_LIFT, player.vel.y + 42 * dt);
+            else if (player.vel.y < PHYS.GLIDE_FALL) player.vel.y = PHYS.GLIDE_FALL;
+          }
+          if (player.wallSlideNormal && player.vel.y < -3.0) player.vel.y = -3.0;
+        }
+      }
+
+      if (player.jumpBuffer > 0 && !player.grappleTarget) {
+        if (player.coyoteTimer > 0) {
+          player.vel.y = PHYS.JUMP_VEL; player.grounded = false; player.coyoteTimer = 0; player.jumpBuffer = 0; sfx.jump();
+        } else if (player.wallSlideNormal && game.abilities.wallJump) {
+          player.vel.x = player.wallSlideNormal.x * PHYS.WALL_JUMP_X;
+          player.vel.z = player.wallSlideNormal.z * PHYS.WALL_JUMP_X;
+          player.vel.y = PHYS.WALL_JUMP_Y;
+          player.facingYaw = Math.atan2(player.wallSlideNormal.x, player.wallSlideNormal.z);
+          player.wallSlideNormal = null; player.jumpBuffer = 0;
+          player.doubleJumpReady = game.abilities.doubleJump; sfx.wallJump();
+        } else if (game.abilities.doubleJump && player.doubleJumpReady) {
+          player.vel.y = PHYS.DOUBLE_JUMP_VEL; player.doubleJumpReady = false; player.jumpBuffer = 0; player.flipTimer = 0.44;
+          sfx.doubleJump(); spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0x38bdf8, 12, 6);
+        }
+      }
+
+      const wasGrounded = player.grounded;
+      player.grounded = false; player.wallSlideNormal = null;
+
+      player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
+      resolveHorizontal();
+      player.pos.y += player.vel.y * dt;
+      resolveVertical(wasGrounded);
+
+      if (player.grounded) { player.coyoteTimer = PHYS.COYOTE_TIME; player.doubleJumpReady = game.abilities.doubleJump; }
+      if (player.pos.y < -16.5) respawnPlayer(true);
+
+      // Sombra de aterrizaje
+      let shadowY = -999;
+      for (const p of platforms) {
+        if (!p.active || p.fragileState === 'gone') continue;
+        const pos = p.mesh.position;
+        if (Math.abs(player.pos.x - pos.x) <= p.w / 2 + 0.3 && Math.abs(player.pos.z - pos.z) <= p.d / 2 + 0.3) {
+          const top = pos.y + p.h / 2;
+          if (top <= player.pos.y + 0.15 && top > shadowY) shadowY = top;
+        }
+      }
+      if (shadowY > -900) {
+        dropShadow.visible = true;
+        dropShadow.position.set(player.pos.x, shadowY + 0.04, player.pos.z);
+        dropShadow.scale.setScalar(Math.max(0.45, 1.1 - Math.max(0, player.pos.y - shadowY) * 0.045));
+      } else dropShadow.visible = false;
+
+      document.getElementById('dash-cd-bar').style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - player.dashCooldown / PHYS.DASH_CD))})`;
+    }
+
+    function resolveHorizontal() {
+      const r = player.radius, pMinY = player.pos.y + 0.15, pMaxY = player.pos.y + player.height;
+      for (const p of platforms) {
+        if (!p.active || p.fragileState === 'gone') continue;
+        const pos = p.mesh.position;
+        if (Math.abs(player.pos.x - pos.x) > p.w / 2 + 3 || Math.abs(player.pos.z - pos.z) > p.d / 2 + 3) continue;
+        if (pMaxY <= pos.y - p.h / 2 || pMinY >= pos.y + p.h / 2) continue;
+        const dx = player.pos.x - pos.x, dz = player.pos.z - pos.z;
+        const ox = (p.w / 2 + r) - Math.abs(dx), oz = (p.d / 2 + r) - Math.abs(dz);
+        if (ox > 0 && oz > 0) {
+          if (ox < oz) {
+            const s = dx >= 0 ? 1 : -1; player.pos.x += s * ox; player.vel.x = 0;
+            if (!player.grounded && p.type === 'wallJump' && game.abilities.wallJump) player.wallSlideNormal = new THREE.Vector3(s, 0, 0);
+          } else {
+            const s = dz >= 0 ? 1 : -1; player.pos.z += s * oz; player.vel.z = 0;
+            if (!player.grounded && p.type === 'wallJump' && game.abilities.wallJump) player.wallSlideNormal = new THREE.Vector3(0, 0, s);
+          }
+        }
+      }
+    }
+
+    function resolveVertical(wasGrounded) {
+      const r = player.radius * 0.85;
+      for (const p of platforms) {
+        if (!p.active || p.fragileState === 'gone') continue;
+        const pos = p.mesh.position;
+        if (Math.abs(player.pos.x - pos.x) >= p.w / 2 + r || Math.abs(player.pos.z - pos.z) >= p.d / 2 + r) continue;
+        const top = pos.y + p.h / 2, bot = pos.y - p.h / 2;
+        if (player.vel.y <= 0 && player.pos.y <= top + 0.16 && player.pos.y >= top - 1.1) {
+          const wasSlam = player.slamming;
+          player.pos.y = top;
+          if (!wasGrounded && player.vel.y < -6) player.landSquash = 1;
+          player.vel.y = 0; player.grounded = true; player.slamming = false;
+          player.pos.x += (pos.x - p.prevPos.x); player.pos.z += (pos.z - p.prevPos.z);
+
+          if (wasSlam) {
+            sfx.slam(); shockwaveMesh.position.set(player.pos.x, top + 0.08, player.pos.z); shockwaveTimer = 0.4;
+            spawnBurst(player.pos, 0xfbbf24, 18, 8);
+            switches.forEach(sw => { if (sw.heavy && player.pos.distanceTo(sw.pos) < 3.5) handleSwitch(sw, true); });
+            if (p.type === 'cracked') {
+              p.active = false; p.mesh.visible = false;
+              if (p.crackedId) game.brokenCracked.add(p.crackedId);
+              showToast('¡Suelo Agrietado Destruido!', 'Has abierto una cámara secreta.', 'slam', '#fb7185');
+              checkSideQuestsCompletion(); saveGame(); continue;
+            }
+          }
+          if (p.type === 'bounce') { player.vel.y = PHYS.BOUNCE_VEL; player.grounded = false; sfx.bounce(); spawnBurst(player.pos, 0x34d399, 14, 7); }
+          else if (p.type === 'fragile' && p.fragileState === 'solid') { p.fragileState = 'shaking'; p.fragileTimer = 1.2; }
+          else if (p.type === 'boost') { player.vel.x = p.boostDir.x * p.boostPower; player.vel.z = p.boostDir.z * p.boostPower; }
+        } else if (player.vel.y > 0 && player.pos.y + player.height >= bot && player.pos.y < bot) {
+          player.pos.y = bot - player.height; player.vel.y = 0;
+        }
+      }
+    }
+
+    function updateCharAnim(dt, t) {
+      charRig.root.position.copy(player.pos); charRig.root.rotation.y = player.facingYaw;
+      charRig.wingsGroup.visible = player.gliding;
+      const hs = Math.hypot(player.vel.x, player.vel.z);
+      const sq = 1 - player.landSquash * 0.2;
+      charRig.bodyPivot.scale.set(1 + player.landSquash * 0.12, sq, 1 + player.landSquash * 0.12);
+      if (player.flipTimer > 0) charRig.bodyPivot.rotation.x = (1 - player.flipTimer / 0.44) * Math.PI * 2;
+      else if (player.dashTimer > 0) charRig.bodyPivot.rotation.x = 0.52;
+      else if (player.gliding) charRig.bodyPivot.rotation.x = 0.25;
+      else charRig.bodyPivot.rotation.x = THREE.MathUtils.lerp(charRig.bodyPivot.rotation.x, hs > 1 ? 0.14 : 0, dt * 10);
+
+      if (player.grounded && hs > 0.9) {
+        player.walkCycle += dt * hs * 1.4; player.stepTimer -= dt;
+        if (player.stepTimer <= 0) { sfx.step(); player.stepTimer = 0.28; }
+        const s = Math.sin(player.walkCycle);
+        charRig.leftLeg.hip.rotation.x = s * 0.85; charRig.rightLeg.hip.rotation.x = -s * 0.85;
+        charRig.leftLeg.knee.rotation.x = Math.max(0, -s * 0.75); charRig.rightLeg.knee.rotation.x = Math.max(0, s * 0.75);
+        charRig.leftArm.shoulder.rotation.x = -s * 0.75; charRig.rightArm.shoulder.rotation.x = s * 0.75;
+      } else if (!player.grounded) {
+        charRig.leftLeg.hip.rotation.x = -0.35; charRig.rightLeg.hip.rotation.x = 0.4;
+        charRig.leftArm.shoulder.rotation.x = player.gliding ? -1.4 : -0.9;
+        charRig.rightArm.shoulder.rotation.x = player.gliding ? -1.4 : -0.9;
+      } else {
+        const b = Math.sin(t * 2.4) * 0.04;
+        charRig.leftLeg.hip.rotation.x = THREE.MathUtils.lerp(charRig.leftLeg.hip.rotation.x, 0, dt * 10);
+        charRig.rightLeg.hip.rotation.x = THREE.MathUtils.lerp(charRig.rightLeg.hip.rotation.x, 0, dt * 10);
+        charRig.leftArm.shoulder.rotation.x = b; charRig.rightArm.shoulder.rotation.x = -b;
+      }
+      charRig.scarfTail.rotation.x = 0.35 + Math.min(0.85, hs * 0.06) + Math.sin(t * 9) * 0.15;
+    }
+
+    function updateInteractions(dt, t) {
+      for (const h of hazards) {
+        if (h.kind === 'retract') {
+          const cyc = (t + h.phase) % 4.2;
+          if (cyc < 2.0) { h.active = false; h.conesGroup.position.y = -0.95; h.baseMat.emissive.setHex(0x000000); }
+          else if (cyc < 2.8) { h.active = false; h.conesGroup.position.y = -0.78; h.baseMat.emissive.setHex(0xfacc15); }
+          else { h.active = true; h.conesGroup.position.y = 0; h.baseMat.emissive.setHex(0xe11d48); }
+          if (h.active && Math.abs(player.pos.x - h.pos.x) < h.halfW + 0.25 && Math.abs(player.pos.z - h.pos.z) < h.halfD + 0.25 && Math.abs(player.pos.y + 0.45 - h.pos.y) < h.halfH + 0.35) respawnPlayer(true);
+        } else if (h.kind === 'spinner') {
+          h.group.rotation.y = t * h.speed;
+          if (Math.abs(player.pos.y + 0.65 - h.pos.y) < 0.7) {
+            const dx = player.pos.x - h.pos.x, dz = player.pos.z - h.pos.z;
+            const c = Math.cos(-h.group.rotation.y), s = Math.sin(-h.group.rotation.y);
+            if (Math.abs(dx * c - dz * s) < h.length / 2 + 0.2 && Math.abs(dx * s + dz * c) < 0.42) respawnPlayer(true);
+          }
+        }
+      }
+
+      for (const cp of checkpoints) {
+        cp.lantern.rotation.y = t * 1.5;
+        if (player.pos.distanceTo(cp.pos) < 2.6 && !cp.activated) {
+          cp.activated = true; cp.mat.color.setHex(0x34d399); cp.mat.emissive.setHex(0x10b981);
+          game.checkpoint.copy(cp.pos); sfx.checkpoint(); spawnBurst(cp.pos, 0x34d399, 14, 6);
+          showToast('Checkpoint Activado', cp.label, 'check', '#34d399'); saveGame();
+        }
+      }
+
+      for (const al of altars) {
+        al.crystal.rotation.y = t * 1.6;
+        if (player.pos.distanceTo(al.pos) < 4.0) {
+          if (!al.discovered) {
+            al.discovered = true; game.discoveredAltars.add(al.regionName);
+            sfx.unlock(); showToast('Altar de Viaje Rápido', `${al.regionName} (Disponible en Mapa M)`, 'altar', '#fde047');
+            checkSideQuestsCompletion(); saveGame();
+          }
+          if (al.regionName === 'Valle del Amanecer' && !game.portalOpened && Object.values(game.keys).every(Boolean)) {
+            game.portalOpened = true;
+            platforms.filter(pl => pl.groupTag === 'celestialPath').forEach(pl => { pl.active = true; pl.mesh.visible = true; });
+            sfx.unlock(); spawnBurst(al.pos, 0xfde047, 30, 10);
+            showToast('¡Gran Portal Abierto!', 'Usa la corriente térmica al Norte del Altar para ascender.', 'mainQuest', '#fde047');
+            updateHUD(); saveGame();
+          }
+        }
+      }
+
+      for (const sw of switches) {
+        if (sw.duration > 0 && sw.active) { sw.timer -= dt; if (sw.timer <= 0) { sw.active = false; sw.mat.emissiveIntensity = 0.25; } }
+        if (!sw.heavy && player.pos.distanceTo(sw.pos) < 1.8) handleSwitch(sw, false);
+      }
+
+      for (const pk of pickups) {
+        if (pk.collected) continue;
+        pk.group.rotation.y = t * 2.0; pk.group.position.y = pk.pos.y + Math.sin(t * 2.8 + pk.pos.x) * 0.2;
+        if (player.pos.clone().add(new THREE.Vector3(0, 0.9, 0)).distanceTo(pk.pos) < 1.95) {
+          pk.collected = true; pk.group.visible = false; game.collectedIds.add(pk.id);
+          spawnBurst(pk.pos, pk.color, 20, 8);
+          if (pk.kind === 'gem') { game.gemsCollected++; sfx.gem(); }
+          else if (pk.kind === 'relic') { game.relicsCollected++; sfx.unlock(); showToast(pk.title, pk.desc, 'relic', '#f0abfc'); }
+          else if (pk.kind === 'ability') { game.abilities[pk.id] = true; sfx.unlock(); showToast(pk.title, pk.desc, pk.iconName, '#38bdf8'); }
+          else if (pk.kind === 'key') { game.keys[pk.id] = true; sfx.unlock(); showToast(pk.title, pk.desc, 'key', '#fde047'); }
+          else if (pk.kind === 'crown') { sfx.unlock(); triggerVictory(); }
+          checkSideQuestsCompletion(); updateHUD(); saveGame();
+        }
+      }
+
+      // Mirador secreto de la Aurora
+      if (!game.auroraPeakReached && player.pos.distanceTo(new THREE.Vector3(114, 48, -106)) < 6) {
+        game.auroraPeakReached = true;
+        checkSideQuestsCompletion();
+      }
+
+      updateTrials(dt);
+      for (const orb of grappleOrbs) { orb.ring.rotation.x = t * 1.8; orb.ring.rotation.y = t * 1.4; }
+      for (const n of npcs) { n.halo.rotation.z = t * 1.5; }
+
+      if (shockwaveTimer > 0) {
+        shockwaveTimer -= dt; const p = 1 - shockwaveTimer / 0.4;
+        shockwaveMesh.scale.setScalar(1 + p * 6); shockwaveMesh.material.opacity = (1 - p) * 0.85;
+      } else shockwaveMesh.material.opacity = 0;
+
+      let zName = 'Valle del Amanecer', zCol = '#34d399';
+      if (player.pos.y > 13 && Math.abs(player.pos.x) < 22 && player.pos.z > -18 && player.pos.z < 42) { zName = 'Santuario Celestial'; zCol = '#fde047'; }
+      else if (player.pos.x > 35 && player.pos.z < -22 && player.pos.y > 16) { zName = 'Jardines de la Aurora'; zCol = '#f472b6'; }
+      else if (player.pos.z < -24 && Math.abs(player.pos.x) < 32) { zName = 'Bosque de los Vientos'; zCol = '#2dd4bf'; }
+      else if (player.pos.x < -30 && player.pos.z < -30) { zName = 'Templo de los Ecos'; zCol = '#10b981'; }
+      else if (player.pos.x < -24 && player.pos.z > 18) { zName = 'Grutas de Ámbar'; zCol = '#f59e0b'; }
+      else if (player.pos.x < -28) { zName = 'Torre de Cristal'; zCol = '#a78bfa'; }
+      else if (player.pos.x > 38 && player.pos.z > 16) { zName = 'Bahía de Coral Flotante'; zCol = '#06b6d4'; }
+      else if (player.pos.x > 24) { zName = 'Cañón del Relámpago'; zCol = '#f97316'; }
+      else if (player.pos.z > 24) { zName = 'Ruinas del Reloj Solar'; zCol = '#fbbf24'; }
+
+      if (zName !== game.currentZone) {
+        game.currentZone = zName; game.visitedZones.add(zName);
+        document.getElementById('zone-name').textContent = zName;
+        const d = document.getElementById('zone-dot'); d.style.background = zCol; d.style.boxShadow = `0 0 12px ${zCol}`;
+      }
+    }
+
+    function updateCamera(dt) {
+      const target = player.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+      const ideal = target.clone().add(new THREE.Vector3(
+        Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist,
+        Math.sin(camState.pitch) * camState.dist,
+        Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist
+      ));
+      if (ideal.y < -14) ideal.y = -14;
+      camState.currentPos.lerp(ideal, Math.min(1, dt * 10));
+      camera.position.copy(camState.currentPos); camera.lookAt(target);
+      sunLight.position.set(player.pos.x + 38, player.pos.y + 68, player.pos.z + 28);
+      sunLight.target.position.copy(player.pos);
+    }
+
+    // =========================================================================
+    // 12. MINIMAPA Y MAPA INTERACTIVO CON VIAJE RÁPIDO
+    // =========================================================================
+    const mmCanvas = document.getElementById('minimap'), mmCtx = mmCanvas.getContext('2d');
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height;
+      mmCtx.clearRect(0, 0, w, h);
+      const sc = 1.0, cx = w / 2, cy = h / 2;
+      for (const p of platforms) {
+        if (!p.active || p.fragileState === 'gone') continue;
+        const dx = (p.mesh.position.x - player.pos.x) * sc, dz = (p.mesh.position.z - player.pos.z) * sc;
+        if (Math.abs(dx) > w / 2 + 16 || Math.abs(dz) > h / 2 + 16) continue;
+        mmCtx.fillStyle = '#' + p.origColor.getHexString(); mmCtx.globalAlpha = 0.58;
+        mmCtx.fillRect(cx + dx - (p.w * sc) / 2, cy + dz - (p.d * sc) / 2, p.w * sc, p.d * sc);
+      }
+      mmCtx.globalAlpha = 1;
+      for (const al of altars) {
+        const dx = (al.pos.x - player.pos.x) * sc, dz = (al.pos.z - player.pos.z) * sc;
+        if (Math.abs(dx) > w / 2 || Math.abs(dz) > h / 2) continue;
+        mmCtx.fillStyle = '#fde047'; mmCtx.beginPath(); mmCtx.arc(cx + dx, cy + dz, 3.8, 0, Math.PI * 2); mmCtx.fill();
+      }
+      for (const n of npcs) {
+        const dx = (n.pos.x - player.pos.x) * sc, dz = (n.pos.z - player.pos.z) * sc;
+        if (Math.abs(dx) > w / 2 || Math.abs(dz) > h / 2) continue;
+        mmCtx.fillStyle = '#38bdf8'; mmCtx.beginPath(); mmCtx.arc(cx + dx, cy + dz, 3.6, 0, Math.PI * 2); mmCtx.fill();
+      }
+      mmCtx.fillStyle = '#ffffff'; mmCtx.beginPath(); mmCtx.arc(cx, cy, 4.2, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    let mapAltarHits = [];
+    function drawFullMap() {
+      const c = document.getElementById('fullmap-canvas'), ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      const ox = c.width / 2, oy = c.height / 2, sc = 1.25;
+      mapAltarHits = [];
+
+      for (const p of platforms) {
+        if (!p.active) continue;
+        ctx.fillStyle = '#' + p.origColor.getHexString(); ctx.globalAlpha = 0.5;
+        ctx.fillRect(ox + p.mesh.position.x * sc - (p.w * sc) / 2, oy + p.mesh.position.z * sc - (p.d * sc) / 2, Math.max(3, p.w * sc), Math.max(3, p.d * sc));
+      }
+      ctx.globalAlpha = 1;
+
+      for (const n of npcs) {
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(ox + n.pos.x * sc, oy + n.pos.z * sc, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      const tr = getTrackedQuestInfo();
+      ctx.strokeStyle = tr.isMain ? '#fde047' : '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(ox + tr.target.x * sc, oy + tr.target.z * sc, 10, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.font = 'bold 11px Nunito';
+      for (const al of altars) {
+        const sx = ox + al.pos.x * sc, sy = oy + al.pos.z * sc;
+        ctx.fillStyle = al.discovered ? '#fde047' : '#475569';
+        ctx.beginPath(); ctx.arc(sx, sy, al.discovered ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
+        if (al.discovered) {
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = '#fef08a'; ctx.fillText(al.regionName, sx - 32, sy - 10);
+          mapAltarHits.push({ sx, sy, altar: al });
+        }
+      }
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox + player.pos.x * sc, oy + player.pos.z * sc, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    document.getElementById('fullmap-canvas').addEventListener('click', (e) => {
+      const c = e.target, rect = c.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (c.width / rect.width), my = (e.clientY - rect.top) * (c.height / rect.height);
+      for (const h of mapAltarHits) {
+        if (Math.hypot(mx - h.sx, my - h.sy) < 16) {
+          player.pos.copy(h.altar.pos).add(new THREE.Vector3(0, 1.2, 0)); player.vel.set(0, 0, 0);
+          game.checkpoint.copy(h.altar.pos); sfx.unlock(); spawnBurst(player.pos, 0xfde047, 22, 8);
+          closeAllModals(); showToast('Viaje Rápido', `Has llegado a ${h.altar.regionName}.`, 'altar', '#fde047');
+          saveGame(); return;
+        }
+      }
+    });
+
+    function triggerVictory() {
+      game.won = true; document.exitPointerLock?.();
+      const mins = Math.floor(game.time / 60).toString().padStart(2, '0');
+      const secs = Math.floor(game.time % 60).toString().padStart(2, '0');
+      document.getElementById('victory-stats').innerHTML = `
+        <div class="ctrl-item"><b>Tiempo Total</b>${mins}:${secs}</div>
+        <div class="ctrl-item"><b>Fragmentos de Estrella</b>${game.gemsCollected} / 30</div>
+        <div class="ctrl-item"><b>Misiones Secundarias</b>${game.completedSideQuests.size} / 7</div>
+        <div class="ctrl-item"><b>Reliquias de Crónicas</b>${game.relicsCollected} / 8</div>
+      `;
+      document.getElementById('victory-screen').classList.remove('hidden');
+    }
+
+    // Eventos de botones
+    document.getElementById('btn-play').addEventListener('click', () => {
+      sfx.init(); game.started = true;
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('hud').style.display = 'block';
+      document.getElementById('pointer-hint').style.display = 'block';
+      updateHUD();
+    });
+    document.getElementById('qt-toggle').addEventListener('click', () => {
+      const b = document.getElementById('qt-body');
+      b.classList.toggle('hidden');
+      document.getElementById('qt-arrow').textContent = b.classList.contains('hidden') ? '▸' : '▾';
+    });
+    document.getElementById('btn-journal').addEventListener('click', () => openModal('journal-modal', renderJournal));
+    document.getElementById('btn-close-journal').addEventListener('click', closeAllModals);
+    document.getElementById('btn-map').addEventListener('click', () => openModal('map-modal', drawFullMap));
+    document.getElementById('btn-close-map').addEventListener('click', closeAllModals);
+    document.getElementById('btn-wardrobe').addEventListener('click', () => openModal('wardrobe-modal', renderWardrobe));
+    document.getElementById('btn-close-wardrobe').addEventListener('click', closeAllModals);
+    document.getElementById('btn-help').addEventListener('click', () => openModal('help-modal'));
+    document.getElementById('btn-close-help').addEventListener('click', closeAllModals);
+    document.getElementById('btn-respawn').addEventListener('click', () => respawnPlayer(false));
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      document.getElementById('ico-btn-s').innerHTML = getSvg(sfx.muted ? 'soundOff' : 'soundOn', '#f8fafc');
+    });
+    document.getElementById('btn-continue').addEventListener('click', () => { game.won = false; document.getElementById('victory-screen').classList.add('hidden'); });
+    document.getElementById('btn-restart').addEventListener('click', resetSave);
+    document.getElementById('btn-reset-start').addEventListener('click', resetSave);
+    document.getElementById('btn-reset-map').addEventListener('click', resetSave);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 13. BUCLE PRINCIPAL (60 FPS)
+    // =========================================================================
+    let lastTime = performance.now();
+    function animate(now = performance.now()) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (game.started && !game.paused && !game.won) {
+        game.time += dt;
+        updatePlatforms(dt, game.time);
+        updatePlayer(dt);
+        updateCharAnim(dt, game.time);
+        updateInteractions(dt, game.time);
+        updateCamera(dt);
+        updateCompassAndWaypoint();
+        drawMinimap();
+      } else if (!game.started) {
+        const t = now * 0.00022;
+        camera.position.set(Math.sin(t) * 48, 22, Math.cos(t) * 48);
+        camera.lookAt(0, 4, 0);
+      }
+
+      for (const cl of clouds) { cl.g.position.x += cl.speed * dt; if (cl.g.position.x > 250) cl.g.position.x = -250; }
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const fp = fxParticles[i]; fp.life -= dt;
+        fp.mesh.position.addScaledVector(fp.vel, dt); fp.vel.y -= 10 * dt;
+        fp.mesh.material.opacity = Math.max(0, fp.life / fp.maxLife);
+        if (fp.life <= 0) { scene.remove(fp.mesh); fxParticles.splice(i, 1); }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () { animate(); };
+  
+    // =========================================================================
+    // 12. CUENTA UMBRA HUB + GUARDADO EN LA NUBE
+    // =========================================================================
+    const HV_CLOUD_GAME_ID = 'horizonte-vivo';
+    const HV_SUPABASE_URL = 'https://lxmfbvajgzhgmuwdsqrs.supabase.co';
+    const HV_SUPABASE_KEY = 'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
+    let hvCloud = null, hvCloudUid = null, hvCloudTimer = null, hvCloudBusy = false;
+    const hvLocalSave = saveGame;
+    saveGame = function () {
+      hvLocalSave();
+      if (!hvCloudUid || hvCloudBusy) return;
+      try {
+        const data = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+        data.ownerUid = hvCloudUid;
+        data.savedAt = Date.now();
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        clearTimeout(hvCloudTimer);
+        hvCloudTimer = setTimeout(hvPushCloud, 850);
+      } catch (err) { console.warn('No se pudo preparar el guardado de Horizonte Vivo:', err); }
+    };
+    async function hvPushCloud() {
+      if (!hvCloud || !hvCloudUid || hvCloudBusy) return;
+      try {
+        const data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (!data) return;
+        data.ownerUid = hvCloudUid;
+        data.savedAt = data.savedAt || Date.now();
+        const result = await hvCloud.from('game_progress').upsert({
+          user_id: hvCloudUid,
+          game_id: HV_CLOUD_GAME_ID,
+          data,
+          updated_at: new Date(data.savedAt).toISOString()
+        }, { onConflict: 'user_id,game_id' });
+        if (result.error) throw result.error;
+      } catch (err) { console.warn('No se pudo guardar Horizonte Vivo en Supabase:', err); }
+    }
+    async function hvConnectProfile(profile) {
+      if (!profile?.userId || !profile.accessToken || !profile.refreshToken) {
+        hvCloudUid = null;
+        hvCloud = null;
+        return;
+      }
+      try {
+        hvCloud = window.supabase.createClient(HV_SUPABASE_URL, HV_SUPABASE_KEY, {
+          auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
+        });
+        const auth = await hvCloud.auth.setSession({
+          access_token: profile.accessToken,
+          refresh_token: profile.refreshToken
+        });
+        if (auth.error) throw auth.error;
+        hvCloudUid = profile.userId;
+        const remoteResult = await hvCloud.from('game_progress').select('data')
+          .eq('user_id', hvCloudUid).eq('game_id', HV_CLOUD_GAME_ID).maybeSingle();
+        if (remoteResult.error) throw remoteResult.error;
+        const remote = remoteResult.data?.data || null;
+        let local = null;
+        try { local = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (_) {}
+        const foreignLocal = local?.ownerUid && local.ownerUid !== hvCloudUid;
+        if (remote && (!local || foreignLocal || (Number(remote.savedAt) || 0) >= (Number(local.savedAt) || 0))) {
+          hvCloudBusy = true;
+          localStorage.setItem(SAVE_KEY, JSON.stringify(remote));
+          hvCloudBusy = false;
+          const bootKey = 'hv_cloud_boot_' + hvCloudUid;
+          if (!sessionStorage.getItem(bootKey)) {
+            sessionStorage.setItem(bootKey, '1');
+            location.reload();
+            return;
+          }
+          loadGame();
+        } else if (local && !foreignLocal) {
+          local.ownerUid = hvCloudUid;
+          local.savedAt = local.savedAt || Date.now();
+          localStorage.setItem(SAVE_KEY, JSON.stringify(local));
+          await hvPushCloud();
+        } else if (foreignLocal) {
+          localStorage.removeItem(SAVE_KEY);
+          const bootKey = 'hv_cloud_boot_' + hvCloudUid;
+          if (!sessionStorage.getItem(bootKey)) {
+            sessionStorage.setItem(bootKey, '1');
+            location.reload();
+            return;
+          }
+        }
+      } catch (err) {
+        hvCloudUid = null;
+        console.warn('No se pudo conectar el guardado de Horizonte Vivo:', err);
+      }
+    }
+    const hvOriginalResetSave = resetSave;
+    resetSave = async function () {
+      clearTimeout(hvCloudTimer);
+      if (hvCloud && hvCloudUid) {
+        try {
+          const removed = await hvCloud.from('game_progress').delete()
+            .eq('user_id', hvCloudUid).eq('game_id', HV_CLOUD_GAME_ID);
+          if (removed.error) console.warn('No se pudo borrar el guardado en la nube:', removed.error);
+        } catch (err) { console.warn(err); }
+      }
+      hvOriginalResetSave();
+    };
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.data?.type !== 'UMBRA_PROFILE') return;
+      if (!event.data.userId) { hvCloudUid = null; hvCloud = null; return; }
+      hvConnectProfile(event.data);
+    });
+    window.parent.postMessage({ type: 'HORIZONTE_VIVO_READY' }, '*');
+
+  </script>
+</body>
+</html>
