@@ -35,7 +35,7 @@ begin
  if not found then raise exception 'Sala no encontrada'; end if;
  if r.status<>'lobby' then raise exception 'La partida ya comenzó'; end if;
  if jsonb_object_length(r.players)>=8 and not(r.players ? uid) then raise exception 'Sala llena'; end if;
- r.players:=jsonb_set(r.players,array[uid],coalesce(p_player,'{}'::jsonb)||jsonb_build_object('uid',uid),true);
+ r.players:=jsonb_set(r.players,array[uid],coalesce(p_player,'{}'::jsonb)||jsonb_build_object('uid',uid,'team',case when mod(jsonb_object_length(r.players),2)=0 then 'blue' else 'red' end),true);
  update public.bogota_rooms set players=r.players,updated_at=now() where code=r.code returning * into r;
  return r;
 end $$;
@@ -59,6 +59,7 @@ begin
    r.status:=p_patch->>'status';
   end if;
  else
+  if p_patch ? 'mode' or p_patch ? 'status' then raise exception 'Solo el anfitrión puede cambiar la sala'; end if;
   if player_changes ? uid is false and player_changes<>'{}'::jsonb then raise exception 'No puedes modificar a otro jugador'; end if;
   if player_changes ? uid then r.players:=jsonb_set(r.players,array[uid],coalesce(r.players->uid,'{}'::jsonb)||(player_changes->uid),true); end if;
  end if;
