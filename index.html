@@ -98,6 +98,20 @@ async function sendGameIdentity(){
 }
 frame.addEventListener('load',sendGameIdentity);
 window.addEventListener('message',e=>{if(e.data?.type==='BOGOTA_BRAWL_READY')sendGameIdentity()});
+window.addEventListener('message',async e=>{
+  if(e.source!==frame.contentWindow||e.data?.type!=='UMBRA_GAME_SAVE'||e.data.gameId!=='shooter-secreto'||!sb)return;
+  try{
+    const {data}=await sb.auth.getSession(),uid=data.session?.user?.id;
+    if(!uid)return;
+    const incoming=e.data.stats||{},q=await sb.from('game_progress').select('data').eq('user_id',uid).eq('game_id','shooter-secreto').maybeSingle();
+    if(q.error)throw q.error;
+    const old=q.data?.data||{},next={};
+    for(const key of ['matches','wins','kills','damage'])next[key]=(Number(old[key])||0)+Math.max(0,Number(incoming[key])||0);
+    next.updatedAt=new Date().toISOString();
+    const saved=await sb.from('game_progress').upsert({user_id:uid,game_id:'shooter-secreto',data:next,updated_at:next.updatedAt},{onConflict:'user_id,game_id'});
+    if(saved.error)throw saved.error;
+  }catch(err){console.warn('No se pudo guardar el progreso de Shooter Secreto:',err)}
+});
 if(sb)sb.auth.onAuthStateChange(()=>{if(player.classList.contains('active'))sendGameIdentity()});
 
 document.querySelectorAll('[data-game]').forEach(btn=>btn.addEventListener('click',()=>{const file=btn.dataset.game;title.textContent=file==='umbra.html'?'UMBRA':file==='bogota-brawl.html'?'BOGOTÁ BRAWL':'SHOOTER SECRETO';frame.src=file;player.classList.add('active');document.body.style.overflow='hidden'}));
