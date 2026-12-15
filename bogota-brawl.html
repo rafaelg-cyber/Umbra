@@ -1636,14 +1636,20 @@ function setupRoyaleMap(isOnline) {
     crates.push({ x, y, w: 56, h: 50, hp: 2200, maxHp: 2200, shake: 0 });
   });
   const spawns = [[260,1300],[2340,1300],[1300,260],[1300,2340],[420,420],[2180,420],[420,2180],[2180,2180]];
-  const remotes = isOnline ? Object.values(onlineRoom.data?.players || {}).filter(p => p.uid !== userId) : [];
-  playerFighter = new Fighter(selectedHeroId, spawns[0][0], spawns[0][1], 'solo_0', { isPlayer: true, uid: userId });
-  fighters.push(playerFighter);
-  let idx = 1;
-  for (const rp of remotes) {
-    if (idx >= 8) break;
-    fighters.push(new Fighter(rp.heroId, spawns[idx][0], spawns[idx][1], 'solo_' + idx, { isRemote: true, uid: rp.uid, customName: rp.username }));
-    idx++;
+  let idx = 0;
+  if(isOnline){
+    const roomPlayers=Object.values(onlineRoom.data?.players||{});
+    for(const rp of roomPlayers){
+      if(idx>=spawns.length)break;
+      const team='solo_'+idx, spawn=spawns[idx++];
+      if(rp.uid===userId)playerFighter=new Fighter(rp.heroId||selectedHeroId,spawn[0],spawn[1],team,{isPlayer:true,uid:userId});
+      else fighters.push(new Fighter(rp.heroId||selectedHeroId,spawn[0],spawn[1],team,{isRemote:true,uid:rp.uid,customName:rp.username}));
+    }
+    if(!playerFighter)playerFighter=new Fighter(selectedHeroId,spawns[0][0],spawns[0][1],'solo_0',{isPlayer:true,uid:userId});
+    fighters.unshift(playerFighter);
+  }else{
+    playerFighter = new Fighter(selectedHeroId, spawns[0][0], spawns[0][1], 'solo_0', { isPlayer: true, uid: userId });
+    fighters.push(playerFighter);idx=1;
   }
   const others = HERO_IDS.filter(id => id !== selectedHeroId);
   if (!isOnline) while (idx < 8) {
@@ -1729,6 +1735,7 @@ function setupDuelsMap(isOnline = false) {
   arenaW = 1750; arenaH = 1200;
   const pool = HERO_IDS.filter(id => id !== selectedHeroId).sort(() => Math.random() - 0.5);
   const roomPlayers = isOnline ? Object.values(onlineRoom.data?.players || {}) : [];
+  const me = roomPlayers.find(p => p.uid === userId);
   const opponent = roomPlayers.find(p => p.uid !== userId);
   modeState = {
     blueRoster: [selectedHeroId, pool[0], pool[1]],
@@ -1748,9 +1755,11 @@ function setupDuelsMap(isOnline = false) {
   ];
   if(isOnline){
     fighters=[];summons=[];projectiles=[];portalEffects=[];groundZones=[];fallingTurtles=[];
-    playerFighter=new Fighter(selectedHeroId,260,arenaH/2,'blue',{isPlayer:true,uid:userId,invuln:2});
+    const myTeam=me?.team==='red'?'red':'blue';
+    const myX=myTeam==='blue'?260:arenaW-260, foeX=myTeam==='blue'?arenaW-260:260;
+    playerFighter=new Fighter(selectedHeroId,myX,arenaH/2,myTeam,{isPlayer:true,uid:userId,invuln:2});
     fighters.push(playerFighter);
-    if(opponent)fighters.push(new Fighter(opponent.heroId||selectedHeroId,arenaW-260,arenaH/2,'red',{isRemote:true,uid:opponent.uid,customName:opponent.username,invuln:2}));
+    if(opponent)fighters.push(new Fighter(opponent.heroId||selectedHeroId,foeX,arenaH/2,myTeam==='blue'?'red':'blue',{isRemote:true,uid:opponent.uid,customName:opponent.username,invuln:2}));
   }else spawnDuelRound(0, 0);
 }
 
