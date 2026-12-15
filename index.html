@@ -9,16 +9,17 @@
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Chakra+Petch:wght@600;700;800&display=swap');
 :root{color-scheme:dark;--bg:#090b13;--panel:#111725;--line:#29344a;--muted:#aab4c6;--white:#f4f6fb;--cyan:#70e5e0;--violet:#a78bfa}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#1b2b3d 0,transparent 38%),radial-gradient(ellipse at 90% 20%,#28204a 0,transparent 34%),var(--bg);color:var(--white);font-family:Nunito,system-ui}
-header{height:76px;padding:0 clamp(18px,5vw,70px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff16;background:#080b13a8;backdrop-filter:blur(16px);position:sticky;top:0;z-index:5}
+ .account{cursor:pointer;background:#111725;color:#dce8f5;font-family:Nunito;font-weight:900}header{height:76px;padding:0 clamp(18px,5vw,70px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff16;background:#080b13a8;backdrop-filter:blur(16px);position:sticky;top:0;z-index:5}
 .brand{font:800 23px 'Chakra Petch';letter-spacing:3px}.brand span{color:var(--cyan)}.account{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:9px 13px;border-radius:30px}
 main{max-width:1180px;margin:auto;padding:62px 24px 90px}.eyebrow{color:var(--cyan);font:700 11px 'Chakra Petch';letter-spacing:4px}.hero h1{font:800 clamp(38px,7vw,70px)/.98 'Chakra Petch';margin:15px 0}.hero p{color:var(--muted);font-size:16px;max-width:620px;line-height:1.7}.sectionTitle{display:flex;align-items:end;justify-content:space-between;margin:55px 0 20px}.sectionTitle h2{font:700 24px 'Chakra Petch';margin:0}.sectionTitle span{color:var(--muted);font-size:12px}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.game{position:relative;overflow:hidden;min-height:355px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#182334,#101521 70%);box-shadow:0 20px 65px #0005;transition:.22s}.game:hover{transform:translateY(-5px);border-color:#718aa8;box-shadow:0 26px 75px #0008}.art{height:205px;position:relative;overflow:hidden;display:grid;place-items:center}.art:before,.art:after{content:"";position:absolute;border-radius:50%;filter:blur(1px)}.umbraArt{background:radial-gradient(circle at 50% 65%,#8c4d2e 0,#362337 24%,#111827 66%)}.umbraArt:before{width:180px;height:180px;border:2px solid #f4bd75;box-shadow:0 0 30px #e48b53, inset 0 0 35px #e48b53;transform:rotate(35deg);border-radius:35%}.umbraArt:after{width:110px;height:110px;background:radial-gradient(circle,#ffe0a1,#c15c3d 35%,transparent 70%);opacity:.8}.shooterArt{background:radial-gradient(circle at 50% 60%,#386a68 0,#172d3b 38%,#101521 75%)}.shooterArt:before{width:230px;height:120px;border:2px solid #9de9d4;transform:rotate(-18deg);box-shadow:0 0 35px #55d4bd}.shooterArt:after{width:90px;height:90px;background:radial-gradient(circle,#b7f9e6,#348d82 45%,transparent 72%)}.artLabel{position:absolute;z-index:2;top:16px;left:18px;font:700 10px 'Chakra Petch';letter-spacing:2px;color:#fff;background:#080b13a8;padding:7px 10px;border:1px solid #ffffff35;border-radius:20px}.symbol{position:relative;z-index:1;font:900 70px 'Chakra Petch';color:#fff;text-shadow:0 4px 25px #000}.gameInfo{padding:20px 22px 22px}.gameInfo h3{font:800 25px 'Chakra Petch';margin:0 0 7px}.gameInfo p{min-height:42px;margin:0;color:var(--muted);font-size:13px;line-height:1.55}.bottom{display:flex;align-items:center;justify-content:space-between;margin-top:20px}.tag{font-size:10px;color:#c5d2e7;letter-spacing:1px}.play{border:0;border-radius:10px;padding:12px 20px;background:var(--cyan);color:#071416;font:900 12px Nunito;letter-spacing:1px;cursor:pointer}.play:hover{filter:brightness(1.1);transform:scale(1.03)}.notice{margin-top:28px;padding:15px 18px;border:1px solid #29344a;border-radius:13px;color:var(--muted);font-size:12px;line-height:1.6;background:#11172599}
 #player{display:none;position:fixed;inset:0;background:#05070c;z-index:20}#player.active{display:block}#playerBar{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#101827;border-bottom:1px solid #34435a;font:700 12px 'Chakra Petch';letter-spacing:1px}#back{border:1px solid #52647d;border-radius:8px;background:#1a2638;color:#fff;padding:7px 13px;font-weight:800;cursor:pointer}iframe{display:block;width:100%;height:calc(100% - 48px);border:0;background:#080b13}
+.authShade{display:none;position:fixed;inset:0;z-index:40;background:#03050bdc;backdrop-filter:blur(9px);align-items:center;justify-content:center;padding:18px}.authShade.open{display:flex}.authBox{width:min(440px,100%);background:#111a29;border:1px solid #40516a;border-radius:20px;padding:25px;box-shadow:0 25px 90px #000b}.authBox h2{font:800 27px 'Chakra Petch';margin:0 0 6px}.authBox p{color:var(--muted);font-size:13px;line-height:1.6}.authBox label{display:block;margin:13px 0 6px;font-size:10px;letter-spacing:1.5px;color:#c6d2e4;font-weight:900}.authBox input{width:100%;padding:12px 13px;border-radius:9px;border:1px solid #3b4b62;background:#090f1a;color:white;font:600 14px Nunito;outline:none}.authBox input:focus{border-color:var(--cyan)}.authActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}.authActions button,.authSecondary{padding:11px;border-radius:9px;border:1px solid #45556d;background:#1b293b;color:white;font-weight:900;cursor:pointer}.authActions .primary{background:var(--cyan);color:#071416;border:0}.authSecondary{width:100%;margin-top:9px}.authError{min-height:20px;margin-top:10px;color:#ff9c9c;font-size:12px}.authClose{float:right;background:none;border:0;color:#dce8f5;font-size:22px;cursor:pointer}.accountState{border:1px solid #33465e;border-radius:12px;padding:13px;margin:14px 0;color:#dce8f5;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:720px){header{height:64px}.brand{font-size:18px}main{padding-top:42px}.games{grid-template-columns:1fr}.game{min-height:330px}.art{height:185px}.sectionTitle{margin-top:40px}}
 </style>
 </head>
 <body>
-<header><div class="brand">UMBRA<span> HUB</span></div><div class="account">◉ CUENTA UMBRA · SESIÓN COMPARTIDA</div></header>
+<header><div class="brand">UMBRA<span> HUB</span></div><button class="account" id="accountButton">◉ MI CUENTA</button></header>
 <main>
 <section class="hero"><div class="eyebrow">TU UNIVERSO DE JUEGOS</div><h1>UN LUGAR.<br>MUCHOS MUNDOS.</h1><p>Entra, elige una experiencia y juega. Esta plataforma reúne los juegos del universo UMBRA en un solo sitio.</p></section>
 <div class="sectionTitle"><h2>Explorar experiencias</h2><span>2 JUEGOS DISPONIBLES</span></div>
@@ -28,7 +29,60 @@ main{max-width:1180px;margin:auto;padding:62px 24px 90px}.eyebrow{color:var(--cy
 </section>
 <div class="notice">Las dos experiencias permanecen separadas. Inicia sesión con tu cuenta UMBRA dentro del juego cuando se solicite. Al usar el mismo proyecto de autenticación, ambas pueden reconocer la misma cuenta y sus datos guardados.</div>
 </main>
+<div class="authShade" id="authShade"><div class="authBox"><button class="authClose" id="authClose" aria-label="Cerrar">×</button><div id="authContent"></div></div></div>
 <div id="player"><div id="playerBar"><span id="playingTitle">CARGANDO JUEGO</span><button id="back">← VOLVER A LA PLATAFORMA</button></div><iframe id="gameFrame" title="Juego seleccionado" allow="fullscreen; gamepad; pointer-lock"></iframe></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
+const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let authMode='login',activeSession=null,authBusy=false;
+const authShade=document.getElementById('authShade'),authContent=document.getElementById('authContent'),accountButton=document.getElementById('accountButton');
+function openAccount(){authShade.classList.add('open');renderAccount()}
+function closeAccount(){authShade.classList.remove('open')}
+function escapeText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showAuthError(m){const el=authContent.querySelector('#authError');if(el)el.textContent=m}
+function updateAccountButton(){accountButton.textContent=activeSession?'◉ '+(activeSession.user.email||'MI CUENTA'):'◉ MI CUENTA'}
+function renderAccount(){
+ if(activeSession){
+  authContent.innerHTML='<h2>MI CUENTA UMBRA</h2><p>Tu identidad se comparte entre los juegos compatibles de esta plataforma.</p><div class="accountState">● SESIÓN INICIADA<br><strong>'+escapeText(activeSession.user.email||'Jugador')+'</strong></div><button class="authSecondary" id="signOutBtn">CERRAR SESIÓN</button><button class="authSecondary" id="authDone">LISTO</button>';
+  authContent.querySelector('#signOutBtn').onclick=async()=>{const b=authContent.querySelector('#signOutBtn');b.disabled=true;const {error}=await sb.auth.signOut();if(error){b.disabled=false;showAuthError(error.message);return}activeSession=null;updateAccountButton();renderAccount()};
+  authContent.querySelector('#authDone').onclick=closeAccount;
+ }else{
+  const creating=authMode==='register';
+  authContent.innerHTML='<h2>'+(creating?'CREAR CUENTA':'INICIAR SESIÓN')+'</h2><p>Usa tu cuenta UMBRA para conservar tu identidad y progreso en los juegos compatibles.</p>'+(creating?'<label for="authName">NOMBRE DE JUGADOR</label><input id="authName" maxlength="18" autocomplete="nickname" placeholder="3 a 18 caracteres">':'')+'<label for="authEmail">CORREO ELECTRÓNICO</label><input id="authEmail" type="email" autocomplete="email" placeholder="tu correo"><label for="authPassword">CONTRASEÑA</label><input id="authPassword" type="password" autocomplete="'+(creating?'new-password':'current-password')+'" placeholder="Mínimo 6 caracteres"><div class="authError" id="authError"></div><div class="authActions"><button class="primary" id="authSubmit">'+(creating?'CREAR CUENTA':'ENTRAR')+'</button><button id="authSwitch">'+(creating?'YA TENGO CUENTA':'CREAR CUENTA')+'</button></div><button class="authSecondary" id="guestBtn">CONTINUAR COMO INVITADO</button>';
+  authContent.querySelector('#authSwitch').onclick=()=>{authMode=creating?'login':'register';renderAccount()};
+  authContent.querySelector('#guestBtn').onclick=closeAccount;
+  authContent.querySelector('#authSubmit').onclick=submitPlatformAuth;
+  authContent.querySelector('#authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitPlatformAuth()});
+ }
+}
+async function submitPlatformAuth(){
+ if(authBusy)return;authBusy=true;
+ const creating=authMode==='register',email=authContent.querySelector('#authEmail').value.trim().toLowerCase(),password=authContent.querySelector('#authPassword').value,name=creating?authContent.querySelector('#authName').value.trim():'',btn=authContent.querySelector('#authSubmit');
+ const fail=m=>{showAuthError(m);btn.disabled=false;btn.textContent=creating?'CREAR CUENTA':'ENTRAR';authBusy=false};
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return fail('Escribe un correo válido.');
+ if(creating&&!/^[a-zA-Z0-9_]{3,18}$/.test(name))return fail('El nombre debe tener entre 3 y 18 caracteres: letras, números o _.');
+ if(password.length<6)return fail('La contraseña debe tener al menos 6 caracteres.');
+ if(!sb)return fail('No se pudo conectar con el servicio de cuentas.');
+ btn.disabled=true;btn.textContent='CONECTANDO...';
+ try{
+  let result;
+  if(creating){
+   result=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:name}}});
+   if(result.error)throw result.error;
+   if(!result.data.session){fail('La cuenta fue recibida, pero Supabase exige confirmar el correo. Revisa tu correo o la configuración de confirmación.');return}
+   const {error}=await sb.from('player_profiles').upsert({user_id:result.data.user.id,display_name:name,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+   if(error)console.warn('No se pudo actualizar el nombre público:',error.message);
+  }else{result=await sb.auth.signInWithPassword({email,password});if(result.error)throw result.error}
+  activeSession=result.data.session||null;authBusy=false;updateAccountButton();renderAccount();
+ }catch(e){const m=String(e.message||'No se pudo iniciar sesión.');fail(/rate limit|email rate exceeded|too many requests/i.test(m)?'Supabase alcanzó temporalmente su límite. Espera un poco.':m)}
+}
+accountButton.addEventListener('click',openAccount);
+document.getElementById('authClose').addEventListener('click',closeAccount);
+authShade.addEventListener('click',e=>{if(e.target===authShade)closeAccount()});
+if(sb){sb.auth.getSession().then(({data})=>{activeSession=data.session;updateAccountButton()});sb.auth.onAuthStateChange((_event,session)=>{activeSession=session;updateAccountButton()})}
+</script>
 <script>
 const player=document.getElementById('player'),frame=document.getElementById('gameFrame'),title=document.getElementById('playingTitle');
 document.querySelectorAll('[data-game]').forEach(btn=>btn.addEventListener('click',()=>{const file=btn.dataset.game;title.textContent=file==='umbra.html'?'UMBRA':'SHOOTER SECRETO';frame.src=file;player.classList.add('active');document.body.style.overflow='hidden'}));
