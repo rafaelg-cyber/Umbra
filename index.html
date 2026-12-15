@@ -95,7 +95,7 @@ async function sendGameIdentity(){
     let umbraSave={};
     try{const saved=await sb.from('player_saves').select('save_data').eq('user_id',session.user.id).maybeSingle();umbraSave=saved.data?.save_data||{}}catch(e){console.warn('No se pudo leer el avatar guardado de UMBRA:',e)}
     const profile={
-      type:'UMBRA_PROFILE',userId:session.user.id,
+      type:'UMBRA_PROFILE',userId:session.user.id,accessToken:session.access_token,refreshToken:session.refresh_token,
       userName:q.data?.display_name||session.user.user_metadata?.display_name||'JUGADOR',
       avatarColors:umbraSave.avatarColors||{},
       avatarParts:umbraSave.avatarParts||{},
