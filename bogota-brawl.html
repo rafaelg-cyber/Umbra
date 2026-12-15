@@ -550,7 +550,7 @@
           </select>
         </div>
         <div id="lobby-players-list" style="margin:10px 0;"></div>
-        <p style="font-size:11.5px;color:#94a3b8;text-align:center;">Los cupos vacíos se completan automáticamente con Bots IA al iniciar.</p>
+        <p style="font-size:11.5px;color:#94a3b8;text-align:center;">Solo jugadores reales. Todos entran juntos a la misma arena, sin bots.</p>
         <div class="modal-row" style="justify-content:center;margin-top:12px;">
           <button class="brawl-btn green" id="btn-lobby-ready">✅ LISTO</button>
           <button class="brawl-btn yellow hidden" id="btn-lobby-start">🚀 INICIAR PARTIDA ONLINE</button>
@@ -658,7 +658,7 @@ let userProfile={
  username:'HÉROE_'+Math.floor(100+Math.random()*899),totalCups:0,wins:0,
  heroCups:Object.fromEntries(HERO_IDS_INIT.map(id=>[id,0]))
 };
-let onlineRoom={active:false,code:null,isHost:false,data:null,unsub:null,channel:null,syncTimer:0,lastActionId:0};
+let onlineRoom={active:false,code:null,isHost:false,data:null,unsub:null,channel:null,syncTimer:0,lastActionId:0,matchStarted:false};
 function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600)}
 function getHeroRank(cups){return Math.min(20,Math.floor(cups/25)+1)}
 function getRankColor(rank){if(rank>=15)return '#ef4444';if(rank>=10)return '#a855f7';if(rank>=5)return '#38bdf8';return '#f59e0b'}
@@ -775,17 +775,22 @@ async function joinPrivateRoom(rawCode){
   await subscribeToRoom(code);
  }catch(e){console.warn(e);showToast(e.message||'No se pudo entrar a la sala')}
 }
+function beginOnlineMatch(data){
+ if(!onlineRoom.active||onlineRoom.matchStarted||!data||data.status!=='playing')return;
+ onlineRoom.matchStarted=true;selectedMode=data.mode||'brawlball';
+ document.getElementById('rooms-modal').classList.add('hidden');startMatch(true);
+}
 function consumeRoomUpdate(row){
  if(!row)return;
  const data=mapRoomRow(row);if(!onlineRoom.active||data.code!==onlineRoom.code)return;
  onlineRoom.data=data;onlineRoom.isHost=data.hostId===userId;renderLobbyUI(data);
- if(data.status==='playing'&&gameState!=='playing'){selectedMode=data.mode;document.getElementById('rooms-modal').classList.add('hidden');startMatch(true)}
- else if(data.status==='playing'&&gameState==='playing')applyRemoteOnlineState(data);
+ if(data.status==='playing'&&!onlineRoom.matchStarted)beginOnlineMatch(data);
+ else if(data.status==='playing'&&onlineRoom.matchStarted&&gameState==='playing')applyRemoteOnlineState(data);
 }
 async function subscribeToRoom(code){
  if(onlineRoom.unsub)onlineRoom.unsub();
  if(onlineRoom.channel)await db.removeChannel(onlineRoom.channel);
- onlineRoom.active=true;onlineRoom.code=code;
+ onlineRoom.active=true;onlineRoom.code=code;onlineRoom.matchStarted=false;
  document.getElementById('rooms-entry').classList.add('hidden');document.getElementById('rooms-lobby').classList.remove('hidden');document.getElementById('lobby-code').textContent=code;
  const initial=await fetchRoom(code);if(!initial)throw new Error('La sala ya no existe');
  onlineRoom.data=initial;onlineRoom.isHost=initial.hostId===userId;renderLobbyUI(initial);
@@ -793,7 +798,7 @@ async function subscribeToRoom(code){
   if(payload.eventType==='DELETE'){showToast('El anfitrión cerró la sala');leavePrivateRoom(false);return}
   consumeRoomUpdate(payload.new);
  }).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime de sala:',status)});
- if(initial.status==='playing'&&gameState!=='playing'){selectedMode=initial.mode;document.getElementById('rooms-modal').classList.add('hidden');startMatch(true)}
+ if(initial.status==='playing')beginOnlineMatch(initial);
 }
 async function updateRoom(patch){
  if(!onlineRoom.active||!db||!currentUser)return;
@@ -1447,7 +1452,10 @@ async function syncOnlineFrame(dt){
   [`players.${userId}.hp`]:Math.round(playerFighter.hp),
   [`players.${userId}.alive`]:playerFighter.alive
  };
- if(onlineRoom.isHost&&ball)patch.ballState={x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)};
+ if(onlineRoom.isHost){
+  for(const f of fighters){if(f.uid){patch[`players.${f.uid}.x`]=Math.round(f.x);patch[`players.${f.uid}.y`]=Math.round(f.y);patch[`players.${f.uid}.hp`]=Math.round(f.hp);patch[`players.${f.uid}.alive`]=!!f.alive;}}
+  if(ball)patch.ballState={x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)};
+ }
  try{await updateRoom(patch)}catch(e){}
 }
 
@@ -1571,7 +1579,7 @@ function drawHeroRig(c, def, opts) {
 // 8. GENERACIÓN DE LOS 7 MAPAS GRANDES DE BOGOTÁ
 // ============================================================================
 function startMatch(isOnline = false) {
-  gameState = 'playing'; matchTime = 0; spectateIdx = 0;
+  gameState = 'playing'; if(isOnline)onlineRoom.matchStarted=true; matchTime = 0; spectateIdx = 0;
   playerStats = { kills: 0, dmg: 0 };
   practiceStats = { lastHit: 0, total: 0, events: [] };
   fighters = []; summons = []; groundZones = []; fallingTurtles = [];
@@ -1638,7 +1646,7 @@ function setupRoyaleMap(isOnline) {
     idx++;
   }
   const others = HERO_IDS.filter(id => id !== selectedHeroId);
-  while (idx < 8) {
+  if (!isOnline) while (idx < 8) {
     fighters.push(new Fighter(others[(idx - 1) % others.length], spawns[idx][0], spawns[idx][1], 'solo_' + idx));
     idx++;
   }
@@ -1717,12 +1725,14 @@ function setupHotZoneMap(isOnline) {
   spawn3v3Teams(isOnline);
 }
 
-function setupDuelsMap() {
+function setupDuelsMap(isOnline = false) {
   arenaW = 1750; arenaH = 1200;
   const pool = HERO_IDS.filter(id => id !== selectedHeroId).sort(() => Math.random() - 0.5);
+  const roomPlayers = isOnline ? Object.values(onlineRoom.data?.players || {}) : [];
+  const opponent = roomPlayers.find(p => p.uid !== userId);
   modeState = {
     blueRoster: [selectedHeroId, pool[0], pool[1]],
-    redRoster: [...HERO_IDS].sort(() => Math.random() - 0.5).slice(0, 3),
+    redRoster: isOnline ? [opponent?.heroId || selectedHeroId] : [...HERO_IDS].sort(() => Math.random() - 0.5).slice(0, 3),
     blueIdx: 0, redIdx: 0, roundResetTimer: 0
   };
   walls = [
@@ -1736,7 +1746,12 @@ function setupDuelsMap() {
     { x: 740, y: 220, w: 270, h: 110 }, { x: 740, y: 870, w: 270, h: 110 },
     { x: 300, y: 510, w: 130, h: 180 }, { x: 1320, y: 510, w: 130, h: 180 }
   ];
-  spawnDuelRound(0, 0);
+  if(isOnline){
+    fighters=[];summons=[];projectiles=[];portalEffects=[];groundZones=[];fallingTurtles=[];
+    playerFighter=new Fighter(selectedHeroId,260,arenaH/2,'blue',{isPlayer:true,uid:userId,invuln:2});
+    fighters.push(playerFighter);
+    if(opponent)fighters.push(new Fighter(opponent.heroId||selectedHeroId,arenaW-260,arenaH/2,'red',{isRemote:true,uid:opponent.uid,customName:opponent.username,invuln:2}));
+  }else spawnDuelRound(0, 0);
 }
 
 function spawnDuelRound(blueSuper, redSuper) {
@@ -1779,6 +1794,21 @@ function setupPracticeMap() {
 
 function spawn3v3Teams(isOnline) {
   const pool = HERO_IDS.filter(id => id !== selectedHeroId).sort(() => Math.random() - 0.5);
+  if(isOnline){
+    const roomPlayers=Object.values(onlineRoom.data?.players||{});
+    const me=roomPlayers.find(p=>p.uid===userId);const myTeam=me?.team||'blue';
+    const blueSpawns=[[240,arenaH/2],[240,arenaH/2-220],[240,arenaH/2+220]];
+    const redSpawns=[[arenaW-240,arenaH/2],[arenaW-240,arenaH/2-220],[arenaW-240,arenaH/2+220]];
+    let bi=0,ri=0;
+    for(const p of roomPlayers){
+      const team=p.team==='red'?'red':'blue';const spawn=team==='blue'?blueSpawns[bi++]:redSpawns[ri++];
+      if(!spawn)continue;
+      if(p.uid===userId)playerFighter=new Fighter(p.heroId||selectedHeroId,spawn[0],spawn[1],team,{isPlayer:true,uid:userId});
+      else fighters.push(new Fighter(p.heroId||selectedHeroId,spawn[0],spawn[1],team,{isRemote:true,uid:p.uid,customName:p.username}));
+    }
+    if(!playerFighter)playerFighter=new Fighter(selectedHeroId,240,arenaH/2,myTeam,{isPlayer:true,uid:userId});
+    fighters.unshift(playerFighter);return;
+  }
   const blueSpawns = [[240, arenaH/2], [240, arenaH/2 - 220], [240, arenaH/2 + 220]];
   const redSpawns  = [[arenaW-240, arenaH/2], [arenaW-240, arenaH/2 - 220], [arenaW-240, arenaH/2 + 220]];
   const myTeam = (isOnline && onlineRoom.data?.players?.[userId]?.team) || 'blue';
@@ -2250,7 +2280,10 @@ document.getElementById('btn-lobby-ready').addEventListener('click', async () =>
 });
 document.getElementById('btn-lobby-start').addEventListener('click', async () => {
   if (!onlineRoom.active || !onlineRoom.isHost || !db) return;
-  await updateRoom({status:'playing'});
+  const players=Object.values(onlineRoom.data?.players||{});
+  if(players.length<2){showToast('Necesitan entrar al menos 2 jugadores reales');return;}
+  if(players.some(p=>!p.ready)){showToast('Todos los jugadores deben marcar LISTO');return;}
+  try{await updateRoom({status:'playing'});}catch(e){console.warn(e);showToast('No se pudo iniciar la partida');}
 });
 document.getElementById('btn-lobby-leave').addEventListener('click', () => { leavePrivateRoom(true); document.getElementById('rooms-modal').classList.add('hidden'); });
 
