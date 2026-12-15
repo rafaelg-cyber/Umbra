@@ -39,6 +39,7 @@ begin
  update public.bogota_rooms set players=r.players,updated_at=now() where code=r.code returning * into r;
  return r;
 end $$;
+revoke all on function public.join_bogota_room(text,jsonb) from public;
 grant execute on function public.join_bogota_room(text,jsonb) to authenticated;
 create or replace function public.update_bogota_room(p_code text,p_patch jsonb,p_ball_state jsonb default null)
 returns void language plpgsql security definer set search_path=public as $$
@@ -66,6 +67,7 @@ begin
  if p_ball_state is not null and r.host_id=auth.uid() then r.ball_state:=p_ball_state; end if;
  update public.bogota_rooms set players=r.players,mode=r.mode,status=r.status,ball_state=r.ball_state,updated_at=now() where code=r.code;
 end $$;
+revoke all on function public.update_bogota_room(text,jsonb,jsonb) from public;
 grant execute on function public.update_bogota_room(text,jsonb,jsonb) to authenticated;
 create or replace function public.leave_bogota_room(p_code text)
 returns void language plpgsql security definer set search_path=public as $$
@@ -77,6 +79,7 @@ begin
  if r.host_id=auth.uid() then delete from public.bogota_rooms where code=r.code;
  else update public.bogota_rooms set players=players-uid,updated_at=now() where code=r.code; end if;
 end $$;
+revoke all on function public.leave_bogota_room(text) from public;
 grant execute on function public.leave_bogota_room(text) to authenticated;
 create index if not exists bogota_rooms_created_idx on public.bogota_rooms(created_at desc);
 do $$ begin alter publication supabase_realtime add table public.bogota_rooms;
