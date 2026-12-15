@@ -647,7 +647,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // ============================================================================
-// 0. FIREBASE AUTH, PERFIL, COPAS Y SALAS PRIVADAS ONLINE
+// 0. SUPABASE AUTH, PERFIL, COPAS Y SALAS PRIVADAS ONLINE
 // ============================================================================
 const SUPABASE_URL='https://lxmfbvajgzhgmuwdsqrs.supabase.co';
 const SUPABASE_KEY='sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
@@ -671,7 +671,7 @@ function writeLocalProfile(){
  recalcTotalCups();
  try{localStorage.setItem(localProfileKey(),JSON.stringify({username:userProfile.username,wins:userProfile.wins,heroCups:userProfile.heroCups,totalCups:userProfile.totalCups,updatedAt:Date.now()}))}catch(e){console.warn('No se pudo escribir el guardado local',e)}
 }
-async function initFirebase(){
+async function initSupabase(){
  if(!userId){userId=localStorage.getItem('bogota-brawl-guest-id');if(!userId){userId='guest_'+crypto.randomUUID();localStorage.setItem('bogota-brawl-guest-id',userId)}}
  readLocalProfile();
  document.getElementById('prof-uid').textContent=userId;
@@ -1427,7 +1427,7 @@ class Fighter {
 }
 
 // ============================================================================
-// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (FIREBASE FIRESTORE)
+// 6. SINCRONIZACIÓN ONLINE EN PARTIDA (SUPABASE REALTIME)
 // ============================================================================
 async function broadcastAction(type,tx,ty){
  if(!onlineRoom.active||!db||!currentUser||!playerFighter)return;
@@ -2691,7 +2691,7 @@ function loop(ts) {
 }
 
 window.onload = function () {
-  initFirebase();
+  initSupabase();
   refreshProfileUI();
   lastTs = performance.now();
   requestAnimationFrame(loop);
