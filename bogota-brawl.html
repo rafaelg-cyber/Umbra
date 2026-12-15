@@ -835,10 +835,14 @@ function renderLobbyUI(data) {
 async function leavePrivateRoom(deleteIfHost = true) {
   if (onlineRoom.unsub) { onlineRoom.unsub(); onlineRoom.unsub = null; }
   if (onlineRoom.active && onlineRoom.code && db && currentUser) {
-    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
+    const code=onlineRoom.code;
     try {
-      if (deleteIfHost && onlineRoom.isHost) await deleteDoc(ref);
-    } catch (e) {}
+      if (deleteIfHost && onlineRoom.isHost) await db.from('bogota_rooms').delete().eq('code',code);
+      else {
+        const q=await db.from('bogota_rooms').select('players').eq('code',code).maybeSingle();
+        if(q.data){const players={...(q.data.players||{})};delete players[userId];await db.from('bogota_rooms').update({players,updated_at:new Date().toISOString()}).eq('code',code)}
+      }
+    } catch (e) { console.warn('No se pudo abandonar la sala:',e); }
   }
   onlineRoom.active = false; onlineRoom.code = null; onlineRoom.isHost = false; onlineRoom.data = null;
   document.getElementById('rooms-entry').classList.remove('hidden');
@@ -1453,15 +1457,13 @@ class Fighter {
 // ============================================================================
 // 6. SINCRONIZACIÓN ONLINE EN PARTIDA (FIREBASE FIRESTORE)
 // ============================================================================
-async function broadcastAction(type, tx, ty) {
+async function broadcastOnlineAction(type, tx, ty) {
   if (!onlineRoom.active || !db || !currentUser || !playerFighter) return;
   onlineRoom.lastActionId++;
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
   try {
-    await updateDoc(ref, {
-      [`players.${userId}.action`]: { id: onlineRoom.lastActionId, type, tx: Math.round(tx), ty: Math.round(ty) }
-    });
-  } catch (e) {}
+    const {error}=await db.rpc('update_bogota_player',{p_code:onlineRoom.code,p_patch:{action:{id:onlineRoom.lastActionId,type,tx:Math.round(tx),ty:Math.round(ty)}},p_ball_state:null});
+    if(error)throw error;
+  } catch(e) { console.warn('No se pudo sincronizar el ataque:',e); }
 }
 
 async function syncOnlineFrame(dt) {
@@ -1469,18 +1471,14 @@ async function syncOnlineFrame(dt) {
   onlineRoom.syncTimer += dt;
   if (onlineRoom.syncTimer < 0.11) return;
   onlineRoom.syncTimer = 0;
-  const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', onlineRoom.code);
-  const payload = {
-    [`players.${userId}.x`]: Math.round(playerFighter.x),
-    [`players.${userId}.y`]: Math.round(playerFighter.y),
-    [`players.${userId}.aimAngle`]: Number(playerFighter.aimAngle.toFixed(2)),
-    [`players.${userId}.hp`]: Math.round(playerFighter.hp),
-    [`players.${userId}.alive`]: playerFighter.alive
+  const patch = {
+    x:Math.round(playerFighter.x), y:Math.round(playerFighter.y),
+    aimAngle:Number(playerFighter.aimAngle.toFixed(2)),
+    hp:Math.round(playerFighter.hp), alive:playerFighter.alive
   };
-  if (onlineRoom.isHost && ball) {
-    payload.ballState = { x: Math.round(ball.x), y: Math.round(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy) };
-  }
-  try { await updateDoc(ref, payload); } catch (e) {}
+  const ballState=onlineRoom.isHost&&ball?{x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)}:null;
+  try { const {error}=await db.rpc('update_bogota_player',{p_code:onlineRoom.code,p_patch:patch,p_ball_state:ballState}); if(error)throw error; }
+  catch(e) { console.warn('Error de sincronización online:',e); }
 }
 
 function applyRemoteOnlineState(data) {
