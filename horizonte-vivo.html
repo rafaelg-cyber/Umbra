@@ -2559,7 +2559,7 @@
     const HV_CLOUD_GAME_ID = 'horizonte-vivo';
     const HV_SUPABASE_URL = 'https://lxmfbvajgzhgmuwdsqrs.supabase.co';
     const HV_SUPABASE_KEY = 'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
-    let hvCloud = null, hvCloudUid = null, hvCloudTimer = null, hvCloudBusy = false;
+    let hvCloud = null, hvCloudUid = null, hvCloudTimer = null, hvCloudBusy = false, hvConnectingUid = null;
     const hvLocalSave = saveGame;
     saveGame = function () {
       hvLocalSave();
@@ -2590,11 +2590,13 @@
       } catch (err) { console.warn('No se pudo guardar Horizonte Vivo en Supabase:', err); }
     }
     async function hvConnectProfile(profile) {
+      if (profile?.userId && (hvCloudUid === profile.userId || hvConnectingUid === profile.userId)) return;
       if (!profile?.userId || !profile.accessToken || !profile.refreshToken) {
         hvCloudUid = null;
         hvCloud = null;
         return;
       }
+      hvConnectingUid = profile.userId;
       try {
         hvCloud = window.supabase.createClient(HV_SUPABASE_URL, HV_SUPABASE_KEY, {
           auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
@@ -2637,8 +2639,10 @@
             return;
           }
         }
+        hvConnectingUid = null;
       } catch (err) {
         hvCloudUid = null;
+        hvConnectingUid = null;
         console.warn('No se pudo conectar el guardado de Horizonte Vivo:', err);
       }
     }
