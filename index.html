@@ -92,8 +92,8 @@ async function sendGameIdentity(){
     const {data}=await sb.auth.getSession(),session=data.session;
     if(!session){frame.contentWindow.postMessage({type:'UMBRA_PROFILE',userId:null,userName:'INVITADO'},'*');return}
     const q=await sb.from('player_profiles').select('display_name').eq('user_id',session.user.id).maybeSingle();
-    const saved=await sb.from('player_saves').select('save_data').eq('user_id',session.user.id).maybeSingle();
-    const umbraSave=saved.data?.save_data||{};
+    let umbraSave={};
+    try{const saved=await sb.from('player_saves').select('save_data').eq('user_id',session.user.id).maybeSingle();umbraSave=saved.data?.save_data||{}}catch(e){console.warn('No se pudo leer el avatar guardado de UMBRA:',e)}
     const profile={
       type:'UMBRA_PROFILE',userId:session.user.id,
       userName:q.data?.display_name||session.user.user_metadata?.display_name||'JUGADOR',
