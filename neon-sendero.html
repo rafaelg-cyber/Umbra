@@ -724,7 +724,18 @@
 
     .v-stat-label { font-size: 0.68rem; color: #94a3b8; text-transform: uppercase; }
     .v-stat-value { font-family: 'JetBrains Mono', monospace; font-size: 1rem; font-weight: 800; color: #f8fafc; }
-  </style>
+  
+/* Adaptación de controles para pantallas táctiles y escritorio */
+@media (pointer:fine) and (min-width:901px){#touch-controls{display:none!important}#controls-hint{display:block}}
+@media (pointer:coarse),(max-width:900px){
+ #touch-controls{display:flex;gap:8px;bottom:max(10px,env(safe-area-inset-bottom));left:8px;right:8px;align-items:flex-end}
+ .touch-pad{gap:6px;flex-wrap:wrap;max-width:48%;justify-content:center}
+ .touch-btn{width:clamp(42px,11vw,58px);height:clamp(42px,11vw,58px);font-size:clamp(.62rem,2.5vw,.82rem);touch-action:none}
+ #hud{top:6px;left:6px;right:6px;gap:4px}.hud-group{padding:4px 6px;gap:5px}
+ .level-pills{max-width:58vw;max-height:82px;overflow:auto}.lvl-pill{width:22px;height:22px}
+}
+@media(max-width:520px){#touch-controls{inset:auto 5px 8px;gap:4px}.touch-pad{gap:4px}.touch-btn{width:44px;height:44px;font-size:.62rem}}
+</style>
 </head>
 <body>
   <div id="game-wrapper">
@@ -1764,9 +1775,12 @@
     function bindTouch(id, onDown, onUp) {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); el.classList.add('pressed'); onDown(); }, { passive: false });
-      el.addEventListener('touchend', (e) => { e.preventDefault(); el.classList.remove('pressed'); onUp(); }, { passive: false });
-      el.addEventListener('touchcancel', () => { el.classList.remove('pressed'); onUp(); });
+      let activePointer = null;
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); activePointer=e.pointerId; el.setPointerCapture?.(e.pointerId); el.classList.add('pressed'); onDown(); });
+      const release = (e) => { if(activePointer!==null && e.pointerId!==activePointer)return; activePointer=null; el.classList.remove('pressed'); onUp(); };
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('lostpointercapture', release);
     }
     bindTouch('t-left', () => keys.left = true, () => keys.left = false);
     bindTouch('t-right', () => keys.right = true, () => keys.right = false);
