@@ -934,6 +934,10 @@
      */
 
     const canvas = document.getElementById('gameCanvas');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Juego Neón. Haz clic aquí para activar los controles.');
+    window.addEventListener('pointerdown', () => { try { window.focus(); canvas.focus({preventScroll:true}); } catch (_) {} }, {passive:true});
+    window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); });
     const ctx = canvas.getContext('2d');
 
     // UI Refs
