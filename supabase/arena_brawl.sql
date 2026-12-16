@@ -14,7 +14,7 @@ alter table public.arena_brawl_rooms enable row level security;
 drop policy if exists "arena brawl authenticated read" on public.arena_brawl_rooms;
 create policy "arena brawl authenticated read" on public.arena_brawl_rooms for select to authenticated using(true);
 drop policy if exists "arena brawl host creates" on public.arena_brawl_rooms;
-create policy "arena brawl host creates" on public.arena_brawl_rooms for insert to authenticated with check(auth.uid()=host_id);
+create policy "arena brawl host creates" on public.arena_brawl_rooms for insert to authenticated with check(auth.uid()=host_id and players ? auth.uid()::text and jsonb_object_length(players)=1);
 drop policy if exists "arena brawl members update" on public.arena_brawl_rooms;
 create policy "arena brawl members update" on public.arena_brawl_rooms for update to authenticated using(auth.uid()=host_id or players ? auth.uid()::text) with check(auth.uid()=host_id or players ? auth.uid()::text);
 drop policy if exists "arena brawl host deletes" on public.arena_brawl_rooms;
