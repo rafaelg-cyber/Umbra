@@ -1123,6 +1123,7 @@ class Fighter {
     this.maxHp = this.isDummy ? 12000 : this.def.maxHp;
     this.hp = this.maxHp; this.shield = 0;
     this.alive = true; this.respawnTimer = 0;
+    this.respawnsRemaining = ['royale','knockout','duels'].includes(selectedMode) ? 1 : Infinity;
     this.invulnTimer = opts.invuln || 0;
     this.ammo = 3; this.maxAmmo = 3; this.attackCd = 0;
     this.superCharge = 0; this.outOfCombatTimer = 0;
@@ -1202,8 +1203,12 @@ class Fighter {
         powerCubes.push({ x: this.x+Math.cos(a)*26, y: this.y+Math.sin(a)*26, bob: Math.random()*6 });
       }
     }
-    if (selectedMode === 'brawlball' || selectedMode === 'gemgrab' || selectedMode === 'hotzone') {
+    if (['brawlball','gemgrab','hotzone'].includes(selectedMode)) {
       this.respawnTimer = 3.0;
+    } else if (['royale','knockout','duels'].includes(selectedMode) && this.respawnsRemaining > 0) {
+      this.respawnsRemaining--;
+      this.respawnTimer = 3.0;
+      addFloatingText(this.x, this.y - 42, '¡UNA VIDA MÁS!', '#38bdf8', true);
     }
   }
 
@@ -1375,8 +1380,9 @@ class Fighter {
     this.t += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (!this.alive) {
-      if (this.respawnTimer > 0) {
-        this.respawnTimer -= dt;
+      const hostOwnsRemoteRespawn = this.isRemote && onlineRoom.active && onlineRoom.isHost;
+      if ((!this.isRemote || hostOwnsRemoteRespawn) && this.respawnTimer > 0) {
+        this.respawnTimer = Math.max(0, this.respawnTimer - dt);
         if (this.respawnTimer <= 0) this.respawn(2.5);
       }
       return;
@@ -1472,10 +1478,15 @@ async function syncOnlineFrame(dt){
   [`players.${userId}.y`]:Math.round(playerFighter.y),
   [`players.${userId}.aimAngle`]:Number(playerFighter.aimAngle.toFixed(2)),
   [`players.${userId}.hp`]:Math.round(playerFighter.hp),
-  [`players.${userId}.alive`]:playerFighter.alive
+  [`players.${userId}.alive`]:playerFighter.alive,
+  [`players.${userId}.respawnTimer`]:Number(playerFighter.respawnTimer.toFixed(2)),
+  [`players.${userId}.invulnTimer`]:Number(playerFighter.invulnTimer.toFixed(2)),
+  [`players.${userId}.shield`]:Math.round(playerFighter.shield),
+  [`players.${userId}.powerCubes`]:playerFighter.powerCubes,
+  [`players.${userId}.gems`]:playerFighter.gems
  };
  if(onlineRoom.isHost){
-  for(const f of fighters){if(f.uid){patch[`players.${f.uid}.x`]=Math.round(f.x);patch[`players.${f.uid}.y`]=Math.round(f.y);patch[`players.${f.uid}.hp`]=Math.round(f.hp);patch[`players.${f.uid}.alive`]=!!f.alive;}}
+  for(const f of fighters){if(f.uid){patch[`players.${f.uid}.x`]=Math.round(f.x);patch[`players.${f.uid}.y`]=Math.round(f.y);patch[`players.${f.uid}.hp`]=Math.round(f.hp);patch[`players.${f.uid}.alive`]=!!f.alive;patch[`players.${f.uid}.respawnTimer`]=Number(f.respawnTimer.toFixed(2));patch[`players.${f.uid}.invulnTimer`]=Number(f.invulnTimer.toFixed(2));patch[`players.${f.uid}.shield`]=Math.round(f.shield);patch[`players.${f.uid}.powerCubes`]=f.powerCubes;patch[`players.${f.uid}.gems`]=f.gems;}}
   if(ball)patch.ballState={x:Math.round(ball.x),y:Math.round(ball.y),vx:Math.round(ball.vx),vy:Math.round(ball.vy)};
  }
  try{await updateRoom(patch)}catch(e){}
@@ -1489,7 +1500,13 @@ function applyRemoteOnlineState(data) {
     f.rx = rp.x ?? f.x; f.ry = rp.y ?? f.y;
     f.aimAngle = rp.aimAngle ?? f.aimAngle;
     f.facing = Math.cos(f.aimAngle) >= 0 ? 1 : -1;
-    f.hp = rp.hp ?? f.hp; f.alive = rp.alive ?? f.alive;
+    f.hp = rp.hp ?? f.hp;
+    f.alive = rp.alive ?? f.alive;
+    f.respawnTimer = Number.isFinite(rp.respawnTimer) ? Math.max(0, rp.respawnTimer) : (f.alive ? 0 : Math.max(f.respawnTimer, 3));
+    f.invulnTimer = rp.invulnTimer ?? f.invulnTimer;
+    f.shield = rp.shield ?? f.shield;
+    f.powerCubes = rp.powerCubes ?? f.powerCubes;
+    f.gems = rp.gems ?? f.gems;
     if (rp.action && rp.action.id !== f.lastSeenActionId) {
       f.lastSeenActionId = rp.action.id;
       if (rp.action.type === 'basic') f.basicAttack(rp.action.tx, rp.action.ty, true);
@@ -2003,12 +2020,16 @@ function updateRespawnOverlay() {
     sub.textContent = 'Reaparecerás en tu base con escudo protector (2.5s)';
   } else if (selectedMode === 'knockout') {
     ov.classList.remove('hidden'); sc.classList.remove('hidden');
-    title.textContent = 'MODO ESPECTADOR';
-    sub.textContent = 'Sin reaparición hasta la siguiente ronda';
+    title.textContent = playerFighter.respawnTimer > 0 ? `REAPARECIENDO EN ${Math.ceil(playerFighter.respawnTimer)}...` : 'MODO ESPECTADOR';
+    sub.textContent = playerFighter.respawnTimer > 0 ? 'Tienes una reaparición extra en esta ronda.' : 'Observa la arena mientras termina la ronda.';
   } else if (selectedMode === 'duels') {
     ov.classList.remove('hidden'); sc.classList.add('hidden');
     title.textContent = 'PREPARANDO SIGUIENTE HÉROE...';
     sub.textContent = 'Tu carga de Súper se conservará';
+  } else if (selectedMode === 'royale') {
+    ov.classList.remove('hidden'); sc.classList.add('hidden');
+    title.textContent = `REAPARECIENDO EN ${Math.ceil(playerFighter.respawnTimer)}...`;
+    sub.textContent = 'Tienes una reaparición extra. ¡Vuelve al combate!';
   } else {
     ov.classList.add('hidden');
   }
@@ -2036,9 +2057,9 @@ function updateModeLogic(dt) {
         }
       }
     }
-    const alive = fighters.filter(f => f.alive);
-    pill.innerHTML = `<span class="score-mid">☠️ PLAZA DE BOLÍVAR · VIVOS: <strong style="color:#4ade80">${alive.length}/8</strong></span>`;
-    if (!playerFighter.alive) {
+    const alive = fighters.filter(f => f.alive || f.respawnTimer > 0);
+    pill.innerHTML = `<span class="score-mid">☠️ PLAZA DE BOLÍVAR · EN JUEGO: <strong style="color:#4ade80">${alive.length}/8</strong></span>`;
+    if (!playerFighter.alive && playerFighter.respawnTimer <= 0) {
       const rank = alive.length + 1;
       const delta = rank <= 2 ? 8 : (rank <= 4 ? 4 : (rank <= 6 ? -1 : -4));
       endMatch(rank <= 3, `PUESTO #${rank}`, 'Caíste en la Plaza de Bolívar.', delta);
@@ -2047,8 +2068,8 @@ function updateModeLogic(dt) {
     }
   }
   else if (selectedMode === 'knockout') {
-    const bAlive = fighters.filter(f => f.team === 'blue' && f.alive).length;
-    const rAlive = fighters.filter(f => f.team === 'red' && f.alive).length;
+    const bAlive = fighters.filter(f => f.team === 'blue' && (f.alive || f.respawnTimer > 0)).length;
+    const rAlive = fighters.filter(f => f.team === 'red' && (f.alive || f.respawnTimer > 0)).length;
     pill.innerHTML = `<span class="score-blue">AZUL ${modeState.blueWins} (${bAlive}●)</span><span class="score-mid">MONSERRATE · R${modeState.round}</span><span class="score-red">(${rAlive}●) ${modeState.redWins} ROJO</span>`;
     if (modeState.roundResetTimer > 0) {
       modeState.roundResetTimer -= dt;
