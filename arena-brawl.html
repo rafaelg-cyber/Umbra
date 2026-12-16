@@ -354,8 +354,6 @@
 
 #bb-pc-hint{display:none;position:absolute;z-index:12;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#080d1bd9;border:1px solid #ffffff25;color:#dbeafe;font-size:11px;pointer-events:none;white-space:nowrap}
 @media (pointer:fine) and (min-width:901px){#game-container.playing #bb-pc-hint{display:block}}
-@media (pointer:coarse),(max-width:900px){#bb-touch{display:flex}}
-@media (max-width:520px){#bb-touch{inset:auto 5px 8px;gap:3px}.bb-stick-zone,.bb-aim-zone{width:112px;height:112px}.bb-stick-knob,.bb-aim-knob{width:44px;height:44px}.bb-touch-btn{width:56px;height:56px;font-size:9px}}
 
 </style>
 </head>
@@ -363,9 +361,6 @@
 <div id="game-container">
   <canvas id="game-canvas"></canvas>
   
-    <div class="bb-aim-zone" id="bb-aim-stick"><div class="bb-aim-base"></div><div class="bb-aim-knob" id="bb-aim-knob"></div></div>
-    <div class="bb-touch-actions"><button class="bb-touch-btn attack" id="bb-attack-touch">ATAQUE</button><button class="bb-touch-btn super" id="bb-super-touch">SÚPER</button></div>
-  </div>
   <div id="bb-pc-hint">WASD / Flechas: mover · Ratón: apuntar · Clic izquierdo: ataque · Espacio / E: súper</div>
   <div id="center-banner">¡PELEEN!</div>
   <div id="toast" class="toast-msg"></div>
