@@ -306,6 +306,7 @@
     }
   
 /* Controles de Horizonte Vivo: joystick, cámara táctil y acciones */
+#game-container canvas{touch-action:none}
 #hv-touch{position:fixed;inset:auto 14px 14px;z-index:80;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;gap:12px}
 #hv-stick{width:142px;height:142px;position:relative;pointer-events:auto;touch-action:none;flex:0 0 auto}
 #hv-stick .base{position:absolute;inset:7px;border-radius:50%;background:#0f172a88;border:2px solid #ffffff55;box-shadow:0 8px 24px #0008;backdrop-filter:blur(5px)}
@@ -1777,7 +1778,7 @@
     hvBindAction('hv-slam',()=>trySlam());
     hvBindAction('hv-grapple',()=>tryGrapple());
     hvBindAction('hv-talk',()=>{if(player.nearestNpc)openNpcDialog(player.nearestNpc);else if(player.nearestOrb)tryGrapple()});
-    function hvUpdateTouchVisibility(){if(hvTouch)hvTouch.style.display=(game.started&&!game.paused&&!game.won)?'flex':'none';}
+    function hvUpdateTouchVisibility(){if(hvTouch){const mobile=window.matchMedia('(pointer:coarse), (max-width:760px)').matches;hvTouch.style.display=(mobile&&game.started&&!game.paused&&!game.won)?'flex':'none';}}
 
     window.addEventListener('keydown', (e) => {
       keysDown[e.code] = true;
