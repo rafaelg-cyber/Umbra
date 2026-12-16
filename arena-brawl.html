@@ -493,7 +493,7 @@
 
       <div class="menu-footer">
         <div class="lore-teaser">
-          <strong>⚠️ AMENAZA SOBRE ARENA:</strong> El Alien Gigante obliga a los 8 superhéroes a pelear en coliseos bogotanos. <strong>Si el espectáculo para, la Tierra desaparece.</strong>
+          <strong>⚠️ AMENAZA SOBRE ARENA:</strong> El Alien Gigante obliga a los combatientes a pelear en arenas de combate. <strong>Si el espectáculo para, la Tierra desaparece.</strong>
         </div>
         <div class="play-actions">
           <button class="brawl-btn blue" id="btn-open-rooms" style="padding:11px 18px;font-size:13.5px;">🌐 SALAS PRIVADAS (ONLINE)</button>
@@ -619,7 +619,7 @@
         <div class="scoreboard-pill" id="scoreboard-pill">
           <span class="score-mid">CARGANDO...</span>
         </div>
-        <div class="online-badge hidden" id="hud-online-badge">🌐 ONLINE · SALA BOG-000</div>
+        <div class="online-badge hidden" id="hud-online-badge">🌐 ONLINE · SALA ARE-000</div>
       </div>
 
       <div class="hud-top-right">
@@ -768,7 +768,7 @@ async function openRankingModal(){
   listEl.innerHTML=rows.slice(0,15).map((r,i)=>'<div class="lb-row '+(r.uid===userId?'me':'')+'"><span>#'+(i+1)+' '+String(r.username||'HÉROE').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+' <small style="color:#94a3b8;">('+getGlobalRankName(r.totalCups||0)+')</small></span><span style="color:#facc15;">🏆 '+(r.totalCups||0)+'</span></div>').join('')||'<p style="text-align:center;">Aún no hay jugadores registrados.</p>';
  }catch(e){console.warn(e);listEl.innerHTML='<p style="text-align:center;color:#f87171;">No se pudo cargar el ranking. Revisa la migración Supabase.</p>'}
 }
-function genRoomCode(){return 'BOG-'+Math.floor(100+Math.random()*900)}
+function genRoomCode(){return 'ARE-'+Math.floor(100+Math.random()*900)}
 function mapRoomRow(row){return row?{code:row.code,hostId:row.host_id,mode:row.mode,status:row.status,players:row.players||{},ballState:row.ball_state||null}:null}
 async function fetchRoom(code){
  const {data,error}=await db.from('arena_brawl_rooms').select('*').eq('code',code).maybeSingle();
