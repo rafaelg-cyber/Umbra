@@ -314,7 +314,7 @@
 #hv-actions{display:grid;grid-template-columns:repeat(2,64px);gap:9px;pointer-events:auto}
 .hv-touch-btn{width:64px;height:64px;border-radius:50%;border:2px solid #ffffff80;background:#101c31eF;color:#fff;font:900 10px Nunito, sans-serif;box-shadow:0 6px 18px #0008;touch-action:none}
 .hv-touch-btn.primary{border-color:#fde047;background:#713f12eF}.hv-touch-btn:active,.hv-touch-btn.pressed{transform:scale(.94);filter:brightness(1.25)}
-#hv-pc-hint{position:fixed;z-index:14;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#0b1425d9;border:1px solid #ffffff30;color:#e2e8f0;font-size:11px;pointer-events:none;white-space:nowrap}
+#hv-pc-hint{display:none;position:fixed;z-index:14;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#0b1425d9;border:1px solid #ffffff30;color:#e2e8f0;font-size:11px;pointer-events:none;white-space:nowrap}
 @media(pointer:coarse),(max-width:760px){#hv-touch{display:flex}#hv-pc-hint{display:none}}
 @media(max-width:520px){#hv-touch{inset:auto 5px 8px;gap:4px}#hv-stick{width:112px;height:112px}#hv-stick-knob{width:44px;height:44px}#hv-actions{grid-template-columns:repeat(2,55px);gap:6px}.hv-touch-btn{width:55px;height:55px;font-size:9px}}
 
@@ -1778,7 +1778,7 @@
     hvBindAction('hv-slam',()=>trySlam());
     hvBindAction('hv-grapple',()=>tryGrapple());
     hvBindAction('hv-talk',()=>{if(player.nearestNpc)openNpcDialog(player.nearestNpc);else if(player.nearestOrb)tryGrapple()});
-    function hvUpdateTouchVisibility(){if(hvTouch){const mobile=window.matchMedia('(pointer:coarse), (max-width:760px)').matches;hvTouch.style.display=(mobile&&game.started&&!game.paused&&!game.won)?'flex':'none';}}
+    function hvUpdateTouchVisibility(){const mobile=window.matchMedia('(pointer:coarse), (max-width:760px)').matches;if(hvTouch)hvTouch.style.display=(mobile&&game.started&&!game.paused&&!game.won)?'flex':'none';const hint=document.getElementById('hv-pc-hint');if(hint)hint.style.display=(!mobile&&game.started&&!game.paused&&!game.won)?'block':'none';}
 
     window.addEventListener('keydown', (e) => {
       keysDown[e.code] = true;
