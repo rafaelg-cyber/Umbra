@@ -1657,6 +1657,73 @@
       flipTimer: 0, landSquash: 0, walkCycle: 0, stepTimer: 0
     };
 
+    // Progresión lineal: cada región exige completar el hito anterior.
+    function getZoneAtPosition(pos) {
+      if (pos.y > 13 && Math.abs(pos.x) < 22 && pos.z > -18 && pos.z < 42) return 'Santuario Celestial';
+      if (pos.x > 35 && pos.z < -22 && pos.y > 16) return 'Jardines de la Aurora';
+      if (pos.z < -24 && Math.abs(pos.x) < 32) return 'Bosque de los Vientos';
+      if (pos.x < -30 && pos.z < -30) return 'Templo de los Ecos';
+      if (pos.x < -24 && pos.z > 18) return 'Grutas de Ámbar';
+      if (pos.x < -28) return 'Torre de Cristal';
+      if (pos.x > 38 && pos.z > 16) return 'Bahía de Coral Flotante';
+      if (pos.x > 24) return 'Cañón del Relámpago';
+      if (pos.z > 24) return 'Ruinas del Reloj Solar';
+      return 'Valle del Amanecer';
+    }
+
+    function isRegionUnlocked(zone) {
+      switch (zone) {
+        case 'Valle del Amanecer':
+        case 'Bosque de los Vientos': return true;
+        case 'Cañón del Relámpago': return game.abilities.doubleJump;
+        case 'Torre de Cristal': return game.abilities.dash && game.keys.ruby;
+        case 'Grutas de Ámbar': return game.abilities.wallJump && game.keys.sapphire;
+        case 'Bahía de Coral Flotante': return game.abilities.slam && game.keys.amber;
+        case 'Templo de los Ecos': return game.abilities.glide;
+        case 'Ruinas del Reloj Solar': return game.abilities.glide && game.keys.emerald;
+        case 'Jardines de la Aurora': return game.abilities.grapple;
+        case 'Santuario Celestial': return game.portalOpened;
+        default: return false;
+      }
+    }
+
+    let lastLockedZoneNotice = '';
+    function enforceRegionProgress(previousPosition) {
+      const zone = getZoneAtPosition(player.pos);
+      if (isRegionUnlocked(zone)) {
+        lastLockedZoneNotice = '';
+        return;
+      }
+      player.pos.copy(previousPosition);
+      player.vel.set(0, 0, 0);
+      player.dashTimer = 0;
+      player.gliding = false;
+      player.grappleTarget = null;
+      if (lastLockedZoneNotice !== zone) {
+        lastLockedZoneNotice = zone;
+        const messages = {
+          'Cañón del Relámpago': 'Consigue primero el Doble Salto en el Bosque de los Vientos.',
+          'Torre de Cristal': 'Completa el Cañón del Relámpago y consigue la Llave Rubí.',
+          'Grutas de Ámbar': 'Completa la Torre de Cristal y consigue la Llave Zafiro.',
+          'Bahía de Coral Flotante': 'Consigue el Golpe Sísmico y la Llave Ámbar.',
+          'Templo de los Ecos': 'Primero consigue las Alas del Viento en la Bahía de Coral.',
+          'Ruinas del Reloj Solar': 'Resuelve el Templo de los Ecos y consigue la Llave Esmeralda.',
+          'Jardines de la Aurora': 'Consigue primero el Gancho de Luz en las Ruinas del Reloj Solar.',
+          'Santuario Celestial': 'Reúne las cinco llaves elementales y abre el Gran Portal.'
+        };
+        showToast('Región bloqueada', messages[zone] || 'Continúa la misión principal para desbloquear esta región.', 'key', '#fbbf24');
+      }
+    }
+
+    // Si una partida antigua guarda un checkpoint adelantado, vuelve al último inicio seguro.
+    if (!isRegionUnlocked(getZoneAtPosition(player.pos))) {
+      player.pos.set(0, 2.2, 4);
+      player.vel.set(0, 0, 0);
+      game.checkpoint.copy(player.pos);
+      game.currentZone = 'Valle del Amanecer';
+      saveGame();
+    }
+
     const camState = { yaw: 0, pitch: 0.36, dist: 9.2, currentPos: new THREE.Vector3(0, 6, 10), pointerLocked: false, dragging: false };
 
     const keysDown = {};
@@ -2442,9 +2509,10 @@
       ctx.font = 'bold 11px Nunito';
       for (const al of altars) {
         const sx = ox + al.pos.x * sc, sy = oy + al.pos.z * sc;
-        ctx.fillStyle = al.discovered ? '#fde047' : '#475569';
-        ctx.beginPath(); ctx.arc(sx, sy, al.discovered ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
-        if (al.discovered) {
+        const available = al.discovered && isRegionUnlocked(al.regionName);
+        ctx.fillStyle = available ? '#fde047' : '#334155';
+        ctx.beginPath(); ctx.arc(sx, sy, available ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
+        if (available) {
           ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
           ctx.fillStyle = '#fef08a'; ctx.fillText(al.regionName, sx - 32, sy - 10);
           mapAltarHits.push({ sx, sy, altar: al });
@@ -2458,6 +2526,10 @@
       const mx = (e.clientX - rect.left) * (c.width / rect.width), my = (e.clientY - rect.top) * (c.height / rect.height);
       for (const h of mapAltarHits) {
         if (Math.hypot(mx - h.sx, my - h.sy) < 16) {
+          if (!isRegionUnlocked(h.altar.regionName)) {
+            showToast('Región bloqueada', 'Completa los pasos anteriores de la misión principal.', 'key', '#fbbf24');
+            return;
+          }
           player.pos.copy(h.altar.pos).add(new THREE.Vector3(0, 1.2, 0)); player.vel.set(0, 0, 0);
           game.checkpoint.copy(h.altar.pos); sfx.unlock(); spawnBurst(player.pos, 0xfde047, 22, 8);
           closeAllModals(); showToast('Viaje Rápido', `Has llegado a ${h.altar.regionName}.`, 'altar', '#fde047');
@@ -2528,7 +2600,9 @@
       if (game.started && !game.paused && !game.won) {
         game.time += dt;
         updatePlatforms(dt, game.time);
+        const safePosition = player.pos.clone();
         updatePlayer(dt);
+        enforceRegionProgress(safePosition);
         updateCharAnim(dt, game.time);
         updateInteractions(dt, game.time);
         updateCamera(dt);
