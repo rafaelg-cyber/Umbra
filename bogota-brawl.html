@@ -351,11 +351,32 @@
   .end-stat .lbl { font-size: 10.5px; color: #94a3b8; font-weight: 800; text-transform: uppercase; }
   .end-stat .val { font-size: 22px; font-weight: 900; color: #fde047; }
   .end-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+/* Controles táctiles: joystick de movimiento + apuntado y súper */
+#bb-touch{position:absolute;inset:auto 12px 14px;z-index:22;display:none;align-items:flex-end;justify-content:space-between;pointer-events:none;gap:12px}
+.bb-stick-zone,.bb-aim-zone{width:142px;height:142px;position:relative;pointer-events:auto;touch-action:none;flex:0 0 auto}
+.bb-stick-base,.bb-aim-base{position:absolute;inset:8px;border-radius:50%;background:rgba(15,23,42,.48);border:2px solid rgba(255,255,255,.28);box-shadow:0 8px 24px #0007;backdrop-filter:blur(5px)}
+.bb-stick-knob,.bb-aim-knob{position:absolute;width:54px;height:54px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#67e8f9,#2563eb);border:2px solid #e0f2fe;box-shadow:0 0 18px #38bdf899;pointer-events:none}
+.bb-aim-base{border-color:#facc1580;background:rgba(120,53,15,.25)}
+.bb-aim-knob{background:linear-gradient(145deg,#fde68a,#f97316);border-color:#fff7ed;box-shadow:0 0 18px #f59e0b88}
+.bb-touch-actions{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:auto}
+.bb-touch-btn{width:68px;height:68px;border-radius:50%;border:2px solid #facc15;background:rgba(30,41,59,.9);color:#fff;font-weight:1000;font-size:12px;box-shadow:0 7px 18px #0008;touch-action:none}
+.bb-touch-btn:active,.bb-touch-btn.pressed{transform:scale(.94);background:#854d0e}
+#bb-pc-hint{position:absolute;z-index:12;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#080d1bd9;border:1px solid #ffffff25;color:#dbeafe;font-size:11px;pointer-events:none;white-space:nowrap}
+@media (pointer:coarse),(max-width:900px){#bb-touch{display:flex}#bb-pc-hint{display:none}}
+@media (max-width:520px){#bb-touch{inset:auto 5px 8px;gap:3px}.bb-stick-zone,.bb-aim-zone{width:112px;height:112px}.bb-stick-knob,.bb-aim-knob{width:44px;height:44px}.bb-touch-btn{width:58px;height:58px;font-size:10px}}
+
 </style>
 </head>
 <body>
 <div id="game-container">
   <canvas id="game-canvas"></canvas>
+  <div id="bb-touch" aria-label="Controles táctiles">
+    <div class="bb-stick-zone" id="bb-move-stick"><div class="bb-stick-base"></div><div class="bb-stick-knob" id="bb-move-knob"></div></div>
+    <div class="bb-aim-zone" id="bb-aim-stick"><div class="bb-aim-base"></div><div class="bb-aim-knob" id="bb-aim-knob"></div></div>
+    <div class="bb-touch-actions"><button class="bb-touch-btn" id="bb-super-touch">SÚPER</button></div>
+  </div>
+  <div id="bb-pc-hint">WASD / Flechas: mover · Ratón: apuntar · Clic izquierdo: ataque · Espacio / E: súper</div>
   <div id="center-banner">¡PELEEN!</div>
   <div id="toast" class="toast-msg"></div>
 
@@ -2200,7 +2221,39 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 0) { mouse.down = true; playerFighter.basicAttack(mouse.wx, mouse.wy); }
   else if (e.button === 2) playerFighter.useSuper(mouse.wx, mouse.wy);
 });
+
 window.addEventListener('mouseup', () => { mouse.down = false; });
+const bbTouch = document.getElementById('bb-touch');
+const bbMoveStick = document.getElementById('bb-move-stick');
+const bbMoveKnob = document.getElementById('bb-move-knob');
+const bbAimStick = document.getElementById('bb-aim-stick');
+const bbAimKnob = document.getElementById('bb-aim-knob');
+const bbTouchState = { moveId:null, aimId:null, mx:0, my:0, ax:0, ay:0 };
+function bbSetKeys(x,y){ keys.KeyA=x<-.22;keys.KeyD=x>.22;keys.KeyW=y<-.22;keys.KeyS=y>.22; }
+function bbStickPoint(e,el,knob,isAim){
+ const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=e.clientX-cx,dy=e.clientY-cy;const max=r.width*.34,len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+ const nx=dx/max,ny=dy/max;
+ if(isAim){
+   bbTouchState.ax=nx;bbTouchState.ay=ny;
+   if(Math.hypot(nx,ny)>.16){
+     mouse.sx=clamp(viewW/2+nx*230,0,viewW);mouse.sy=clamp(viewH/2+ny*230,0,viewH);
+     const w=camera.screenToWorld(mouse.sx,mouse.sy);mouse.wx=w.x;mouse.wy=w.y;
+   }
+ }else{bbTouchState.mx=nx;bbTouchState.my=ny;bbSetKeys(nx,ny)}
+}
+function bbBindStick(el,knob,isAim){
+ el.addEventListener('pointerdown',e=>{e.preventDefault();sound.init();el.setPointerCapture(e.pointerId);if(isAim){bbTouchState.aimId=e.pointerId;mouse.down=true}else bbTouchState.moveId=e.pointerId;bbStickPoint(e,el,knob,isAim)});
+ el.addEventListener('pointermove',e=>{if((isAim?bbTouchState.aimId:bbTouchState.moveId)!==e.pointerId)return;e.preventDefault();bbStickPoint(e,el,knob,isAim)});
+ const end=e=>{if((isAim?bbTouchState.aimId:bbTouchState.moveId)!==e.pointerId)return;if(isAim){bbTouchState.aimId=null;mouse.down=false;bbTouchState.ax=bbTouchState.ay=0}else{bbTouchState.moveId=null;bbTouchState.mx=bbTouchState.my=0;bbSetKeys(0,0)}knob.style.transform='translate(-50%,-50%)'};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+}
+bbBindStick(bbMoveStick,bbMoveKnob,false);bbBindStick(bbAimStick,bbAimKnob,true);
+document.getElementById('bb-super-touch').addEventListener('pointerdown',e=>{e.preventDefault();sound.init();if(gameState==='playing'&&playerFighter){const w=camera.screenToWorld(mouse.sx,mouse.sy);mouse.wx=w.x;mouse.wy=w.y;playerFighter.useSuper(mouse.wx,mouse.wy)}e.currentTarget.classList.add('pressed')});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('bb-super-touch').addEventListener(ev,e=>e.currentTarget.classList.remove('pressed')));
+
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // Grilla de 8 héroes
@@ -2455,6 +2508,7 @@ function drawMinimap() {
 // ============================================================================
 let lastTs = performance.now();
 function loop(ts) {
+  if (bbTouch) bbTouch.style.display = gameState === 'playing' ? '' : 'none';
   const dt = Math.min((ts - lastTs) / 1000, 0.05);
   lastTs = ts;
   sound.update(dt, gameState === 'playing');
