@@ -1884,6 +1884,7 @@
     function openModal(id, renderFn) {
       closeAllModals();
       game.paused = true;
+      hvUpdateTouchVisibility();
       document.exitPointerLock?.();
       document.getElementById(id).classList.remove('hidden');
       if (renderFn) renderFn();
@@ -1891,6 +1892,7 @@
     function closeAllModals() {
       ['journal-modal', 'map-modal', 'wardrobe-modal', 'help-modal', 'npc-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
       game.paused = false;
+      hvUpdateTouchVisibility();
     }
 
     let activeNpc = null;
