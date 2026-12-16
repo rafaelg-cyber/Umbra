@@ -359,13 +359,15 @@
 .bb-stick-knob,.bb-aim-knob{position:absolute;width:54px;height:54px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#67e8f9,#2563eb);border:2px solid #e0f2fe;box-shadow:0 0 18px #38bdf899;pointer-events:none}
 .bb-aim-base{border-color:#facc1580;background:rgba(120,53,15,.25)}
 .bb-aim-knob{background:linear-gradient(145deg,#fde68a,#f97316);border-color:#fff7ed;box-shadow:0 0 18px #f59e0b88}
-.bb-touch-actions{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:auto}
-.bb-touch-btn{width:68px;height:68px;border-radius:50%;border:2px solid #facc15;background:rgba(30,41,59,.9);color:#fff;font-weight:1000;font-size:12px;box-shadow:0 7px 18px #0008;touch-action:none}
-.bb-touch-btn:active,.bb-touch-btn.pressed{transform:scale(.94);background:#854d0e}
+.bb-touch-actions{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:flex-end;padding-bottom:2px;pointer-events:auto}
+.bb-touch-btn{width:68px;height:68px;border-radius:50%;border:2px solid #facc15;background:rgba(30,41,59,.94);color:#fff;font-weight:1000;font-size:12px;box-shadow:0 7px 18px #0008;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.bb-touch-btn.attack{border-color:#fb923c;background:linear-gradient(145deg,#9a3412,#431407);box-shadow:0 0 18px #f9731666}
+.bb-touch-btn.super{border-color:#fde047;background:linear-gradient(145deg,#854d0e,#422006)}
+.bb-touch-btn:active,.bb-touch-btn.pressed{transform:scale(.94);filter:brightness(1.3)}
 #bb-pc-hint{display:none;position:absolute;z-index:12;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#080d1bd9;border:1px solid #ffffff25;color:#dbeafe;font-size:11px;pointer-events:none;white-space:nowrap}
 @media (pointer:fine) and (min-width:901px){#game-container.playing #bb-pc-hint{display:block}}
 @media (pointer:coarse),(max-width:900px){#bb-touch{display:flex}}
-@media (max-width:520px){#bb-touch{inset:auto 5px 8px;gap:3px}.bb-stick-zone,.bb-aim-zone{width:112px;height:112px}.bb-stick-knob,.bb-aim-knob{width:44px;height:44px}.bb-touch-btn{width:58px;height:58px;font-size:10px}}
+@media (max-width:520px){#bb-touch{inset:auto 5px 8px;gap:3px}.bb-stick-zone,.bb-aim-zone{width:112px;height:112px}.bb-stick-knob,.bb-aim-knob{width:44px;height:44px}.bb-touch-btn{width:56px;height:56px;font-size:9px}}
 
 </style>
 </head>
@@ -375,7 +377,7 @@
   <div id="bb-touch" aria-label="Controles táctiles">
     <div class="bb-stick-zone" id="bb-move-stick"><div class="bb-stick-base"></div><div class="bb-stick-knob" id="bb-move-knob"></div></div>
     <div class="bb-aim-zone" id="bb-aim-stick"><div class="bb-aim-base"></div><div class="bb-aim-knob" id="bb-aim-knob"></div></div>
-    <div class="bb-touch-actions"><button class="bb-touch-btn" id="bb-super-touch">SÚPER</button></div>
+    <div class="bb-touch-actions"><button class="bb-touch-btn attack" id="bb-attack-touch">ATAQUE</button><button class="bb-touch-btn super" id="bb-super-touch">SÚPER</button></div>
   </div>
   <div id="bb-pc-hint">WASD / Flechas: mover · Ratón: apuntar · Clic izquierdo: ataque · Espacio / E: súper</div>
   <div id="center-banner">¡PELEEN!</div>
@@ -2251,7 +2253,8 @@ const bbMoveStick = document.getElementById('bb-move-stick');
 const bbMoveKnob = document.getElementById('bb-move-knob');
 const bbAimStick = document.getElementById('bb-aim-stick');
 const bbAimKnob = document.getElementById('bb-aim-knob');
-const bbTouchState = { moveId:null, aimId:null, mx:0, my:0, ax:0, ay:0 };
+const bbTouchState = { moveId:null, aimId:null, mx:0, my:0, ax:0, ay:0, aimActive:false, attackActive:false };
+function bbRefreshAttack(){mouse.down=bbTouchState.aimActive||bbTouchState.attackActive;}
 function bbSetKeys(x,y){ keys.KeyA=x<-.22;keys.KeyD=x>.22;keys.KeyW=y<-.22;keys.KeyS=y>.22; }
 function bbStickPoint(e,el,knob,isAim){
  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -2268,12 +2271,16 @@ function bbStickPoint(e,el,knob,isAim){
  }else{bbTouchState.mx=nx;bbTouchState.my=ny;bbSetKeys(nx,ny)}
 }
 function bbBindStick(el,knob,isAim){
- el.addEventListener('pointerdown',e=>{e.preventDefault();sound.init();el.setPointerCapture(e.pointerId);if(isAim){bbTouchState.aimId=e.pointerId;mouse.down=true}else bbTouchState.moveId=e.pointerId;bbStickPoint(e,el,knob,isAim)});
+ el.addEventListener('pointerdown',e=>{e.preventDefault();sound.init();el.setPointerCapture(e.pointerId);if(isAim){bbTouchState.aimId=e.pointerId;bbTouchState.aimActive=true;bbRefreshAttack()}else bbTouchState.moveId=e.pointerId;bbStickPoint(e,el,knob,isAim)});
  el.addEventListener('pointermove',e=>{if((isAim?bbTouchState.aimId:bbTouchState.moveId)!==e.pointerId)return;e.preventDefault();bbStickPoint(e,el,knob,isAim)});
- const end=e=>{if((isAim?bbTouchState.aimId:bbTouchState.moveId)!==e.pointerId)return;if(isAim){bbTouchState.aimId=null;mouse.down=false;bbTouchState.ax=bbTouchState.ay=0}else{bbTouchState.moveId=null;bbTouchState.mx=bbTouchState.my=0;bbSetKeys(0,0)}knob.style.transform='translate(-50%,-50%)'};
+ const end=e=>{if((isAim?bbTouchState.aimId:bbTouchState.moveId)!==e.pointerId)return;if(isAim){bbTouchState.aimId=null;bbTouchState.aimActive=false;bbRefreshAttack();bbTouchState.ax=bbTouchState.ay=0}else{bbTouchState.moveId=null;bbTouchState.mx=bbTouchState.my=0;bbSetKeys(0,0)}knob.style.transform='translate(-50%,-50%)'};
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 }
 bbBindStick(bbMoveStick,bbMoveKnob,false);bbBindStick(bbAimStick,bbAimKnob,true);
+const bbAttackTouch=document.getElementById('bb-attack-touch');
+bbAttackTouch.addEventListener('pointerdown',e=>{e.preventDefault();sound.init();bbAttackTouch.setPointerCapture(e.pointerId);bbTouchState.attackActive=true;bbRefreshAttack();bbAttackTouch.classList.add('pressed');if(gameState==='playing'&&playerFighter){const w=camera.screenToWorld(mouse.sx,mouse.sy);mouse.wx=w.x;mouse.wy=w.y;playerFighter.basicAttack(mouse.wx,mouse.wy)}});
+const bbEndAttack=e=>{bbTouchState.attackActive=false;bbRefreshAttack();bbAttackTouch.classList.remove('pressed')};
+bbAttackTouch.addEventListener('pointerup',bbEndAttack);bbAttackTouch.addEventListener('pointercancel',bbEndAttack);
 document.getElementById('bb-super-touch').addEventListener('pointerdown',e=>{e.preventDefault();sound.init();if(gameState==='playing'&&playerFighter){const w=camera.screenToWorld(mouse.sx,mouse.sy);mouse.wx=w.x;mouse.wy=w.y;playerFighter.useSuper(mouse.wx,mouse.wy)}e.currentTarget.classList.add('pressed')});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('bb-super-touch').addEventListener(ev,e=>e.currentTarget.classList.remove('pressed')));
 
