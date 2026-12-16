@@ -304,10 +304,34 @@
       .ability-slot { width: 60px; }
       .ability-key { display: none; }
     }
-  </style>
+  
+/* Controles de Horizonte Vivo: joystick, cámara táctil y acciones */
+#hv-touch{position:fixed;inset:auto 14px 14px;z-index:80;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;gap:12px}
+#hv-stick{width:142px;height:142px;position:relative;pointer-events:auto;touch-action:none;flex:0 0 auto}
+#hv-stick .base{position:absolute;inset:7px;border-radius:50%;background:#0f172a88;border:2px solid #ffffff55;box-shadow:0 8px 24px #0008;backdrop-filter:blur(5px)}
+#hv-stick-knob{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#7dd3fc,#2563eb);border:2px solid #e0f2fe;box-shadow:0 0 18px #38bdf899;pointer-events:none}
+#hv-actions{display:grid;grid-template-columns:repeat(2,64px);gap:9px;pointer-events:auto}
+.hv-touch-btn{width:64px;height:64px;border-radius:50%;border:2px solid #ffffff80;background:#101c31eF;color:#fff;font:900 10px Nunito, sans-serif;box-shadow:0 6px 18px #0008;touch-action:none}
+.hv-touch-btn.primary{border-color:#fde047;background:#713f12eF}.hv-touch-btn:active,.hv-touch-btn.pressed{transform:scale(.94);filter:brightness(1.25)}
+#hv-pc-hint{position:fixed;z-index:14;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:#0b1425d9;border:1px solid #ffffff30;color:#e2e8f0;font-size:11px;pointer-events:none;white-space:nowrap}
+@media(pointer:coarse),(max-width:760px){#hv-touch{display:flex}#hv-pc-hint{display:none}}
+@media(max-width:520px){#hv-touch{inset:auto 5px 8px;gap:4px}#hv-stick{width:112px;height:112px}#hv-stick-knob{width:44px;height:44px}#hv-actions{grid-template-columns:repeat(2,55px);gap:6px}.hv-touch-btn{width:55px;height:55px;font-size:9px}}
+
+</style>
 </head>
 <body>
   <div id="game-container"></div>
+  <div id="hv-touch" aria-label="Controles táctiles de Horizonte Vivo">
+    <div id="hv-stick"><div class="base"></div><div id="hv-stick-knob"></div></div>
+    <div id="hv-actions">
+      <button class="hv-touch-btn primary" id="hv-jump">SALTO</button>
+      <button class="hv-touch-btn" id="hv-dash">DASH</button>
+      <button class="hv-touch-btn" id="hv-slam">GOLPE</button>
+      <button class="hv-touch-btn" id="hv-grapple">GANCHO</button>
+      <button class="hv-touch-btn" id="hv-talk">HABLAR</button>
+    </div>
+  </div>
+  <div id="hv-pc-hint">WASD: mover · Ratón: cámara · Espacio: salto · Shift: dash · C: golpe · E / clic derecho: gancho · F: hablar</div>
 
   <!-- HUD -->
   <div id="hud">
@@ -1726,7 +1750,35 @@
 
     const camState = { yaw: 0, pitch: 0.36, dist: 9.2, currentPos: new THREE.Vector3(0, 6, 10), pointerLocked: false, dragging: false };
 
+
     const keysDown = {};
+    const hvTouch = document.getElementById('hv-touch');
+    const hvStick = document.getElementById('hv-stick');
+    const hvStickKnob = document.getElementById('hv-stick-knob');
+    let hvStickPointer = null;
+    function hvSetMoveKeys(x,y){keysDown.KeyA=x<-.2;keysDown.KeyD=x>.2;keysDown.KeyW=y<-.2;keysDown.KeyS=y>.2;}
+    function hvMoveStick(e){
+      const r=hvStick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,max=r.width*.34;
+      let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}
+      hvStickKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+      hvSetMoveKeys(dx/max,dy/max);
+    }
+    hvStick.addEventListener('pointerdown',e=>{e.preventDefault();hvStick.setPointerCapture(e.pointerId);hvStickPointer=e.pointerId;hvMoveStick(e)});
+    hvStick.addEventListener('pointermove',e=>{if(e.pointerId===hvStickPointer){e.preventDefault();hvMoveStick(e)}});
+    function hvEndStick(e){if(e.pointerId!==hvStickPointer)return;hvStickPointer=null;hvSetMoveKeys(0,0);hvStickKnob.style.transform='translate(-50%,-50%)'}
+    hvStick.addEventListener('pointerup',hvEndStick);hvStick.addEventListener('pointercancel',hvEndStick);
+    function hvBindAction(id,fn){
+      const el=document.getElementById(id);
+      el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(!game.started||game.paused||game.won)return;el.classList.add('pressed');fn()});
+      ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>el.classList.remove('pressed')));
+    }
+    hvBindAction('hv-jump',()=>{player.jumpBuffer=PHYS.JUMP_BUFFER});
+    hvBindAction('hv-dash',()=>tryDash());
+    hvBindAction('hv-slam',()=>trySlam());
+    hvBindAction('hv-grapple',()=>tryGrapple());
+    hvBindAction('hv-talk',()=>{if(player.nearestNpc)openNpcDialog(player.nearestNpc);else if(player.nearestOrb)tryGrapple()});
+    function hvUpdateTouchVisibility(){if(hvTouch)hvTouch.style.display=(game.started&&!game.paused&&!game.won)?'flex':'none';}
+
     window.addEventListener('keydown', (e) => {
       keysDown[e.code] = true;
       if (!game.started || game.won) return;
@@ -1770,6 +1822,21 @@
       camState.yaw -= e.movementX * 0.0026;
       camState.pitch = Math.max(0.08, Math.min(1.15, camState.pitch + e.movementY * 0.0024));
     });
+    // Arrastre táctil sobre el mundo para girar la cámara, sin bloquear el joystick.
+    let hvCameraTouch=null,hvCameraLastX=0,hvCameraLastY=0;
+    renderer.domElement.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch'||!game.started||game.paused||game.won)return;
+      hvCameraTouch=e.pointerId;hvCameraLastX=e.clientX;hvCameraLastY=e.clientY;
+      renderer.domElement.setPointerCapture?.(e.pointerId);
+    });
+    renderer.domElement.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='touch'||e.pointerId!==hvCameraTouch||game.paused)return;
+      const dx=e.clientX-hvCameraLastX,dy=e.clientY-hvCameraLastY;hvCameraLastX=e.clientX;hvCameraLastY=e.clientY;
+      camState.yaw-=dx*.006;camState.pitch=Math.max(.08,Math.min(1.15,camState.pitch+dy*.005));
+    });
+    const hvEndCameraTouch=e=>{if(e.pointerId===hvCameraTouch)hvCameraTouch=null};
+    renderer.domElement.addEventListener('pointerup',hvEndCameraTouch);
+    renderer.domElement.addEventListener('pointercancel',hvEndCameraTouch);
 
     function tryDash() {
       if (!game.abilities.dash || player.dashCooldown > 0 || player.dashTimer > 0) return;
@@ -2124,6 +2191,7 @@
     }
 
     function updatePlayer(dt) {
+      hvUpdateTouchVisibility();
       if (keysDown['ArrowLeft']) camState.yaw += 2.2 * dt;
       if (keysDown['ArrowRight']) camState.yaw -= 2.2 * dt;
       if (keysDown['ArrowUp']) camState.pitch = Math.max(0.08, camState.pitch - 1.5 * dt);
