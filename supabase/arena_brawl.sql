@@ -14,7 +14,7 @@ alter table public.arena_brawl_rooms enable row level security;
 drop policy if exists "arena brawl authenticated read" on public.arena_brawl_rooms;
 create policy "arena brawl authenticated read" on public.arena_brawl_rooms for select to authenticated using(true);
 drop policy if exists "arena brawl host creates" on public.arena_brawl_rooms;
-create policy "arena brawl host creates" on public.arena_brawl_rooms for insert to authenticated with check(auth.uid()=host_id and players ? auth.uid()::text and jsonb_object_length(players)=1);
+create policy "arena brawl host creates" on public.arena_brawl_rooms for insert to authenticated with check(auth.uid()=host_id and players ? auth.uid()::text and players = jsonb_build_object(auth.uid()::text, players->(auth.uid()::text)));
 drop policy if exists "arena brawl members update" on public.arena_brawl_rooms;
 create policy "arena brawl members update" on public.arena_brawl_rooms for update to authenticated using(auth.uid()=host_id or players ? auth.uid()::text) with check(auth.uid()=host_id or players ? auth.uid()::text);
 drop policy if exists "arena brawl host deletes" on public.arena_brawl_rooms;
@@ -57,7 +57,7 @@ begin
   end if;
  else
   if p_patch ? 'mode' or p_patch ? 'status' then raise exception 'Solo el anfitrión puede cambiar la sala'; end if;
-  if player_changes ? uid is false and player_changes<>'{}'::jsonb then raise exception 'No puedes modificar a otro jugador'; end if;
+  if not (player_changes ? uid) and player_changes<>'{}'::jsonb then raise exception 'No puedes modificar a otro jugador'; end if;
   if player_changes ? uid then r.players:=jsonb_set(r.players,array[uid],coalesce(r.players->uid,'{}'::jsonb)||(player_changes->uid),true); end if;
  end if;
  if p_ball_state is not null and r.host_id=auth.uid() then r.ball_state:=p_ball_state; end if;
