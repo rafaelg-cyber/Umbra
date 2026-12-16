@@ -1,0 +1,2698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Coliseo Romano: El Laberinto del Minotauro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1b1612;
+      --paper: #f3e5c8;
+      --paper-dark: #dfd0af;
+      --cream: #fff8e7;
+      --ochre: #d99b26;
+      --terracotta: #c85a32;
+      --crimson: #b82929;
+      --sage: #5c8064;
+      --gold: #f2c14e;
+      --portal: #7b2cbf;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ink);
+      font-family: 'Fredoka', sans-serif;
+      color: var(--ink);
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .film-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      background:
+        radial-gradient(circle at center, transparent 58%, rgba(27, 22, 18, 0.44) 100%),
+        repeating-linear-gradient(0deg, rgba(27,22,18,0.03) 0px, rgba(27,22,18,0.03) 1px, transparent 1px, transparent 3px);
+      transition: opacity 0.25s;
+    }
+
+    /* Ink Iris Wipe Transition */
+    #inkTransition {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--ink);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold);
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .toon-box {
+      background: linear-gradient(180deg, var(--cream) 0%, var(--paper) 100%);
+      border: 3.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+
+    .toon-btn {
+      background: var(--ochre);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 7px 13px;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      box-shadow: 0 3.5px 0 var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s;
+    }
+    .toon-btn:hover:not(:disabled) { background: #eeb13a; transform: translateY(-1px); }
+    .toon-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .toon-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    .toon-btn.danger { background: var(--crimson); color: var(--cream); }
+    .toon-btn.success { background: var(--sage); color: var(--cream); }
+    .toon-btn.gold { background: var(--gold); color: var(--ink); }
+    .toon-btn.portal { background: #8a4fff; color: var(--cream); }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stats-card {
+      pointer-events: auto;
+      padding: 10px 14px;
+      min-width: 285px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .stat-row:last-child { margin-bottom: 0; }
+
+    .coin-badge {
+      background: var(--gold);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      padding: 3px 10px;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: 0 2.5px 0 var(--ink);
+    }
+
+    .lvl-badge {
+      background: var(--terracotta);
+      color: var(--cream);
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 3px 10px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      box-shadow: 0 2.5px 0 var(--ink);
+    }
+    .lvl-badge.has-points {
+      background: #f2c14e;
+      color: var(--ink);
+      animation: pulseGlow 0.9s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 13px;
+      background: #cfc09f;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; transition: width 0.14s ease; }
+
+    /* Center Top: Boss / Wave / Risk Loot */
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    #riskLootBox {
+      display: none;
+      padding: 7px 16px;
+      background: linear-gradient(180deg, #3a1c54 0%, #241136 100%);
+      color: var(--cream);
+      border: 3.5px solid var(--gold);
+      border-radius: 14px;
+      box-shadow: 0 4px 0 var(--ink);
+      text-align: center;
+      font-size: 12.5px;
+    }
+
+    #bossBarBox {
+      display: none;
+      padding: 8px 18px;
+      min-width: 310px;
+      text-align: center;
+      background: linear-gradient(180deg, #fff3e0 0%, #f3d5b5 100%);
+    }
+
+    /* Top Right: Teleport Bar & Minimap */
+    .top-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .nav-panel {
+      padding: 8px 11px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quick-tp-row {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 225px;
+    }
+
+    .mini-tp {
+      background: var(--paper-dark);
+      border: 2.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-tp:hover:not(:disabled) { background: var(--gold); }
+    .mini-tp:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #minimapBox {
+      width: 154px;
+      height: 154px;
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+    }
+    #minimapCanvas { width: 100%; height: 100%; display: block; }
+    .map-tag {
+      position: absolute;
+      bottom: 4px;
+      right: 6px;
+      background: var(--ink);
+      color: var(--cream);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    /* Bottom HUD */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .equip-bar {
+      pointer-events: auto;
+      display: flex;
+      gap: 7px;
+      padding: 8px 11px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .equip-pill {
+      background: var(--paper-dark);
+      border: 2.5px solid var(--ink);
+      border-radius: 11px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #contextBanner {
+      pointer-events: auto;
+      padding: 9px 16px;
+      font-weight: 700;
+      font-size: 14px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      animation: bounceHint 0.75s infinite alternate;
+    }
+    @keyframes bounceHint {
+      from { transform: translateY(0); }
+      to { transform: translateY(-3px); }
+    }
+
+    .key-badge {
+      background: var(--ink);
+      color: var(--cream);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .controls-legend {
+      pointer-events: auto;
+      padding: 7px 11px;
+      font-size: 11px;
+      max-width: 340px;
+      line-height: 1.45;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(27, 22, 18, 0.82);
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .poster-modal {
+      max-width: 780px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: radial-gradient(circle at top, #fff9eb 0%, #ead5ac 100%);
+      border: 5px solid var(--ink);
+      border-radius: 22px;
+      box-shadow: 0 10px 0 var(--ink);
+      padding: 20px 24px;
+      text-align: center;
+    }
+
+    .poster-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(23px, 4vw, 36px);
+      font-weight: 900;
+      line-height: 1.12;
+      text-shadow: 2px 2px 0 var(--ochre);
+      margin: 6px 0 10px;
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin-top: 12px;
+    }
+
+    .card-item {
+      background: var(--cream);
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      box-shadow: 0 3.5px 0 var(--ink);
+    }
+
+    .card-item.equipped {
+      background: #e9f5db;
+      border-color: var(--sage);
+    }
+
+    #teleportModal, #levelModal, #armoryModal, #deathModal { display: none; }
+
+    /* Toasts */
+    #toastStack {
+      position: fixed;
+      top: 98px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      align-items: center;
+    }
+    .toast-pill {
+      background: var(--ink);
+      color: var(--cream);
+      border: 2.5px solid var(--gold);
+      padding: 5px 15px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.38);
+    }
+
+    /* Touch Controls */
+    #touchPadWrap {
+      display: none;
+      position: fixed;
+      bottom: 84px;
+      left: 12px;
+      right: 12px;
+      z-index: 15;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    @media (pointer: coarse) { #touchPadWrap { display: flex; } }
+    .dpad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+    }
+    .dpad button {
+      background: rgba(243,229,200,0.9);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="filmGrain" class="film-grain"></div>
+  <div id="inkTransition">🌀 VIAJANDO...</div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <!-- Left: Gladiator Stats & Level -->
+      <div class="toon-box stats-card">
+        <div class="stat-row">
+          <div class="coin-badge">🪙 <span id="uiGold">50</span> Oro</div>
+          <button id="btnLevelHud" class="lvl-badge" onclick="openLevelModal()">
+            ⭐ Nvl <span id="uiLevel">1</span> (<span id="uiSkillPts">0</span> pts) [K]
+          </button>
+        </div>
+        <div class="stat-row">
+          <span style="font-size:12px;font-weight:700;width:54px;">❤️ Vida</span>
+          <div class="bar-track"><div id="uiHpBar" class="bar-fill" style="width:100%;background:#b82929;"></div></div>
+          <span id="uiHpText" style="font-size:11px;font-weight:700;width:56px;text-align:right;">100/100</span>
+        </div>
+        <div class="stat-row">
+          <span style="font-size:12px;font-weight:700;width:54px;">✨ XP</span>
+          <div class="bar-track"><div id="uiXpBar" class="bar-fill" style="width:0%;background:#d99b26;"></div></div>
+          <span id="uiXpText" style="font-size:11px;font-weight:700;width:56px;text-align:right;">0/100</span>
+        </div>
+        <div id="uiRelicsRow" style="font-size:11px;font-weight:700;color:#5c4d3c;margin-top:3px;">
+          🏺 Reliquias: Ninguna
+        </div>
+      </div>
+
+      <!-- Center: Risk Loot Bag & Boss / Wave Health Bar -->
+      <div class="center-stack">
+        <div id="riskLootBox">
+          <div style="font-weight:700;color:#f2c14e;">🎒 BOTÍN EN RIESGO — LABERINTO PISO <span id="uiLabFloor">1</span></div>
+          <div id="uiRiskSummary" style="margin-top:2px;">🪙 0 Oro • ✨ 0 XP • 🏺 0 Reliquias (¡Vence al Minotauro para asegurar!)</div>
+        </div>
+        <div id="bossBarBox" class="toon-box">
+          <div id="bossBarTitle" style="font-family:'Cinzel Decorative',serif;font-weight:900;font-size:14.5px;color:#b82929;">🐂 EL GRAN MINOTAURO</div>
+          <div class="bar-track" style="height:15px;margin-top:4px;">
+            <div id="bossBarFill" class="bar-fill" style="width:100%;background:#b82929;"></div>
+          </div>
+          <div id="bossBarSub" style="font-size:11px;font-weight:700;margin-top:2px;">100%</div>
+        </div>
+      </div>
+
+      <!-- Right: Teleport Menu & Minimap -->
+      <div class="top-right">
+        <div class="toon-box nav-panel">
+          <div id="uiZoneName" style="font-size:12.5px;font-weight:700;color:#c85a32;">🏛️ El Ludus</div>
+          <button id="btnOpenTeleport" class="toon-btn portal" style="padding:5px 10px;font-size:12.5px;" onclick="openTeleportModal()">
+            🗺️ TELETRANSPORTE [T]
+          </button>
+          <div class="quick-tp-row">
+            <button class="mini-tp" id="qtp_ludus" onclick="teleportTo('ludus')">🏛️ Ludus</button>
+            <button class="mini-tp" id="qtp_forge" onclick="teleportTo('forge')">⚔️ Forja</button>
+            <button class="mini-tp" id="qtp_infirmary" onclick="teleportTo('infirmary')">⛲ Curar</button>
+            <button class="mini-tp" id="qtp_arena" onclick="teleportTo('arena')">🏟️ Arena</button>
+            <button class="mini-tp" id="qtp_labyrinth" onclick="teleportTo('labyrinth')" style="background:#e0c3fc;">🌀 Laberinto</button>
+          </div>
+          <div style="display:flex;gap:5px;justify-content:center;">
+            <button class="toon-btn" style="padding:3px 8px;font-size:11px;" onclick="openLevelModal()">⭐ Nivel [K]</button>
+            <button id="btnAudio" class="toon-btn" style="padding:3px 8px;font-size:11px;">🔊</button>
+            <button id="btnGrain" class="toon-btn" style="padding:3px 8px;font-size:11px;">🎞️</button>
+          </div>
+        </div>
+        <div id="minimapBox" class="toon-box">
+          <canvas id="minimapCanvas" width="154" height="154"></canvas>
+          <span id="radarTag" class="map-tag">RADAR</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="toastStack"></div>
+
+    <div class="hud-bottom">
+      <div class="toon-box equip-bar">
+        <div class="equip-pill">
+          <span style="font-size:9.5px;color:#6e5b47;">ARMA</span>
+          <span id="uiWeaponName">🪵 Rudis de Madera</span>
+        </div>
+        <div class="equip-pill">
+          <span style="font-size:9.5px;color:#6e5b47;">ARMADURA</span>
+          <span id="uiArmorName">👕 Túnica de Lino</span>
+        </div>
+        <button class="toon-btn success" style="padding:6px 10px;" onclick="usePotion()">
+          🧪 Poción [Q] (<span id="uiPotions">2</span>)
+        </button>
+      </div>
+
+      <div id="contextBanner" class="toon-box">
+        <span class="key-badge">E</span>
+        <span id="contextLabel">Interactuar</span>
+      </div>
+
+      <div class="toon-box controls-legend">
+        <div><b>WASD</b> Mover • <b>Clic Izq</b> Combo 3 Golpes • <b>Clic Der / Espacio</b> Esquivar</div>
+        <div><b>E</b> Cofres/Portales • <b>Q</b> Poción • <b>T</b> Teletransporte • <b>K</b> Subir Nivel</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Pad -->
+  <div id="touchPadWrap">
+    <div class="dpad">
+      <div></div><button id="mUp">▲</button><div></div>
+      <button id="mLeft">◀</button><button id="mDown">▼</button><button id="mRight">▶</button>
+    </div>
+    <div style="pointer-events:auto;display:flex;flex-direction:column;gap:6px;">
+      <button class="toon-btn danger" id="mAtk">⚔️ Atacar</button>
+      <button class="toon-btn" id="mDash">💨 Esquivar</button>
+      <button class="toon-btn gold" id="mUse">✋ Usar [E]</button>
+    </div>
+  </div>
+
+  <!-- Start Poster Modal -->
+  <div id="startModal" class="modal-backdrop">
+    <div class="poster-modal" style="max-width:670px;">
+      <div style="font-size:12px;letter-spacing:2px;font-weight:700;color:#c85a32;">★ PRODUCCIÓN INK-SCOPE ROMA 1934 ★</div>
+      <h1 class="poster-title">Arena de Tinta:<br>El Laberinto del Minotauro</h1>
+      <p style="font-size:14px;line-height:1.45;max-width:540px;margin:0 auto 12px;">
+        Viaja al instante con el <b>Menú de Teletransporte [T]</b> entre el <b>Ludus</b>, la <b>Forja de Vulcano</b>, la <b>Enfermería</b> y la <b>Gran Arena</b>. Sube de nivel con <b>[K]</b> y cruza el <b>Portal Ancestral</b> hacia el <b>Laberinto Procedural Infinito</b>.
+      </p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;text-align:left;background:rgba(27,22,18,0.06);border:3px dashed var(--ink);border-radius:14px;padding:11px;margin-bottom:14px;font-size:12.5px;">
+        <div><b>🗺️ Teletransporte [T]:</b> Sin caminatas largas; viaja al instante entre zonas.</div>
+        <div><b>⭐ Sube de Nivel [K]:</b> Mejora Vitalidad, Fuerza, Agilidad y Fortuna.</div>
+        <div><b>🌀 Laberinto Infinito:</b> Enemigos débiles y fuertes, cofres y reliquias.</div>
+        <div><b>🐂 Riesgo Total:</b> Vence al <b>Gran Minotauro</b> para escapar con tu botín o piérdelo todo al morir.</div>
+      </div>
+      <button id="btnStartGame" class="toon-btn success" style="font-size:19px;padding:11px 32px;">⚔️ ¡COMENZAR AVENTURA!</button>
+    </div>
+  </div>
+
+  <!-- Teleport Modal [T] -->
+  <div id="teleportModal" class="modal-backdrop" onclick="if(event.target===this) closeTeleportModal()">
+    <div class="poster-modal" style="max-width:680px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="font-family:'Cinzel Decorative',serif;font-size:24px;">🗺️ Teletransporte del Coliseo</h2>
+        <button class="toon-btn danger" onclick="closeTeleportModal()">Cerrar [T/ESC]</button>
+      </div>
+      <p style="font-size:13px;margin:6px 0;">Selecciona tu destino para viajar al instante mediante tinta arcana:</p>
+      <div class="grid-cards">
+        <div class="card-item">
+          <div>
+            <strong>🏛️ El Ludus (Patio de Entrenamiento)</strong>
+            <p style="font-size:12px;color:#5c4d3c;margin-top:4px;">Entrena con muñecos de paja y escuderos para ganar XP y Oro seguro, o entra al Portal Ancestral.</p>
+          </div>
+          <button class="toon-btn gold" onclick="teleportTo('ludus')">Viajar al Ludus</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>⚔️ Forja de Vulcano (Armería)</strong>
+            <p style="font-size:12px;color:#5c4d3c;margin-top:4px;">Compra y equipa 7 armas únicas (Gladius, Martillo, Tridente, Hoja Solar...) y 4 armaduras.</p>
+          </div>
+          <button class="toon-btn gold" onclick="teleportTo('forge')">Viajar a la Forja</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>⛲ Enfermería Imperial</strong>
+            <p style="font-size:12px;color:#5c4d3c;margin-top:4px;">Restaura toda tu salud gratis en la Fuente Sagrada y compra pociones curativas [Q].</p>
+          </div>
+          <button class="toon-btn success" onclick="teleportTo('infirmary')">Viajar a Enfermería</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>🏟️ Gran Arena Central</strong>
+            <p style="font-size:12px;color:#5c4d3c;margin-top:4px;">Combate por oleadas frente a miles de espectadores animados que lanzan monedas de oro.</p>
+          </div>
+          <button class="toon-btn danger" onclick="teleportTo('arena')">Viajar a la Arena</button>
+        </div>
+        <div class="card-item" style="grid-column: 1 / -1; background: linear-gradient(180deg, #f3e8ff 0%, #e0c3fc 100%);">
+          <div>
+            <strong>🌀 El Laberinto Procedural Infinito (¡ALTO RIESGO!)</strong>
+            <p style="font-size:12px;color:#3c1642;margin-top:4px;">Explora pasillos generados aleatoriamente con niebla de guerra, cofres de reliquias, Gólems y el <b>Gran Minotauro</b>. No podrás teletransportarte fuera hasta derrotarlo.</p>
+          </div>
+          <button class="toon-btn portal" onclick="teleportTo('labyrinth')">🌀 Entrar al Laberinto Infinito</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Up & Attributes Modal [K] -->
+  <div id="levelModal" class="modal-backdrop" onclick="if(event.target===this) closeLevelModal()">
+    <div class="poster-modal" style="max-width:650px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="font-family:'Cinzel Decorative',serif;font-size:24px;">⭐ Progreso del Gladiador</h2>
+        <button class="toon-btn danger" onclick="closeLevelModal()">Cerrar [K/ESC]</button>
+      </div>
+      <div style="margin:8px 0;font-size:15px;font-weight:700;">
+        Nivel Actual: <span id="lvlModalNum" style="color:#c85a32;">1</span> •
+        Puntos Disponibles: <span id="lvlModalPts" style="background:#f2c14e;padding:2px 9px;border-radius:8px;border:2px solid #1b1612;">0</span>
+      </div>
+      <div class="grid-cards">
+        <div class="card-item">
+          <div>
+            <strong>❤️ Vitalidad (Nvl <span id="statVit">1</span>)</strong>
+            <p style="font-size:12px;margin-top:3px;">+30 Salud Máxima permanente y +30 HP inmediato.</p>
+          </div>
+          <button class="toon-btn success" id="btnUpVit" onclick="spendSkillPoint('vit')">+1 Vitalidad</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>💪 Fuerza (Nvl <span id="statStr">1</span>)</strong>
+            <p style="font-size:12px;margin-top:3px;">+5 Daño Base en todos tus ataques y habilidades.</p>
+          </div>
+          <button class="toon-btn danger" id="btnUpStr" onclick="spendSkillPoint('str')">+1 Fuerza</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>⚡ Agilidad (Nvl <span id="statAgi">1</span>)</strong>
+            <p style="font-size:12px;margin-top:3px;">+8% Velocidad de movimiento y recarga rápida de esquive.</p>
+          </div>
+          <button class="toon-btn gold" id="btnUpAgi" onclick="spendSkillPoint('agi')">+1 Agilidad</button>
+        </div>
+        <div class="card-item">
+          <div>
+            <strong>🍀 Fortuna (Nvl <span id="statLuck">1</span>)</strong>
+            <p style="font-size:12px;margin-top:3px;">+15% Oro obtenido y +5% probabilidad de Golpe Crítico.</p>
+          </div>
+          <button class="toon-btn portal" id="btnUpLuck" onclick="spendSkillPoint('luck')">+1 Fortuna</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vulcan's Forge & Armory Modal -->
+  <div id="armoryModal" class="modal-backdrop" onclick="if(event.target===this) closeArmory()">
+    <div class="poster-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 style="font-family:'Cinzel Decorative',serif;font-size:23px;">⚔️ Forja de Vulcano</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="coin-badge">🪙 <span id="shopGold">50</span></span>
+          <button class="toon-btn danger" onclick="closeArmory()">Cerrar [ESC]</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin:10px 0;">
+        <button class="toon-btn gold" onclick="setShopTab('weapons')">⚔️ Armas (7)</button>
+        <button class="toon-btn" onclick="setShopTab('armors')">🛡️ Armaduras (4)</button>
+        <button class="toon-btn success" onclick="setShopTab('potions')">🧪 Pociones</button>
+      </div>
+      <div id="shopGrid" class="grid-cards"></div>
+    </div>
+  </div>
+
+  <!-- Dramatic 1930s Death Title Card Modal (Labyrinth Defeat) -->
+  <div id="deathModal" class="modal-backdrop">
+    <div class="poster-modal" style="max-width:540px;background:#1b1612;color:#f3e5c8;border-color:#f2c14e;">
+      <div style="font-size:12px;letter-spacing:3px;color:#f2c14e;">~ FIN DE LA INCURSIÓN ~</div>
+      <h2 style="font-family:'Cinzel Decorative',serif;font-size:30px;color:#c85a32;margin:8px 0;">¡CAÍSTE EN EL LABERINTO!</h2>
+      <p id="deathSummaryText" style="font-size:14px;line-height:1.5;margin-bottom:16px;">
+        Las sombras del Laberinto reclamaron todo el botín no asegurado de esta expedición.
+      </p>
+      <button class="toon-btn gold" style="font-size:16px;padding:10px 24px;" onclick="closeDeathModal()">
+        ⛲ Despertar en la Enfermería
+      </button>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * ARENA DE TINTA: EL LABERINTO DEL MINOTAURO — RUBBER-HOSE 2.5D ENGINE
+ * ============================================================================
+ */
+
+// ----------------------------------------------------------------------------
+// 1. AUDIO PROCEDURAL WEB AUDIO API (1930s CARTOON & DUNGEON SFX)
+// ----------------------------------------------------------------------------
+class InkAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  tone(f1, f2, dur, type = 'sine', vol = 0.14, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, t);
+    if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(25, f2), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
+  slash(pitch = 1) { this.tone(430 * pitch, 120 * pitch, 0.11, 'triangle', 0.15); }
+  hitThud() { this.tone(155, 50, 0.12, 'triangle', 0.2); }
+  dashBoing() { this.tone(190, 540, 0.16, 'sine', 0.14); }
+  coin() {
+    this.tone(1046, 1046, 0.07, 'square', 0.1, 0);
+    this.tone(1396, 1396, 0.2, 'square', 0.11, 0.06);
+  }
+  levelUp() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, n, 0.24, 'triangle', 0.16, i * 0.08));
+  }
+  teleportWhoosh() {
+    this.tone(240, 880, 0.26, 'sine', 0.16, 0);
+    this.tone(620, 180, 0.28, 'triangle', 0.12, 0.08);
+  }
+  chestOpen() {
+    this.tone(392, 523, 0.14, 'triangle', 0.15, 0);
+    this.tone(659, 987, 0.3, 'triangle', 0.16, 0.1);
+  }
+  minotaurRoar() {
+    this.tone(110, 48, 0.65, 'sawtooth', 0.22, 0);
+    this.tone(82, 38, 0.7, 'square', 0.18, 0.06);
+  }
+}
+const audio = new InkAudio();
+
+// ----------------------------------------------------------------------------
+// 2. PALETA, ARMAS, ARMADURAS Y RELIQUIAS
+// ----------------------------------------------------------------------------
+const PALETTE = {
+  ink: '#1b1612',
+  paper: '#f3e5c8',
+  paperDark: '#dfd0af',
+  cream: '#fff8e7',
+  ochre: '#d99b26',
+  terracotta: '#c85a32',
+  crimson: '#b82929',
+  sage: '#5c8064',
+  gold: '#f2c14e',
+  stoneTop: '#8c7f70',
+  stoneFront: '#594f45',
+  dungeonFloor: '#362e28',
+  portal: '#9d4edd'
+};
+
+const WEAPONS = [
+  { id: 'rudis', name: 'Rudis de Madera', icon: '🪵', price: 0, dmg: 16, speed: 1.15, range: 64, arc: 1.65, color: '#9c663b', desc: 'Espada de práctica ligera.' },
+  { id: 'gladius', name: 'Gladius de Hierro', icon: '🗡️', price: 65, dmg: 26, speed: 1.1, range: 74, arc: 1.85, color: '#adb5bd', desc: 'Espada corta romana equilibrada.' },
+  { id: 'hasta', name: 'Lanza Hasta', icon: '🔱', price: 145, dmg: 35, speed: 1.0, range: 106, arc: 1.0, color: '#ced4da', desc: 'Gran alcance frontal y +12% crítico.' },
+  { id: 'maul', name: 'Martillo Sísmico', icon: '🔨', price: 240, dmg: 48, speed: 0.85, range: 82, arc: 2.15, color: '#6c757d', desc: 'Aturde enemigos y destrona escudos.' },
+  { id: 'twin', name: 'Hojas Gemelas', icon: '⚔️', price: 360, dmg: 27, speed: 1.55, range: 70, arc: 2.45, color: '#e9ecef', desc: 'Velocidad de ataque frenética.' },
+  { id: 'trident', name: 'Tridente Marino', icon: '🌊', price: 520, dmg: 48, speed: 1.05, range: 112, arc: 1.4, color: '#4ea8de', desc: 'Dispara ondas de agua en el 3er golpe.' },
+  { id: 'solar', name: 'Gladius Solar', icon: '🔥', price: 820, dmg: 68, speed: 1.25, range: 94, arc: 2.2, color: '#f2c14e', desc: 'Hoja legendaria con llamas solares.' }
+];
+
+const ARMORS = [
+  { id: 'tunic', name: 'Túnica de Lino', icon: '👕', price: 0, hpBonus: 0, defense: 0.04, armorColor: '#fff8e7', crest: null, desc: 'Ropa básica de gladiador.' },
+  { id: 'scutum', name: 'Escudo y Manica', icon: '🛡️', price: 85, hpBonus: 35, defense: 0.16, armorColor: '#e6ccb2', crest: '#c85a32', desc: '+35 HP y 16% reducción de daño.' },
+  { id: 'lorica', name: 'Lorica Segmentata', icon: '🦺', price: 220, hpBonus: 80, defense: 0.30, armorColor: '#adb5bd', crest: '#b82929', desc: '+80 HP y 30% reducción de daño.' },
+  { id: 'champion', name: 'Panóplia Dorada', icon: '👑', price: 540, hpBonus: 150, defense: 0.45, armorColor: '#e09f3e', crest: '#f2c14e', desc: '+150 HP y 45% reducción de daño.' }
+];
+
+const RELIC_POOL = [
+  { id: 'horn', name: 'Cuerno de Fuerza', icon: '📯', desc: '+12 Daño permanente' },
+  { id: 'sandals', name: 'Sandalias de Hermes', icon: '🪽', desc: '+15% Velocidad y esquive' },
+  { id: 'heart', name: 'Corazón de Hierro', icon: '🫀', desc: '+45 Salud Máxima' },
+  { id: 'fang', name: 'Colmillo Vampírico', icon: '🧛', desc: '+4 HP al derrotar enemigos' }
+];
+
+// ----------------------------------------------------------------------------
+// 3. ESTADO GLOBAL DEL JUEGO Y ZONAS COMPACTAS DEL COLISEO
+// ----------------------------------------------------------------------------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+const ZONE_CENTERS = {
+  ludus: { x: 650, y: 650, w: 1300, h: 1200, label: '🏛️ El Ludus' },
+  forge: { x: 2150, y: 650, w: 1100, h: 1100, label: '⚔️ Forja de Vulcano' },
+  infirmary: { x: 650, y: 2050, w: 1100, h: 1000, label: '⛲ Enfermería Imperial' },
+  arena: { x: 2150, y: 2050, w: 1300, h: 1200, label: '🏟️ Gran Arena Central' }
+};
+
+const state = {
+  started: false,
+  mode: 'coliseum', // 'coliseum' | 'labyrinth'
+  currentZone: 'ludus',
+  shopTab: 'weapons',
+  shake: 0,
+  hitStop: 0,
+  camera: { x: 650, y: 650 },
+  mouse: { x: 0, y: 0, worldX: 650, worldY: 650 },
+  keys: {},
+  player: {
+    x: 650, y: 740, vx: 0, vy: 0, radius: 20,
+    hp: 100, maxHp: 100,
+    gold: 50,
+    level: 1, xp: 0, xpNext: 100, skillPoints: 0,
+    vit: 1, str: 1, agi: 1, luck: 1,
+    potions: 2,
+    weaponId: 'rudis', armorId: 'tunic',
+    ownedWeapons: ['rudis'], ownedArmors: ['tunic'],
+    relics: [],
+    facing: 1, lookAngle: 0, walkCycle: 0,
+    squashX: 1, squashY: 1,
+    comboStep: 0, comboResetTimer: 0,
+    attackTimer: 0, attackMax: 0.2, attackCooldown: 0,
+    dashTimer: 0, dashCooldown: 0, invulnTimer: 0,
+    capeAngle: 0, capeVel: 0
+  },
+  // Entidades del Coliseo
+  dummies: [],
+  arenaEnemies: [],
+  arenaWave: 0,
+  arenaActive: false,
+  spectators: [],
+  // Laberinto Procedural Infinito
+  lab: {
+    floor: 1,
+    tileSize: 104,
+    cols: 23,
+    rows: 23,
+    grid: [],     // 1 = Muro 2.5D, 0 = Suelo
+    explored: [], // Niebla de guerra para minimapa
+    torches: [],
+    chests: [],
+    enemies: [],
+    minotaur: null,
+    exitPortal: null,
+    nextFloorStairs: null,
+    riskGold: 0,
+    riskXp: 0,
+    riskRelics: []
+  },
+  particles: [],
+  popups: [],
+  projectiles: [],
+  coins: []
+};
+
+// ----------------------------------------------------------------------------
+// 4. INICIALIZACIÓN DEL COLISEO (DUMMIES Y ESPECTADORES)
+// ----------------------------------------------------------------------------
+function initColiseum() {
+  state.dummies = [
+    { id: 'd1', kind: 'straw', name: 'Dummy de Paja', x: 430, y: 500, hp: 55, maxHp: 55, gold: 6, xp: 14, shielded: false, tilt: 0, tiltVel: 0, squashX: 1, squashY: 1, respawn: 0 },
+    { id: 'd2', kind: 'straw', name: 'Dummy de Paja', x: 650, y: 470, hp: 55, maxHp: 55, gold: 6, xp: 14, shielded: false, tilt: 0, tiltVel: 0, squashX: 1, squashY: 1, respawn: 0 },
+    { id: 'd3', kind: 'shield', name: 'Dummy Escudero', x: 870, y: 500, hp: 110, maxHp: 110, gold: 14, xp: 26, shielded: true, shieldHp: 45, maxShieldHp: 45, tilt: 0, tiltVel: 0, squashX: 1, squashY: 1, respawn: 0 },
+    { id: 'd4', kind: 'iron', name: 'Autómata de Bronce', x: 430, y: 820, hp: 180, maxHp: 180, gold: 24, xp: 40, shielded: false, tilt: 0, tiltVel: 0, squashX: 1, squashY: 1, respawn: 0 }
+  ];
+
+  state.spectators = [];
+  const colors = ['#fff8e7', '#d99b26', '#c85a32', '#5c8064', '#f2c14e'];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    state.spectators.push({
+      x: 2150 + Math.cos(a) * 530,
+      y: 2050 + Math.sin(a) * 460,
+      color: colors[i % colors.length],
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 5. GENERADOR PROCEDURAL DEL LABERINTO INFINITO Y EL GRAN MINOTAURO
+// ----------------------------------------------------------------------------
+function generateProceduralLabyrinth(floor = 1) {
+  const size = Math.min(33, 21 + (floor - 1) * 2); // Crece ligeramente con cada piso
+  const cols = size % 2 === 0 ? size + 1 : size;
+  const rows = cols;
+  const ts = state.lab.tileSize;
+
+  const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+  const explored = Array.from({ length: rows }, () => Array(cols).fill(false));
+
+  // Recursive Backtracker para pasillos perfectos
+  function carve(cx, cy) {
+    grid[cy][cx] = 0;
+    const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]].sort(() => Math.random() - 0.5);
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1 && grid[ny][nx] === 1) {
+        grid[cy + dy / 2][cx + dx / 2] = 0;
+        carve(nx, ny);
+      }
+    }
+  }
+  carve(1, 1);
+
+  // Abrir conexiones extra (trenzas) para fluidez táctica
+  for (let r = 2; r < rows - 2; r++) {
+    for (let c = 2; c < cols - 2; c++) {
+      if (grid[r][c] === 1 && Math.random() < 0.14) {
+        grid[r][c] = 0;
+      }
+    }
+  }
+
+  // Sala inicial segura (3x3 en esquina superior izquierda)
+  for (let r = 1; r <= 3; r++) {
+    for (let c = 1; c <= 3; c++) grid[r][c] = 0;
+  }
+
+  // Gran Cámara Santuario del Minotauro (5x5 en esquina inferior derecha)
+  const bossR = rows - 4;
+  const bossC = cols - 4;
+  for (let r = bossR - 2; r <= bossR + 2; r++) {
+    for (let c = bossC - 2; c <= bossC + 2; c++) {
+      if (r > 0 && r < rows - 1 && c > 0 && c < cols - 1) grid[r][c] = 0;
+    }
+  }
+
+  // Poblar antorchas, cofres del tesoro y enemigos débiles/fuertes
+  const torches = [];
+  const chests = [];
+  const enemies = [];
+  const scale = 1 + (floor - 1) * 0.28;
+
+  const emptyCells = [];
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < cols - 1; c++) {
+      if (grid[r][c] === 0) {
+        const distStart = Math.hypot(c - 2, r - 2);
+        const distBoss = Math.hypot(c - bossC, r - bossR);
+        if (distStart > 3.5 && distBoss > 3.8) emptyCells.push({ r, c });
+        if ((r + c) % 4 === 0 && Math.random() < 0.55) {
+          torches.push({ x: (c + 0.5) * ts, y: (r + 0.5) * ts, flicker: Math.random() * 10 });
+        }
+      }
+    }
+  }
+  emptyCells.sort(() => Math.random() - 0.5);
+
+  // 7 Cofres del Tesoro (Bronce, Plata, Oro)
+  const chestCount = Math.min(emptyCells.length, 6 + floor);
+  for (let i = 0; i < chestCount; i++) {
+    const cell = emptyCells.pop();
+    const tier = i === 0 ? 'gold' : (i <= 2 ? 'silver' : 'bronze');
+    chests.push({
+      id: 'ch_' + i,
+      tier,
+      x: (cell.c + 0.5) * ts,
+      y: (cell.r + 0.5) * ts,
+      opened: false
+    });
+  }
+
+  // Enemigos Débiles, Medios y Fuertes
+  const enemyCount = Math.min(emptyCells.length, 10 + floor * 3);
+  const types = ['skeleton', 'skeleton', 'bat', 'bat', 'satyr', 'centurion', 'golem'];
+  for (let i = 0; i < enemyCount; i++) {
+    const cell = emptyCells.pop();
+    const type = types[i % types.length];
+    enemies.push(createLabEnemy(type, (cell.c + 0.5) * ts, (cell.r + 0.5) * ts, scale));
+  }
+
+  // EL GRAN MINOTAURO (Jefe Final del Laberinto)
+  const minotaur = {
+    name: `🐂 EL GRAN MINOTAURO (Piso ${floor})`,
+    x: (bossC + 0.5) * ts,
+    y: (bossR + 0.5) * ts,
+    vx: 0, vy: 0,
+    radius: 38,
+    hp: Math.round(460 * scale),
+    maxHp: Math.round(460 * scale),
+    dmg: Math.round(28 * scale),
+    speed: 125,
+    gold: Math.round(140 * scale),
+    xp: Math.round(180 * scale),
+    state: 'idle', // 'idle' | 'charge_tele' | 'charging' | 'spin_tele' | 'stomp_tele'
+    stateTimer: 1.5,
+    chargeAngle: 0,
+    facing: -1,
+    walkCycle: 0,
+    squashX: 1, squashY: 1
+  };
+
+  state.lab = {
+    floor,
+    tileSize: ts,
+    cols,
+    rows,
+    grid,
+    explored,
+    torches,
+    chests,
+    enemies,
+    minotaur,
+    exitPortal: null,
+    nextFloorStairs: null,
+    riskGold: floor === 1 ? 0 : state.lab.riskGold,
+    riskXp: floor === 1 ? 0 : state.lab.riskXp,
+    riskRelics: floor === 1 ? [] : state.lab.riskRelics
+  };
+
+  state.player.x = 2.5 * ts;
+  state.player.y = 2.5 * ts;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.camera.x = state.player.x;
+  state.camera.y = state.player.y;
+}
+
+function createLabEnemy(type, x, y, scale) {
+  if (type === 'skeleton') {
+    return {
+      type, name: 'Esqueleto de Tinta', x, y, vx: 0, vy: 0, radius: 18,
+      hp: Math.round(45 * scale), maxHp: Math.round(45 * scale), dmg: Math.round(11 * scale),
+      speed: 175, gold: 12, xp: 20, color: '#fff8e7', tier: 'weak',
+      attackCd: 0, windup: 0, stun: 0, walkCycle: 0, squashX: 1, squashY: 1, facing: 1
+    };
+  }
+  if (type === 'bat') {
+    return {
+      type, name: 'Murciélago Sombrío', x, y, vx: 0, vy: 0, radius: 16,
+      hp: Math.round(38 * scale), maxHp: Math.round(38 * scale), dmg: Math.round(10 * scale),
+      speed: 215, gold: 11, xp: 18, color: '#4a4e69', tier: 'weak',
+      attackCd: 0, windup: 0, stun: 0, walkCycle: 0, squashX: 1, squashY: 1, facing: 1
+    };
+  }
+  if (type === 'satyr') {
+    return {
+      type, name: 'Guardia Sátiro', x, y, vx: 0, vy: 0, radius: 20,
+      hp: Math.round(85 * scale), maxHp: Math.round(85 * scale), dmg: Math.round(16 * scale),
+      speed: 150, gold: 22, xp: 34, color: '#c85a32', tier: 'medium',
+      attackCd: 0, windup: 0, stun: 0, walkCycle: 0, squashX: 1, squashY: 1, facing: 1
+    };
+  }
+  if (type === 'centurion') {
+    return {
+      type, name: 'Centurión Maldito', x, y, vx: 0, vy: 0, radius: 23,
+      hp: Math.round(145 * scale), maxHp: Math.round(145 * scale), dmg: Math.round(22 * scale),
+      speed: 130, gold: 38, xp: 52, color: '#b82929', tier: 'strong',
+      attackCd: 0, windup: 0, stun: 0, walkCycle: 0, squashX: 1, squashY: 1, facing: 1
+    };
+  }
+  // Gólem de Bronce (Muy Fuerte)
+  return {
+    type: 'golem', name: 'Gólem de Bronce', x, y, vx: 0, vy: 0, radius: 28,
+    hp: Math.round(220 * scale), maxHp: Math.round(220 * scale), dmg: Math.round(28 * scale),
+    speed: 98, gold: 55, xp: 75, color: '#d99b26', tier: 'strong',
+    attackCd: 0, windup: 0, stun: 0, walkCycle: 0, squashX: 1, squashY: 1, facing: 1
+  };
+}
+
+// ----------------------------------------------------------------------------
+// 6. TELETRANSPORTE INSTANTÁNEO Y GESTIÓN DE NIVEL / ATRIBUTOS
+// ----------------------------------------------------------------------------
+function triggerInkFlash(label, callback) {
+  const el = document.getElementById('inkTransition');
+  el.textContent = label;
+  el.style.opacity = '1';
+  audio.teleportWhoosh();
+  setTimeout(() => {
+    callback();
+    setTimeout(() => { el.style.opacity = '0'; }, 140);
+  }, 190);
+}
+
+function teleportTo(dest) {
+  if (state.mode === 'labyrinth') {
+    showToast('🔒 ¡Teletransporte bloqueado! Vence al Gran Minotauro para salir.');
+    return;
+  }
+  closeTeleportModal();
+
+  if (dest === 'labyrinth') {
+    triggerInkFlash('🌀 ENTRANDO AL LABERINTO INFINITO...', () => {
+      state.mode = 'labyrinth';
+      state.arenaActive = false;
+      state.arenaEnemies = [];
+      generateProceduralLabyrinth(1);
+      showToast('🌀 ¡Has entrado al Laberinto! Derrota al Minotauro para conservar tu botín.');
+    });
+    return;
+  }
+
+  const z = ZONE_CENTERS[dest];
+  if (!z) return;
+  triggerInkFlash(`✨ TELETRANSPORTANDO A ${z.label.toUpperCase()}...`, () => {
+    state.mode = 'coliseum';
+    state.currentZone = dest;
+    state.player.x = z.x;
+    state.player.y = z.y + 80;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.camera.x = state.player.x;
+    state.camera.y = state.player.y;
+    if (dest === 'infirmary') {
+      state.player.hp = state.player.maxHp;
+      showToast('⛲ ¡Salud restaurada al 100% en la Enfermería!');
+    }
+  });
+}
+
+function gainXp(amount, popupX, popupY) {
+  const p = state.player;
+  if (state.mode === 'labyrinth') {
+    state.lab.riskXp += amount;
+    addPopup(popupX, popupY - 18, `+${amount} XP (En Riesgo)`, '#e0aaff');
+    return;
+  }
+  applyPermanentXp(amount, popupX, popupY);
+}
+
+function applyPermanentXp(amount, popupX, popupY) {
+  const p = state.player;
+  p.xp += amount;
+  if (popupX !== undefined) addPopup(popupX, popupY - 18, `+${amount} XP`, '#f2c14e');
+
+  while (p.xp >= p.xpNext) {
+    p.xp -= p.xpNext;
+    p.level++;
+    p.xpNext = Math.round(p.xpNext * 1.32);
+    p.skillPoints++;
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.45));
+    audio.levelUp();
+    spawnParticles(p.x, p.y, '#f2c14e', 28, 250);
+    addPopup(p.x, p.y - 62, `⭐ ¡NIVEL ${p.level}! (+1 Punto [K])`, '#f2c14e');
+    showToast(`⭐ ¡Subiste a Nivel ${p.level}! Pulsa [K] para mejorar atributos.`);
+  }
+}
+
+function gainGold(amount, popupX, popupY) {
+  const p = state.player;
+  const luckMult = 1 + (p.luck - 1) * 0.15;
+  const finalGold = Math.max(1, Math.round(amount * luckMult));
+  if (state.mode === 'labyrinth') {
+    state.lab.riskGold += finalGold;
+    addPopup(popupX, popupY, `+${finalGold} Oro (En Riesgo)`, '#f2c14e');
+  } else {
+    p.gold += finalGold;
+    addPopup(popupX, popupY, `+${finalGold} Oro`, '#f2c14e');
+  }
+}
+
+function recalcMaxHp() {
+  const p = state.player;
+  const armor = getEquippedArmor();
+  const relicHp = p.relics.filter(r => r.id === 'heart').length * 45;
+  const labRelicHp = state.lab.riskRelics.filter(r => r.id === 'heart').length * 45;
+  p.maxHp = 100 + (p.vit - 1) * 30 + armor.hpBonus + relicHp + labRelicHp;
+  p.hp = Math.min(p.hp, p.maxHp);
+}
+
+function spendSkillPoint(stat) {
+  const p = state.player;
+  if (p.skillPoints <= 0) return;
+  p.skillPoints--;
+  audio.coin();
+  if (stat === 'vit') { p.vit++; recalcMaxHp(); p.hp = Math.min(p.maxHp, p.hp + 30); }
+  if (stat === 'str') { p.str++; }
+  if (stat === 'agi') { p.agi++; }
+  if (stat === 'luck') { p.luck++; }
+  renderLevelModal();
+}
+
+// ----------------------------------------------------------------------------
+// 7. COMBATE, INTERACCIÓN CON COFRES / PORTALES Y OLEADAS DE ARENA
+// ----------------------------------------------------------------------------
+function getEquippedWeapon() { return WEAPONS.find(w => w.id === state.player.weaponId) || WEAPONS[0]; }
+function getEquippedArmor() { return ARMORS.find(a => a.id === state.player.armorId) || ARMORS[0]; }
+
+function performAttack() {
+  const p = state.player;
+  if (p.attackCooldown > 0) return;
+  const w = getEquippedWeapon();
+  const agiMult = 1 + (p.agi - 1) * 0.06;
+
+  p.comboStep = (p.comboStep % 3) + 1;
+  p.comboResetTimer = 1.05;
+
+  const dur = 0.21 / (w.speed * agiMult);
+  p.attackTimer = dur;
+  p.attackMax = dur;
+  p.attackCooldown = dur * 1.12;
+  p.squashX = 1.3;
+  p.squashY = 0.76;
+
+  p.vx += Math.cos(p.lookAngle) * 130;
+  p.vy += Math.sin(p.lookAngle) * 130;
+  audio.slash(0.88 + p.comboStep * 0.14);
+
+  // Onda de proyectil en el 3er golpe con Tridente o Hoja Solar
+  if (p.comboStep === 3 && (w.id === 'trident' || w.id === 'solar')) {
+    state.projectiles.push({
+      x: p.x + Math.cos(p.lookAngle) * 32,
+      y: p.y + Math.sin(p.lookAngle) * 32,
+      vx: Math.cos(p.lookAngle) * 520,
+      vy: Math.sin(p.lookAngle) * 520,
+      dmg: Math.round(w.dmg * 0.9),
+      color: w.id === 'solar' ? '#f2c14e' : '#4ea8de',
+      life: 0.9
+    });
+  }
+
+  const reach = w.range + (p.comboStep === 3 ? 16 : 0);
+  const arcHalf = w.arc / 2;
+  const relicDmg = (p.relics.filter(r => r.id === 'horn').length + state.lab.riskRelics.filter(r => r.id === 'horn').length) * 12;
+  const baseDmg = w.dmg + (p.str - 1) * 5 + relicDmg;
+  const critChance = 0.10 + (p.luck - 1) * 0.05 + (w.id === 'hasta' ? 0.12 : 0);
+  const isCrit = Math.random() < critChance;
+  const dmg = Math.round(baseDmg * (p.comboStep === 3 ? 1.35 : 1.0) * (isCrit ? 1.55 : 1));
+
+  if (state.mode === 'coliseum') {
+    // Golpear Dummies
+    state.dummies.forEach(d => {
+      if (d.respawn > 0) return;
+      const dx = d.x - p.x, dy = d.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist <= reach + 24 && Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.lookAngle)) <= arcHalf) {
+        d.tiltVel += (Math.cos(p.lookAngle) >= 0 ? 1 : -1) * 11;
+        d.squashX = 1.32; d.squashY = 0.72;
+        audio.hitThud();
+        if (d.shielded && d.shieldHp > 0 && p.comboStep < 3 && w.id !== 'maul') {
+          d.shieldHp -= 12;
+          addPopup(d.x, d.y - 48, '¡ESCUDO! (3er golpe rompe)', '#adb5bd');
+          if (d.shieldHp <= 0) d.shielded = false;
+          return;
+        }
+        d.hp -= dmg;
+        spawnParticles(d.x, d.y - 16, '#f3e5c8', 10, 150);
+        addPopup(d.x, d.y - 46, isCrit ? `¡CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#f2c14e' : '#fff8e7');
+        if (d.hp <= 0) {
+          d.respawn = 2.6;
+          audio.coin();
+          gainGold(d.gold, d.x, d.y - 54);
+          gainXp(d.xp, d.x, d.y - 54);
+        }
+      }
+    });
+
+    // Golpear Enemigos de la Gran Arena
+    state.arenaEnemies.forEach(e => {
+      if (e.hp <= 0) return;
+      const dx = e.x - p.x, dy = e.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist <= reach + e.radius && Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.lookAngle)) <= arcHalf) {
+        applyDamageToEnemy(e, dmg, isCrit, p.lookAngle);
+      }
+    });
+  } else {
+    // Golpear Enemigos del Laberinto
+    state.lab.enemies.forEach(e => {
+      if (e.hp <= 0) return;
+      const dx = e.x - p.x, dy = e.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist <= reach + e.radius && Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.lookAngle)) <= arcHalf) {
+        applyDamageToEnemy(e, dmg, isCrit, p.lookAngle);
+      }
+    });
+
+    // Golpear al GRAN MINOTAURO
+    const m = state.lab.minotaur;
+    if (m && m.hp > 0) {
+      const dx = m.x - p.x, dy = m.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist <= reach + m.radius && Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.lookAngle)) <= arcHalf) {
+        m.hp -= dmg;
+        m.squashX = 1.24; m.squashY = 0.78;
+        state.shake = Math.max(state.shake, 5);
+        audio.hitThud();
+        spawnParticles(m.x, m.y - 20, '#b82929', 14, 190);
+        addPopup(m.x, m.y - 62, isCrit ? `¡CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#f2c14e' : '#fff8e7');
+
+        if (m.hp <= 0) {
+          onMinotaurDefeated(m);
+        }
+      }
+    }
+  }
+}
+
+function applyDamageToEnemy(e, dmg, isCrit, angle) {
+  const p = state.player;
+  e.hp -= dmg;
+  e.vx += Math.cos(angle) * (e.type === 'golem' ? 85 : 240);
+  e.vy += Math.sin(angle) * (e.type === 'golem' ? 85 : 240);
+  e.squashX = 1.32; e.squashY = 0.72;
+  if (getEquippedWeapon().id === 'maul') e.stun = 0.85;
+  audio.hitThud();
+  spawnParticles(e.x, e.y - 16, '#b82929', 11, 170);
+  addPopup(e.x, e.y - 46, isCrit ? `¡CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#f2c14e' : '#fff8e7');
+
+  if (e.hp <= 0) {
+    audio.coin();
+    gainGold(e.gold, e.x, e.y - 48);
+    gainXp(e.xp, e.x, e.y - 48);
+    // Robo de vida por Reliquia Colmillo Vampírico
+    const fangs = p.relics.filter(r => r.id === 'fang').length + state.lab.riskRelics.filter(r => r.id === 'fang').length;
+    if (fangs > 0) {
+      p.hp = Math.min(p.maxHp, p.hp + fangs * 4);
+      addPopup(p.x, p.y - 40, `+${fangs * 4} HP`, '#5c8064');
+    }
+  }
+}
+
+function onMinotaurDefeated(m) {
+  state.hitStop = 0.08;
+  state.shake = 16;
+  audio.levelUp();
+  spawnParticles(m.x, m.y, '#f2c14e', 40, 320);
+  gainGold(m.gold, m.x, m.y - 60);
+  gainXp(m.xp, m.x, m.y - 60);
+
+  // Aparece el Portal Dorado de Extracción y la Escalera al Piso Siguiente
+  state.lab.exitPortal = { x: m.x - 85, y: m.y };
+  state.lab.nextFloorStairs = { x: m.x + 85, y: m.y };
+  showToast('🏆 ¡VENCISTE AL GRAN MINOTAURO! Usa el Portal Dorado [E] para escapar con tu botín.');
+}
+
+function performDash() {
+  const p = state.player;
+  if (p.dashCooldown > 0) return;
+  const agiBonus = 1 + (p.agi - 1) * 0.08 + (p.relics.filter(r => r.id === 'sandals').length * 0.15);
+  p.dashTimer = 0.21;
+  p.invulnTimer = 0.30;
+  p.dashCooldown = Math.max(0.32, 0.78 / agiBonus);
+  p.squashX = 1.44;
+  p.squashY = 0.65;
+  audio.dashBoing();
+  spawnParticles(p.x, p.y + 10, '#f3e5c8', 12, 140);
+}
+
+function damagePlayer(rawDmg, angle) {
+  const p = state.player;
+  if (p.invulnTimer > 0) return;
+  const armor = getEquippedArmor();
+  const dmg = Math.max(1, Math.round(rawDmg * (1 - armor.defense)));
+  p.hp = Math.max(0, p.hp - dmg);
+  p.invulnTimer = 0.45;
+  p.vx += Math.cos(angle) * 230;
+  p.vy += Math.sin(angle) * 230;
+  p.squashX = 1.36;
+  p.squashY = 0.68;
+  state.shake = 8;
+  audio.hitThud();
+  addPopup(p.x, p.y - 46, `-${dmg} HP`, '#b82929');
+
+  if (p.hp <= 0) {
+    if (state.mode === 'labyrinth') {
+      // PIERDE TODO EL BOTÍN EN RIESGO DEL LABERINTO
+      const lostG = state.lab.riskGold;
+      const lostX = state.lab.riskXp;
+      const lostR = state.lab.riskRelics.length;
+
+      state.lab.riskGold = 0;
+      state.lab.riskXp = 0;
+      state.lab.riskRelics = [];
+      recalcMaxHp();
+
+      document.getElementById('deathSummaryText').innerHTML =
+        `Perdiste todo el botín no asegurado de esta incursión:<br><br>` +
+        `🪙 <b>${lostG} Oro perdido</b> • ✨ <b>${lostX} XP perdida</b> • 🏺 <b>${lostR} Reliquias perdidas</b>`;
+      document.getElementById('deathModal').style.display = 'flex';
+      audio.minotaurRoar();
+
+      state.mode = 'coliseum';
+      state.currentZone = 'infirmary';
+      p.x = 650; p.y = 2120; p.hp = p.maxHp;
+      state.camera.x = p.x; state.camera.y = p.y;
+    } else {
+      // Rescate en el Coliseo
+      p.hp = p.maxHp;
+      state.arenaActive = false;
+      state.arenaEnemies = [];
+      teleportTo('infirmary');
+      showToast('⛲ Fuiste rescatado y curado en la Enfermería.');
+    }
+  }
+}
+
+function closeDeathModal() {
+  document.getElementById('deathModal').style.display = 'none';
+}
+
+function usePotion() {
+  const p = state.player;
+  if (p.potions <= 0) return showToast('❌ No tienes pociones. Cómpralas en la Enfermería.');
+  if (p.hp >= p.maxHp) return showToast('❤️ Tu salud ya está completa.');
+  p.potions--;
+  const heal = Math.round(p.maxHp * 0.55);
+  p.hp = Math.min(p.maxHp, p.hp + heal);
+  audio.dashBoing();
+  spawnParticles(p.x, p.y, '#5c8064', 15, 160);
+  addPopup(p.x, p.y - 45, `+${heal} HP`, '#5c8064');
+}
+
+function startArenaWave() {
+  state.arenaActive = true;
+  state.arenaWave++;
+  const w = state.arenaWave;
+  const sc = 1 + (w - 1) * 0.25;
+  state.arenaEnemies = [];
+  audio.levelUp();
+
+  const pts = [[1850, 1850], [2450, 1850], [1850, 2250], [2450, 2250], [2150, 1780]];
+  const roster = ['satyr', 'satyr', 'centurion', 'skeleton', 'golem'];
+  const count = Math.min(6, 2 + w);
+  for (let i = 0; i < count; i++) {
+    const [ex, ey] = pts[i % pts.length];
+    state.arenaEnemies.push(createLabEnemy(roster[i % roster.length], ex, ey, sc));
+  }
+  showToast(`🏟️ ¡OLEADA ${w} DE LA ARENA INICIADA!`);
+}
+
+function handleInteractE() {
+  const p = state.player;
+
+  if (state.mode === 'coliseum') {
+    // 1. Portal Ancestral al Laberinto en el patio del Ludus (x: 650, y: 340)
+    if (Math.hypot(p.x - 650, p.y - 340) < 90) {
+      teleportTo('labyrinth');
+      return;
+    }
+    // 2. Forja de Vulcano (x: 2150, y: 540)
+    if (Math.hypot(p.x - 2150, p.y - 540) < 95) {
+      openArmory();
+      return;
+    }
+    // 3. Fuente y Boticario de la Enfermería (x: 650, y: 1940)
+    if (Math.hypot(p.x - 650, p.y - 1940) < 95) {
+      p.hp = p.maxHp;
+      if (p.gold >= 20) {
+        p.gold -= 20;
+        p.potions++;
+        audio.coin();
+        showToast('🧪 ¡Salud restaurada y +1 Poción comprada por 20 Oro!');
+      } else {
+        showToast('⛲ ¡Salud restaurada gratis! (Necesitas 20 Oro para comprar pociones)');
+      }
+      return;
+    }
+    // 4. Lanista de la Gran Arena (x: 2150, y: 1940)
+    if (Math.hypot(p.x - 2150, p.y - 1940) < 95 && !state.arenaActive) {
+      startArenaWave();
+      return;
+    }
+  } else {
+    // En el Laberinto: Abrir Cofres del Tesoro
+    for (const ch of state.lab.chests) {
+      if (!ch.opened && Math.hypot(p.x - ch.x, p.y - ch.y) < 68) {
+        ch.opened = true;
+        audio.chestOpen();
+        spawnParticles(ch.x, ch.y, '#f2c14e', 20, 200);
+        const mult = ch.tier === 'gold' ? 3 : (ch.tier === 'silver' ? 2 : 1);
+        gainGold(25 * mult * state.lab.floor, ch.x, ch.y - 30);
+        gainXp(30 * mult * state.lab.floor, ch.x, ch.y - 52);
+
+        if (ch.tier === 'silver' || ch.tier === 'gold') {
+          p.potions++;
+          addPopup(ch.x, ch.y - 72, '+1 Poción 🧪', '#5c8064');
+        }
+        if (ch.tier === 'gold') {
+          const relic = RELIC_POOL[Math.floor(Math.random() * RELIC_POOL.length)];
+          state.lab.riskRelics.push(relic);
+          recalcMaxHp();
+          showToast(`🏺 ¡Reliquia obtenida (En Riesgo): ${relic.icon} ${relic.name}!`);
+        }
+        return;
+      }
+    }
+
+    // Portal Dorado de Extracción tras vencer al Minotauro
+    const ep = state.lab.exitPortal;
+    if (ep && Math.hypot(p.x - ep.x, p.y - ep.y) < 75) {
+      const savedGold = state.lab.riskGold;
+      const savedXp = state.lab.riskXp;
+      const savedRelics = [...state.lab.riskRelics];
+
+      p.gold += savedGold;
+      p.relics.push(...savedRelics);
+      state.lab.riskGold = 0;
+      state.lab.riskXp = 0;
+      state.lab.riskRelics = [];
+      recalcMaxHp();
+
+      triggerInkFlash('🏆 ¡EXTRACCIÓN EXITOSA!', () => {
+        state.mode = 'coliseum';
+        state.currentZone = 'ludus';
+        p.x = 650; p.y = 650;
+        state.camera.x = p.x; state.camera.y = p.y;
+        applyPermanentXp(savedXp, p.x, p.y - 40);
+        audio.coin();
+        showToast(`🎉 ¡Aseguraste ${savedGold} Oro, ${savedXp} XP y ${savedRelics.length} Reliquias!`);
+      });
+      return;
+    }
+
+    // Escalera para bajar al Piso +1 del Laberinto Infinito
+    const st = state.lab.nextFloorStairs;
+    if (st && Math.hypot(p.x - st.x, p.y - st.y) < 75) {
+      const nextF = state.lab.floor + 1;
+      triggerInkFlash(`⬇️ DESCENDIENDO AL PISO ${nextF}...`, () => {
+        generateProceduralLabyrinth(nextF);
+        showToast(`🔥 ¡Piso ${nextF} del Laberinto! Botín multiplicado y enemigos más fuertes.`);
+      });
+    }
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 8. ACTUALIZACIÓN DE FÍSICAS, COLISIONES CON MUROS DEL LABERINTO E IA
+// ----------------------------------------------------------------------------
+function canWalkAt(x, y, radius) {
+  if (state.mode === 'coliseum') {
+    const z = ZONE_CENTERS[state.currentZone];
+    const minX = z.x - z.w / 2 + 40;
+    const maxX = z.x + z.w / 2 - 40;
+    const minY = z.y - z.h / 2 + 40;
+    const maxY = z.y + z.h / 2 - 40;
+    return x >= minX && x <= maxX && y >= minY && y <= maxY;
+  }
+
+  // En el Laberinto: comprobar las 4 esquinas del círculo contra la grilla de muros
+  const ts = state.lab.tileSize;
+  const grid = state.lab.grid;
+  const offsets = [[-radius, -radius], [radius, -radius], [-radius, radius], [radius, radius]];
+  for (const [ox, oy] of offsets) {
+    const c = Math.floor((x + ox) / ts);
+    const r = Math.floor((y + oy) / ts);
+    if (r < 0 || r >= state.lab.rows || c < 0 || c >= state.lab.cols) return false;
+    if (grid[r][c] === 1) return false;
+  }
+  return true;
+}
+
+function update(dt) {
+  if (!state.started) return;
+  if (state.hitStop > 0) { state.hitStop -= dt; return; }
+
+  const p = state.player;
+  p.attackTimer = Math.max(0, p.attackTimer - dt);
+  p.attackCooldown = Math.max(0, p.attackCooldown - dt);
+  p.dashTimer = Math.max(0, p.dashTimer - dt);
+  p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+  p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+  p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
+  if (p.comboResetTimer <= 0) p.comboStep = 0;
+
+  state.shake = Math.max(0, state.shake - dt * 28);
+
+  state.mouse.worldX = state.mouse.x + state.camera.x - canvas.width / 2;
+  state.mouse.worldY = state.mouse.y + state.camera.y - canvas.height / 2;
+  p.lookAngle = Math.atan2(state.mouse.worldY - p.y, state.mouse.worldX - p.x);
+  p.facing = Math.cos(p.lookAngle) >= 0 ? 1 : -1;
+
+  // Movimiento WASD / Flechas
+  const up = state.keys['w'] || state.keys['arrowup'];
+  const down = state.keys['s'] || state.keys['arrowdown'];
+  const left = state.keys['a'] || state.keys['arrowleft'];
+  const right = state.keys['d'] || state.keys['arrowright'];
+
+  let mx = (right ? 1 : 0) - (left ? 1 : 0);
+  let my = (down ? 1 : 0) - (up ? 1 : 0);
+  const len = Math.hypot(mx, my);
+  if (len > 0) { mx /= len; my /= len; }
+
+  const agiMult = 1 + (p.agi - 1) * 0.08 + ((p.relics.filter(r => r.id === 'sandals').length + state.lab.riskRelics.filter(r => r.id === 'sandals').length) * 0.15);
+  const spd = (p.dashTimer > 0 ? 600 : 255) * agiMult;
+  p.vx += (mx * spd - p.vx) * 14 * dt;
+  p.vy += (my * spd - p.vy) * 14 * dt;
+
+  // Colisión deslizante suave por ejes (X e Y independientes)
+  const nextX = p.x + p.vx * dt;
+  if (canWalkAt(nextX, p.y, p.radius - 3)) p.x = nextX;
+  else p.vx = 0;
+
+  const nextY = p.y + p.vy * dt;
+  if (canWalkAt(p.x, nextY, p.radius - 3)) p.y = nextY;
+  else p.vy = 0;
+
+  if (len > 0) {
+    p.walkCycle += dt * 13;
+    p.squashX = 1 + Math.sin(p.walkCycle * 2) * 0.08;
+    p.squashY = 1 - Math.sin(p.walkCycle * 2) * 0.08;
+  } else {
+    p.walkCycle = 0;
+    p.squashX += (1 - p.squashX) * 12 * dt;
+    p.squashY += (1 - p.squashY) * 12 * dt;
+  }
+
+  p.capeVel += (-mx * 0.45 - p.capeAngle) * 30 * dt;
+  p.capeVel *= Math.pow(0.08, dt);
+  p.capeAngle += p.capeVel * dt;
+
+  if (state.mode === 'coliseum') {
+    // Dummies del Ludus
+    state.dummies.forEach(d => {
+      if (d.respawn > 0) {
+        d.respawn -= dt;
+        if (d.respawn <= 0) {
+          d.hp = d.maxHp;
+          if (d.maxShieldHp > 0) { d.shielded = true; d.shieldHp = d.maxShieldHp; }
+          d.squashX = 0.6; d.squashY = 1.4;
+        }
+        return;
+      }
+      d.squashX += (1 - d.squashX) * 11 * dt;
+      d.squashY += (1 - d.squashY) * 11 * dt;
+      d.tiltVel += (-48 * d.tilt) * dt;
+      d.tiltVel *= Math.pow(0.06, dt);
+      d.tilt += d.tiltVel * dt;
+    });
+
+    // Enemigos de la Gran Arena
+    updateEnemyList(state.arenaEnemies, dt);
+    if (state.arenaActive && state.arenaEnemies.length === 0) {
+      state.arenaActive = false;
+      const bonus = 45 + state.arenaWave * 25;
+      gainGold(bonus, p.x, p.y - 40);
+      gainXp(60 + state.arenaWave * 20, p.x, p.y - 60);
+      showToast(`🏆 ¡OLEADA ${state.arenaWave} COMPLETADA!`);
+    }
+  } else {
+    // Revelar Niebla de Guerra en el Laberinto
+    const ts = state.lab.tileSize;
+    const pc = Math.floor(p.x / ts);
+    const pr = Math.floor(p.y / ts);
+    for (let r = pr - 3; r <= pr + 3; r++) {
+      for (let c = pc - 3; c <= pc + 3; c++) {
+        if (r >= 0 && r < state.lab.rows && c >= 0 && c < state.lab.cols) {
+          state.lab.explored[r][c] = true;
+        }
+      }
+    }
+
+    updateEnemyList(state.lab.enemies, dt);
+    updateMinotaur(dt);
+  }
+
+  // Proyectiles
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const pr = state.projectiles[i];
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+    const targets = state.mode === 'coliseum' ? state.arenaEnemies : [...state.lab.enemies, ...(state.lab.minotaur && state.lab.minotaur.hp > 0 ? [state.lab.minotaur] : [])];
+    let hit = false;
+    for (const t of targets) {
+      if (Math.hypot(t.x - pr.x, t.y - pr.y) < t.radius + 16) {
+        t.hp -= pr.dmg;
+        addPopup(t.x, t.y - 44, `-${pr.dmg}`, pr.color);
+        if (t === state.lab.minotaur && t.hp <= 0) onMinotaurDefeated(t);
+        hit = true;
+        break;
+      }
+    }
+    if (hit || pr.life <= 0) {
+      spawnParticles(pr.x, pr.y, pr.color, 10, 140);
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  // Partículas y Popups
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.y += pop.vy * dt; pop.life -= dt;
+    if (pop.life <= 0) state.popups.splice(i, 1);
+  }
+
+  state.camera.x += (p.x - state.camera.x) * 9 * dt;
+  state.camera.y += (p.y - state.camera.y) * 9 * dt;
+
+  updateHUD();
+}
+
+function updateEnemyList(list, dt) {
+  const p = state.player;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    if (e.hp <= 0) { list.splice(i, 1); continue; }
+    e.attackCd = Math.max(0, e.attackCd - dt);
+    e.stun = Math.max(0, e.stun - dt);
+    e.squashX += (1 - e.squashX) * 10 * dt;
+    e.squashY += (1 - e.squashY) * 10 * dt;
+    if (e.stun > 0) continue;
+
+    const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy);
+    if (dist > 440) continue; // Solo persigue si está cerca
+    const ang = Math.atan2(dy, dx);
+    e.facing = Math.cos(ang) >= 0 ? 1 : -1;
+
+    if (e.windup > 0) {
+      e.windup -= dt;
+      if (e.windup <= 0 && Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + 45) {
+        damagePlayer(e.dmg, ang);
+      }
+      continue;
+    }
+
+    if (dist > e.radius + 26) {
+      const nx = e.x + (Math.cos(ang) * e.speed + e.vx) * dt;
+      const ny = e.y + (Math.sin(ang) * e.speed + e.vy) * dt;
+      if (canWalkAt(nx, e.y, e.radius - 4)) e.x = nx;
+      if (canWalkAt(e.x, ny, e.radius - 4)) e.y = ny;
+      e.walkCycle += dt * 11;
+    } else if (e.attackCd <= 0) {
+      e.windup = 0.42;
+      e.attackCd = 1.4;
+      e.squashX = 0.8; e.squashY = 1.25;
+    }
+    e.vx *= 0.85; e.vy *= 0.85;
+  }
+}
+
+function updateMinotaur(dt) {
+  const m = state.lab.minotaur;
+  if (!m || m.hp <= 0) return;
+  const p = state.player;
+  const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
+  if (dist > 560 && m.state === 'idle') return;
+
+  m.squashX += (1 - m.squashX) * 9 * dt;
+  m.squashY += (1 - m.squashY) * 9 * dt;
+  m.stateTimer -= dt;
+
+  if (m.state === 'idle') {
+    const ang = Math.atan2(dy, dx);
+    m.facing = Math.cos(ang) >= 0 ? 1 : -1;
+    const nx = m.x + Math.cos(ang) * m.speed * dt;
+    const ny = m.y + Math.sin(ang) * m.speed * dt;
+    if (canWalkAt(nx, m.y, m.radius - 6)) m.x = nx;
+    if (canWalkAt(m.x, ny, m.radius - 6)) m.y = ny;
+    m.walkCycle += dt * 8;
+
+    if (m.stateTimer <= 0) {
+      const roll = Math.random();
+      if (roll < 0.42) {
+        m.state = 'charge_tele';
+        m.stateTimer = 0.75;
+        m.chargeAngle = ang;
+        audio.minotaurRoar();
+      } else if (roll < 0.75) {
+        m.state = 'spin_tele';
+        m.stateTimer = 0.65;
+      } else {
+        m.state = 'stomp_tele';
+        m.stateTimer = 0.75;
+      }
+    }
+  } else if (m.state === 'charge_tele') {
+    if (m.stateTimer <= 0) {
+      m.state = 'charging';
+      m.stateTimer = 0.55;
+    }
+  } else if (m.state === 'charging') {
+    const nx = m.x + Math.cos(m.chargeAngle) * 470 * dt;
+    const ny = m.y + Math.sin(m.chargeAngle) * 470 * dt;
+    if (canWalkAt(nx, m.y, m.radius - 6)) m.x = nx;
+    if (canWalkAt(m.x, ny, m.radius - 6)) m.y = ny;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < m.radius + p.radius + 8) {
+      damagePlayer(m.dmg, m.chargeAngle);
+    }
+    if (m.stateTimer <= 0) {
+      m.state = 'idle';
+      m.stateTimer = 1.4;
+    }
+  } else if (m.state === 'spin_tele') {
+    if (m.stateTimer <= 0) {
+      // Tajo Circular 360°
+      audio.slash(0.6);
+      spawnParticles(m.x, m.y, '#c85a32', 22, 260);
+      if (Math.hypot(p.x - m.x, p.y - m.y) < 125) {
+        damagePlayer(m.dmg, Math.atan2(dy, dx));
+      }
+      m.state = 'idle';
+      m.stateTimer = 1.35;
+    }
+  } else if (m.state === 'stomp_tele') {
+    if (m.stateTimer <= 0) {
+      // Pisotón Sísmico
+      state.shake = 14;
+      audio.hitThud();
+      spawnParticles(m.x, m.y, '#d99b26', 28, 300);
+      if (Math.hypot(p.x - m.x, p.y - m.y) < 165) {
+        damagePlayer(Math.round(m.dmg * 1.15), Math.atan2(dy, dx));
+      }
+      m.state = 'idle';
+      m.stateTimer = 1.6;
+    }
+  }
+}
+
+function updateHUD() {
+  const p = state.player;
+  document.getElementById('uiGold').textContent = p.gold;
+  document.getElementById('uiLevel').textContent = p.level;
+  document.getElementById('uiSkillPts').textContent = p.skillPoints;
+  const lvlBtn = document.getElementById('btnLevelHud');
+  if (p.skillPoints > 0) lvlBtn.classList.add('has-points');
+  else lvlBtn.classList.remove('has-points');
+
+  document.getElementById('uiHpBar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+  document.getElementById('uiHpText').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+  document.getElementById('uiXpBar').style.width = `${(p.xp / p.xpNext) * 100}%`;
+  document.getElementById('uiXpText').textContent = `${p.xp}/${p.xpNext}`;
+  document.getElementById('uiPotions').textContent = p.potions;
+
+  const allRelics = [...p.relics, ...state.lab.riskRelics];
+  document.getElementById('uiRelicsRow').textContent = allRelics.length === 0
+    ? '🏺 Reliquias: Ninguna'
+    : '🏺 Reliquias: ' + allRelics.map(r => r.icon).join(' ');
+
+  const w = getEquippedWeapon();
+  const a = getEquippedArmor();
+  document.getElementById('uiWeaponName').textContent = `${w.icon} ${w.name}`;
+  document.getElementById('uiArmorName').textContent = `${a.icon} ${a.name}`;
+
+  // Estado de Teletransporte y Botín en Riesgo
+  const inLab = state.mode === 'labyrinth';
+  document.getElementById('uiZoneName').textContent = inLab
+    ? `🌀 Laberinto • Piso ${state.lab.floor}`
+    : ZONE_CENTERS[state.currentZone].label;
+
+  const tpBtn = document.getElementById('btnOpenTeleport');
+  tpBtn.disabled = inLab;
+  tpBtn.textContent = inLab ? '🔒 Vence al Minotauro' : '🗺️ TELETRANSPORTE [T]';
+  ['ludus', 'forge', 'infirmary', 'arena', 'labyrinth'].forEach(k => {
+    const b = document.getElementById('qtp_' + k);
+    if (b) b.disabled = inLab;
+  });
+
+  const riskBox = document.getElementById('riskLootBox');
+  if (inLab) {
+    riskBox.style.display = 'block';
+    document.getElementById('uiLabFloor').textContent = state.lab.floor;
+    document.getElementById('uiRiskSummary').textContent =
+      `🪙 ${state.lab.riskGold} Oro • ✨ ${state.lab.riskXp} XP • 🏺 ${state.lab.riskRelics.length} Reliquias (¡Vence al Minotauro para asegurar!)`;
+  } else {
+    riskBox.style.display = 'none';
+  }
+
+  // Barra del Minotauro cuando estás cerca
+  const bossBox = document.getElementById('bossBarBox');
+  const m = state.lab.minotaur;
+  if (inLab && m && m.hp > 0 && Math.hypot(p.x - m.x, p.y - m.y) < 560) {
+    bossBox.style.display = 'block';
+    document.getElementById('bossBarTitle').textContent = m.name;
+    document.getElementById('bossBarFill').style.width = `${(m.hp / m.maxHp) * 100}%`;
+    document.getElementById('bossBarSub').textContent = `${Math.ceil(m.hp)} / ${m.maxHp} HP`;
+  } else {
+    bossBox.style.display = 'none';
+  }
+
+  // Banner Contextual [E]
+  const ctxBan = document.getElementById('contextBanner');
+  let prompt = null;
+  if (!inLab) {
+    if (Math.hypot(p.x - 650, p.y - 340) < 90) prompt = 'Entrar al Portal Ancestral (Laberinto Infinito)';
+    else if (Math.hypot(p.x - 2150, p.y - 540) < 95) prompt = 'Abrir Forja de Vulcano (Armas y Armaduras)';
+    else if (Math.hypot(p.x - 650, p.y - 1940) < 95) prompt = 'Curar Gratis / Comprar Poción (20 Oro)';
+    else if (Math.hypot(p.x - 2150, p.y - 1940) < 95 && !state.arenaActive) prompt = `Iniciar Oleada ${state.arenaWave + 1} en la Arena`;
+  } else {
+    const nearChest = state.lab.chests.find(c => !c.opened && Math.hypot(p.x - c.x, p.y - c.y) < 68);
+    if (nearChest) prompt = `Abrir Cofre (${nearChest.tier.toUpperCase()})`;
+    else if (state.lab.exitPortal && Math.hypot(p.x - state.lab.exitPortal.x, p.y - state.lab.exitPortal.y) < 75)
+      prompt = 'Escapar con TODO el Botín Asegurado';
+    else if (state.lab.nextFloorStairs && Math.hypot(p.x - state.lab.nextFloorStairs.x, p.y - state.lab.nextFloorStairs.y) < 75)
+      prompt = `Bajar al Piso ${state.lab.floor + 1} (Mayor Recompensa)`;
+  }
+
+  if (prompt) {
+    ctxBan.style.display = 'flex';
+    document.getElementById('contextLabel').textContent = prompt;
+  } else {
+    ctxBan.style.display = 'none';
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 9. MODALES DE TELETRANSPORTE, NIVEL Y ARMERÍA
+// ----------------------------------------------------------------------------
+function openTeleportModal() {
+  if (state.mode === 'labyrinth') return showToast('🔒 Vence al Minotauro para usar el Teletransporte.');
+  document.getElementById('teleportModal').style.display = 'flex';
+}
+function closeTeleportModal() { document.getElementById('teleportModal').style.display = 'none'; }
+
+function openLevelModal() {
+  document.getElementById('levelModal').style.display = 'flex';
+  renderLevelModal();
+}
+function closeLevelModal() { document.getElementById('levelModal').style.display = 'none'; }
+
+function renderLevelModal() {
+  const p = state.player;
+  document.getElementById('lvlModalNum').textContent = p.level;
+  document.getElementById('lvlModalPts').textContent = p.skillPoints;
+  document.getElementById('statVit').textContent = p.vit;
+  document.getElementById('statStr').textContent = p.str;
+  document.getElementById('statAgi').textContent = p.agi;
+  document.getElementById('statLuck').textContent = p.luck;
+  ['btnUpVit', 'btnUpStr', 'btnUpAgi', 'btnUpLuck'].forEach(id => {
+    document.getElementById(id).disabled = p.skillPoints <= 0;
+  });
+}
+
+function openArmory() { document.getElementById('armoryModal').style.display = 'flex'; renderShop(); }
+function closeArmory() { document.getElementById('armoryModal').style.display = 'none'; }
+function setShopTab(t) { state.shopTab = t; renderShop(); }
+
+function renderShop() {
+  const p = state.player;
+  document.getElementById('shopGold').textContent = p.gold;
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+
+  if (state.shopTab === 'weapons') {
+    WEAPONS.forEach(w => {
+      const owned = p.ownedWeapons.includes(w.id);
+      const eq = p.weaponId === w.id;
+      const div = document.createElement('div');
+      div.className = 'card-item' + (eq ? ' equipped' : '');
+      div.innerHTML = `
+        <div>
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${w.icon} ${w.name}</strong>
+            <span style="font-size:11px;font-weight:700;">Daño ${w.dmg}</span>
+          </div>
+          <p style="font-size:11.5px;color:#5c4d3c;margin-top:3px;">${w.desc}</p>
+        </div>
+        <button class="toon-btn ${eq ? 'success' : (owned ? '' : 'gold')}" ${eq ? 'disabled' : ''} onclick="buyWeapon('${w.id}')">
+          ${eq ? '✅ Equipada' : (owned ? 'Equipar' : `🪙 Comprar (${w.price})`)}
+        </button>
+      `;
+      grid.appendChild(div);
+    });
+  } else if (state.shopTab === 'armors') {
+    ARMORS.forEach(a => {
+      const owned = p.ownedArmors.includes(a.id);
+      const eq = p.armorId === a.id;
+      const div = document.createElement('div');
+      div.className = 'card-item' + (eq ? ' equipped' : '');
+      div.innerHTML = `
+        <div>
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${a.icon} ${a.name}</strong>
+            <span style="font-size:11px;font-weight:700;">+${a.hpBonus} HP</span>
+          </div>
+          <p style="font-size:11.5px;color:#5c4d3c;margin-top:3px;">${a.desc}</p>
+        </div>
+        <button class="toon-btn ${eq ? 'success' : (owned ? '' : 'gold')}" ${eq ? 'disabled' : ''} onclick="buyArmor('${a.id}')">
+          ${eq ? '✅ Equipada' : (owned ? 'Equipar' : `🪙 Comprar (${a.price})`)}
+        </button>
+      `;
+      grid.appendChild(div);
+    });
+  } else {
+    grid.innerHTML = `
+      <div class="card-item">
+        <div>
+          <strong>🧪 Poción de Vigor (Tienes: ${p.potions})</strong>
+          <p style="font-size:12px;margin-top:4px;">Cura 55% de tu Salud Máxima al pulsar <b>[Q]</b>.</p>
+        </div>
+        <button class="toon-btn success" onclick="buyPotion()">🪙 Comprar Poción (20)</button>
+      </div>
+    `;
+  }
+}
+
+function buyWeapon(id) {
+  const p = state.player, w = WEAPONS.find(x => x.id === id);
+  if (!p.ownedWeapons.includes(id)) {
+    if (p.gold < w.price) return showToast('❌ Oro insuficiente.');
+    p.gold -= w.price;
+    p.ownedWeapons.push(id);
+    audio.coin();
+  }
+  p.weaponId = id;
+  renderShop();
+}
+
+function buyArmor(id) {
+  const p = state.player, a = ARMORS.find(x => x.id === id);
+  if (!p.ownedArmors.includes(id)) {
+    if (p.gold < a.price) return showToast('❌ Oro insuficiente.');
+    p.gold -= a.price;
+    p.ownedArmors.push(id);
+    audio.coin();
+  }
+  p.armorId = id;
+  recalcMaxHp();
+  renderShop();
+}
+
+function buyPotion() {
+  const p = state.player;
+  if (p.gold < 20) return showToast('❌ Necesitas 20 Oro.');
+  p.gold -= 20;
+  p.potions++;
+  audio.coin();
+  renderShop();
+}
+
+// ----------------------------------------------------------------------------
+// 10. RENDERIZADO VECTORIAL 2.5D RUBBER-HOSE (1930s CARTOON STYLE)
+// ----------------------------------------------------------------------------
+function drawPieEye(ctx, x, y, r) {
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, r, -0.15 * Math.PI, 1.55 * Math.PI);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGladiator(ctx, p) {
+  const w = getEquippedWeapon();
+  const a = getEquippedArmor();
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  // Sombra
+  ctx.fillStyle = 'rgba(27,22,18,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, 18, 18, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.scale(p.squashX, p.squashY);
+  const swing = Math.sin(p.walkCycle) * 11;
+  const bounce = Math.abs(Math.cos(p.walkCycle)) * 4.5;
+
+  // Capa Roja
+  ctx.save();
+  ctx.translate(-5 * p.facing, -14 - bounce);
+  ctx.rotate(p.capeAngle);
+  ctx.fillStyle = PALETTE.crimson;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-18 * p.facing, 14, -21 * p.facing, 27);
+  ctx.lineTo(-4 * p.facing, 25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Piernas elásticas Bézier
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-6, 4 - bounce);
+  ctx.quadraticCurveTo(-9 - swing * 0.4, 12, -7 + swing, 18);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(6, 4 - bounce);
+  ctx.quadraticCurveTo(9 + swing * 0.4, 12, 7 - swing, 18);
+  ctx.stroke();
+
+  // Torso
+  ctx.fillStyle = a.armorColor;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(-14, -15 - bounce, 28, 22, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cabeza + Ojos Pie-Eye
+  const headY = -28 - bounce;
+  ctx.fillStyle = PALETTE.cream;
+  ctx.beginPath();
+  ctx.ellipse(0, headY, 15.5, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (a.crest) {
+    ctx.fillStyle = a.crest;
+    ctx.beginPath();
+    ctx.ellipse(0, headY - 16, 12, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const lx = Math.cos(p.lookAngle) * 2.5;
+  const ly = Math.sin(p.lookAngle) * 1.5;
+  drawPieEye(ctx, -5 + lx, headY - 1 + ly, 4);
+  drawPieEye(ctx, 5 + lx, headY - 1 + ly, 4);
+
+  // Arma
+  ctx.save();
+  let wa = p.lookAngle;
+  if (p.attackTimer > 0) {
+    const prog = 1 - p.attackTimer / p.attackMax;
+    wa += (prog - 0.5) * w.arc * 1.35 * (p.comboStep % 2 === 0 ? -1 : 1);
+    ctx.strokeStyle = 'rgba(255,248,231,0.75)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, -8, w.range * 0.85, p.lookAngle - w.arc * 0.5, p.lookAngle + w.arc * 0.5);
+    ctx.stroke();
+  }
+  ctx.translate(9 * p.facing, -8 - bounce);
+  ctx.rotate(wa);
+  ctx.fillStyle = w.color;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(8, -4.5, w.range * 0.65, 9, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawMinotaur(ctx, m) {
+  if (!m || m.hp <= 0) return;
+  ctx.save();
+  ctx.translate(m.x, m.y);
+
+  // Telegrafía en el suelo (Carril de embestida o círculo sísmico)
+  if (m.state === 'charge_tele') {
+    ctx.save();
+    ctx.rotate(m.chargeAngle);
+    ctx.fillStyle = 'rgba(184, 41, 41, 0.34)';
+    ctx.fillRect(0, -28, 320, 56);
+    ctx.restore();
+  } else if (m.state === 'spin_tele' || m.state === 'stomp_tele') {
+    ctx.strokeStyle = '#b82929';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, m.state === 'stomp_tele' ? 160 : 120, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Sombra
+  ctx.fillStyle = 'rgba(27,22,18,0.38)';
+  ctx.beginPath();
+  ctx.ellipse(0, 34, 38, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.scale(m.squashX, m.squashY);
+  const bounce = Math.abs(Math.cos(m.walkCycle)) * 6;
+
+  // Torso musculoso
+  ctx.fillStyle = '#7f4f24';
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.roundRect(-28, -32 - bounce, 56, 48, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cabeza de Toro + Cuernos Curvos 1930 + Anillo Nasal Dorado
+  const hy = -52 - bounce;
+  ctx.fillStyle = '#582f0e';
+  ctx.beginPath();
+  ctx.ellipse(0, hy, 24, 21, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cuernos
+  ctx.fillStyle = PALETTE.cream;
+  ctx.beginPath();
+  ctx.moveTo(-20, hy - 8);
+  ctx.quadraticCurveTo(-44, hy - 22, -36, hy - 42);
+  ctx.quadraticCurveTo(-24, hy - 24, -14, hy - 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(20, hy - 8);
+  ctx.quadraticCurveTo(44, hy - 22, 36, hy - 42);
+  ctx.quadraticCurveTo(24, hy - 24, 14, hy - 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Ojos Pie-Eye furiosos y anillo nasal
+  drawPieEye(ctx, -8 + m.facing * 3, hy - 2, 5.5);
+  drawPieEye(ctx, 8 + m.facing * 3, hy - 2, 5.5);
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, hy + 11, 7, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Hacha Labrys de Doble Filo
+  ctx.save();
+  ctx.translate(26 * m.facing, -14 - bounce);
+  ctx.rotate(m.state === 'spin_tele' ? performance.now() * 0.02 : 0.4 * m.facing);
+  ctx.fillStyle = '#495057';
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 4;
+  ctx.fillRect(-4, -55, 8, 85);
+  ctx.strokeRect(-4, -55, 8, 85);
+  ctx.fillStyle = '#adb5bd';
+  ctx.beginPath();
+  ctx.roundRect(-24, -52, 48, 24, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawEnemy(ctx, e) {
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.fillStyle = 'rgba(27,22,18,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, e.radius, e.radius * 0.9, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const sc = e.type === 'golem' ? 1.38 : (e.type === 'centurion' ? 1.15 : 1);
+  ctx.scale(e.squashX * sc, e.squashY * sc);
+  const bounce = Math.abs(Math.cos(e.walkCycle)) * 4;
+
+  ctx.fillStyle = e.color;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(-13, -14 - bounce, 26, 22, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = e.type === 'skeleton' ? PALETTE.cream : e.color;
+  ctx.beginPath();
+  ctx.arc(0, -26 - bounce, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  drawPieEye(ctx, -4 + e.facing * 2, -27 - bounce, 3.6);
+  drawPieEye(ctx, 4 + e.facing * 2, -27 - bounce, 3.6);
+  ctx.restore();
+
+  // Barra de vida
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(e.x - 20, e.y - 52, 40, 6);
+  ctx.fillStyle = '#b82929';
+  ctx.fillRect(e.x - 19, e.y - 51, 38 * Math.max(0, e.hp / e.maxHp), 4);
+}
+
+function render() {
+  const now = performance.now() / 1000;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  const sx = (Math.random() - 0.5) * state.shake;
+  const sy = (Math.random() - 0.5) * state.shake;
+  const camX = Math.floor(state.camera.x - canvas.width / 2 + sx);
+  const camY = Math.floor(state.camera.y - canvas.height / 2 + sy);
+  ctx.translate(-camX, -camY);
+
+  if (state.mode === 'coliseum') {
+    const z = ZONE_CENTERS[state.currentZone];
+    ctx.fillStyle = state.currentZone === 'arena' ? '#e8cfa0' : '#dfd0af';
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(z.x - z.w / 2, z.y - z.h / 2, z.w, z.h, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    // Baldosas decorativas
+    ctx.strokeStyle = 'rgba(27,22,18,0.08)';
+    ctx.lineWidth = 2;
+    for (let gx = z.x - z.w / 2 + 60; gx < z.x + z.w / 2; gx += 100) {
+      ctx.beginPath(); ctx.moveTo(gx, z.y - z.h / 2); ctx.lineTo(gx, z.y + z.h / 2); ctx.stroke();
+    }
+
+    // Elementos específicos de cada zona del Coliseo
+    if (state.currentZone === 'ludus') {
+      // Gran Portal Ancestral hacia el Laberinto Infinito
+      const pulse = 54 + Math.sin(now * 5) * 6;
+      ctx.fillStyle = '#5a189a';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(650, 340, pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0aaff';
+      ctx.beginPath();
+      ctx.arc(650, 340, pulse * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.cream;
+      ctx.font = '900 15px Fredoka';
+      ctx.textAlign = 'center';
+      ctx.fillText('🌀 PORTAL AL LABERINTO [E]', 650, 270);
+
+      // Dummies
+      state.dummies.forEach(d => {
+        if (d.respawn > 0) return;
+        ctx.save();
+        ctx.translate(d.x, d.y + 16);
+        ctx.rotate(d.tilt * 0.08);
+        ctx.scale(d.squashX, d.squashY);
+        ctx.fillStyle = d.kind === 'iron' ? '#d99b26' : '#e8cfa0';
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(-16, -46, 32, 34, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -58, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (d.shielded && d.shieldHp > 0) {
+          ctx.fillStyle = PALETTE.crimson;
+          ctx.beginPath();
+          ctx.roundRect(-14, -44, 28, 32, 6);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    } else if (state.currentZone === 'forge') {
+      // Yunque de Vulcano
+      ctx.fillStyle = '#495057';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(2110, 515, 80, 46, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = '900 16px Fredoka';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚒️ YUNQUE DE VULCANO [E]', 2150, 495);
+    } else if (state.currentZone === 'infirmary') {
+      // Fuente de Vigor
+      ctx.fillStyle = '#4ea8de';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(650, 1940, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = '900 16px Fredoka';
+      ctx.textAlign = 'center';
+      ctx.fillText('⛲ FUENTE Y BOTICARIO [E]', 650, 1860);
+    } else if (state.currentZone === 'arena') {
+      // Espectadores en gradas
+      state.spectators.forEach(sp => {
+        const j = state.arenaActive ? Math.abs(Math.sin(now * 6 + sp.phase)) * 6 : 0;
+        ctx.fillStyle = sp.color;
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y - j, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      if (!state.arenaActive) {
+        ctx.fillStyle = PALETTE.crimson;
+        ctx.font = '900 17px Fredoka';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🏟️ LANISTA: INICIAR OLEADA ${state.arenaWave + 1} [E]`, 2150, 1920);
+      }
+      state.arenaEnemies.forEach(e => drawEnemy(ctx, e));
+    }
+  } else {
+    // RENDERIZADO DEL LABERINTO PROCEDURAL 2.5D
+    const ts = state.lab.tileSize;
+    const startC = Math.max(0, Math.floor(camX / ts) - 1);
+    const endC = Math.min(state.lab.cols - 1, Math.ceil((camX + canvas.width) / ts) + 1);
+    const startR = Math.max(0, Math.floor(camY / ts) - 1);
+    const endR = Math.min(state.lab.rows - 1, Math.ceil((camY + canvas.height) / ts) + 1);
+
+    // Suelo
+    ctx.fillStyle = PALETTE.dungeonFloor;
+    ctx.fillRect(startC * ts, startR * ts, (endC - startC + 1) * ts, (endR - startR + 1) * ts);
+
+    // Muros 2.5D con cara frontal + cara superior iluminada
+    for (let r = startR; r <= endR; r++) {
+      for (let c = startC; c <= endC; c++) {
+        if (state.lab.grid[r][c] === 1) {
+          const wx = c * ts, wy = r * ts;
+          ctx.fillStyle = PALETTE.stoneFront;
+          ctx.fillRect(wx, wy, ts, ts);
+          ctx.fillStyle = PALETTE.stoneTop;
+          ctx.fillRect(wx, wy - 18, ts, ts - 12);
+          ctx.strokeStyle = PALETTE.ink;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(wx, wy - 18, ts, ts + 18);
+        }
+      }
+    }
+
+    // Cofres del Tesoro
+    state.lab.chests.forEach(ch => {
+      ctx.fillStyle = ch.opened ? '#6c584c' : (ch.tier === 'gold' ? '#f2c14e' : (ch.tier === 'silver' ? '#ced4da' : '#b07932'));
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(ch.x - 20, ch.y - 16, 40, 30, 7);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Portal Dorado de Extracción y Escalera al Piso Siguiente
+    if (state.lab.exitPortal) {
+      const ep = state.lab.exitPortal;
+      ctx.fillStyle = '#f2c14e';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, 42 + Math.sin(now * 6) * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = '900 13px Fredoka';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏆 ESCAPAR [E]', ep.x, ep.y - 50);
+    }
+    if (state.lab.nextFloorStairs) {
+      const st = state.lab.nextFloorStairs;
+      ctx.fillStyle = '#9d4edd';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(st.x - 32, st.y - 32, 64, 64, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.cream;
+      ctx.font = '900 13px Fredoka';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⬇️ PISO ${state.lab.floor + 1} [E]`, st.x, st.y - 42);
+    }
+
+    state.lab.enemies.forEach(e => drawEnemy(ctx, e));
+    drawMinotaur(ctx, state.lab.minotaur);
+
+    // Iluminación aditiva cálida en antorchas
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    state.lab.torches.forEach(tr => {
+      const rad = 115 + Math.sin(now * 10 + tr.flicker) * 12;
+      const g = ctx.createRadialGradient(tr.x, tr.y, 5, tr.x, tr.y, rad);
+      g.addColorStop(0, 'rgba(255, 195, 90, 0.34)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  // Gladiador
+  drawGladiator(ctx, state.player);
+
+  // Proyectiles, Partículas y Popups
+  state.projectiles.forEach(pr => {
+    ctx.fillStyle = pr.color;
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  state.particles.forEach(pt => {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  state.popups.forEach(pop => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+    ctx.font = '900 15px Fredoka';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 4;
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.restore();
+  });
+
+  ctx.restore();
+  renderMinimap();
+}
+
+function renderMinimap() {
+  const w = miniCanvas.width, h = miniCanvas.height;
+  miniCtx.fillStyle = '#1b1612';
+  miniCtx.fillRect(0, 0, w, h);
+
+  if (state.mode === 'coliseum') {
+    document.getElementById('radarTag').textContent = 'COLISEO';
+    const z = ZONE_CENTERS[state.currentZone];
+    miniCtx.fillStyle = '#dfd0af';
+    miniCtx.fillRect(14, 14, w - 28, h - 28);
+    const rx = 14 + ((state.player.x - (z.x - z.w / 2)) / z.w) * (w - 28);
+    const ry = 14 + ((state.player.y - (z.y - z.h / 2)) / z.h) * (h - 28);
+    miniCtx.fillStyle = '#c85a32';
+    miniCtx.beginPath();
+    miniCtx.arc(rx, ry, 5, 0, Math.PI * 2);
+    miniCtx.fill();
+  } else {
+    document.getElementById('radarTag').textContent = `PISO ${state.lab.floor}`;
+    const cols = state.lab.cols, rows = state.lab.rows;
+    const cw = w / cols, ch = h / rows;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!state.lab.explored[r][c]) continue;
+        miniCtx.fillStyle = state.lab.grid[r][c] === 1 ? '#594f45' : '#dfd0af';
+        miniCtx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+
+    // Cofres explorados
+    state.lab.chests.forEach(bx => {
+      const c = Math.floor(bx.x / state.lab.tileSize);
+      const r = Math.floor(bx.y / state.lab.tileSize);
+      if (!bx.opened && state.lab.explored[r]?.[c]) {
+        miniCtx.fillStyle = '#f2c14e';
+        miniCtx.fillRect(c * cw, r * ch, cw, ch);
+      }
+    });
+
+    // Jefe Minotauro en el radar
+    const m = state.lab.minotaur;
+    if (m && m.hp > 0) {
+      miniCtx.fillStyle = '#ff2a2a';
+      miniCtx.beginPath();
+      miniCtx.arc((m.x / (cols * state.lab.tileSize)) * w, (m.y / (rows * state.lab.tileSize)) * h, 4.5, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    // Jugador
+    miniCtx.fillStyle = '#4ea8de';
+    miniCtx.beginPath();
+    miniCtx.arc((state.player.x / (cols * state.lab.tileSize)) * w, (state.player.y / (rows * state.lab.tileSize)) * h, 4, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 11. EVENTOS DE CONTROLES Y BUCLE PRINCIPAL
+// ----------------------------------------------------------------------------
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'Escape') {
+    closeTeleportModal(); closeLevelModal(); closeArmory();
+    return;
+  }
+  state.keys[k] = true;
+  if (!state.started) return;
+
+  if (k === 't') {
+    const m = document.getElementById('teleportModal');
+    m.style.display === 'flex' ? closeTeleportModal() : openTeleportModal();
+  }
+  if (k === 'k') {
+    const m = document.getElementById('levelModal');
+    m.style.display === 'flex' ? closeLevelModal() : openLevelModal();
+  }
+  if (k === 'e') handleInteractE();
+  if (k === 'q') usePotion();
+  if (k === ' ') { e.preventDefault(); performDash(); }
+});
+window.addEventListener('keyup', e => { state.keys[e.key.toLowerCase()] = false; });
+
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  state.mouse.x = e.clientX - r.left;
+  state.mouse.y = e.clientY - r.top;
+});
+canvas.addEventListener('mousedown', e => {
+  if (!state.started) return;
+  audio.init();
+  if (e.button === 0) performAttack();
+  if (e.button === 2) performDash();
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function bindTouch(id, key) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', e => { e.preventDefault(); state.keys[key] = true; });
+  el.addEventListener('touchend', e => { e.preventDefault(); state.keys[key] = false; });
+}
+bindTouch('mUp', 'w'); bindTouch('mDown', 's'); bindTouch('mLeft', 'a'); bindTouch('mRight', 'd');
+document.getElementById('mAtk')?.addEventListener('touchstart', e => { e.preventDefault(); performAttack(); });
+document.getElementById('mDash')?.addEventListener('touchstart', e => { e.preventDefault(); performDash(); });
+document.getElementById('mUse')?.addEventListener('touchstart', e => { e.preventDefault(); handleInteractE(); });
+
+document.getElementById('btnAudio').onclick = () => {
+  audio.init();
+  audio.muted = !audio.muted;
+  document.getElementById('btnAudio').textContent = audio.muted ? '🔇' : '🔊';
+};
+document.getElementById('btnGrain').onclick = () => {
+  const g = document.getElementById('filmGrain');
+  g.style.opacity = g.style.opacity === '0' ? '1' : '0';
+};
+document.getElementById('btnStartGame').onclick = () => {
+  audio.init();
+  audio.levelUp();
+  document.getElementById('startModal').style.display = 'none';
+  state.started = true;
+};
+
+function showToast(msg) {
+  const box = document.getElementById('toastStack');
+  const el = document.createElement('div');
+  el.className = 'toast-pill';
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2500);
+}
+function addPopup(x, y, text, color = '#fff8e7') {
+  state.popups.push({ x, y, text, color, vy: -52, life: 0.95, maxLife: 0.95 });
+}
+function spawnParticles(x, y, color, count = 8, spd = 160) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 30 + Math.random() * spd;
+    state.particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20,
+      size: 3.5 + Math.random() * 5, color, life: 0.4 + Math.random() * 0.3, maxLife: 0.7
+    });
+  }
+}
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+window.onload = () => {
+  resize();
+  initColiseum();
+  requestAnimationFrame(loop);
+};
+</script>
+</body>
+</html>
