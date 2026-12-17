@@ -352,7 +352,7 @@
   .end-stat .val { font-size: 22px; font-weight: 900; color: #fde047; }
   .end-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
-#bb-pc-hint{display:block;position:absolute;z-index:12;bottom:12px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:99px;background:#080d1bd9;border:1px solid #ffffff25;color:#dbeafe;font-size:11px;pointer-events:none;white-space:nowrap}
+#bb-pc-hint{display:none;position:absolute;z-index:12;bottom:12px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:99px;background:#080d1bd9;border:1px solid #ffffff25;color:#dbeafe;font-size:11px;pointer-events:none;white-space:nowrap}@media (pointer:fine) and (min-width:901px){#game-container.playing #bb-pc-hint{display:block}}
 
 </style>
 </head>
@@ -1299,8 +1299,8 @@ class Fighter {
       sound.sfx('splash');
       for (let n=-2;n<=2;n++) { const a=ang+n*0.19; projectiles.push({x:this.x+Math.cos(a)*24,y:this.y+Math.sin(a)*24,vx:Math.cos(a)*500,vy:Math.sin(a)*500,r:13,dmg:330*this.dmgMult,knock:115,life:0.62,color:'#ffd166',owner:this}); }
     } else if (this.id === 'fungi') {
-      sound.sfx('portal'); const d=clamp(dist(this.x,this.y,tx,ty),55,210);
-      portalEffects.push({kind:'punch',x:this.x+Math.cos(ang)*d,y:this.y+Math.sin(ang)*d,ang,time:0,dur:0.62,hitDone:false,owner:this,heavy:true});
+      sound.sfx('portal'); const x=this.x+Math.cos(ang)*76,y=this.y+Math.sin(ang)*76;
+      addShockwave(x,y,92,'#c4b5fd','#8b5cf6',560); damageArea(x,y,92,760*this.dmgMult,190,this,0,true);
     } else if (this.id === 'guarin') {
       sound.sfx('zap'); let hit=0;
       for(const t of getAttackableTargets(this)){const dx=t.x-this.x,dy=t.y-this.y,proj=dx*Math.cos(ang)+dy*Math.sin(ang),side=Math.abs(-dx*Math.sin(ang)+dy*Math.cos(ang));if(proj>0&&proj<620&&side<t.r+30){addLightning(this.x,this.y-28,t.x,t.y-18,'#67e8f9',0.3,7);hitTarget(t,620*this.dmgMult,ang,35,this);hit++;if(hit>=3)break;}}
