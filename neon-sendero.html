@@ -5565,7 +5565,7 @@
     const NEON_GAME_ID = 'neon-sendero';
     const NEON_SUPABASE_URL = 'https://lxmfbvajgzhgmuwdsqrs.supabase.co';
     const NEON_SUPABASE_KEY = 'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
-    let neonSupabase = null, neonUserId = null, neonCloudReady = false, neonSavePending = false;
+    let neonSupabase = null, neonUserId = null, neonCloudReady = false, neonSavePending = false, neonSaveDirty = false;
     let neonLocalKey = 'umbra_neon_sendero_guest_v1';
     function neonSnapshot() {
       return {
@@ -5602,13 +5602,16 @@
     function neonSaveNow() {
       if(!inventoryItems.length) return;
       const snap=neonSnapshot();
-      try{localStorage.setItem(neonLocalKey,JSON.stringify(snap))}catch(e){}
+      try{localStorage.setItem(neonLocalKey,JSON.stringify(snap))}catch(e){console.warn('Neón: no se pudo guardar localmente:',e)}
       if(!neonSupabase || !neonUserId || !neonCloudReady) return;
-      if(neonSavePending) return;
+      if(neonSavePending){neonSaveDirty=true;return;}
       neonSavePending=true;
       neonSupabase.from('game_progress').upsert({user_id:neonUserId,game_id:NEON_GAME_ID,data:snap,updated_at:snap.updatedAt},{onConflict:'user_id,game_id'}).then(({error})=>{
-        neonSavePending=false; if(error)console.warn('Neón: no se pudo guardar en la nube:',error.message);
-      }).catch(err=>{neonSavePending=false;console.warn('Neón: error de guardado:',err)});
+        if(error)console.warn('Neón: no se pudo guardar en la nube:',error.message);
+      }).catch(err=>{console.warn('Neón: error de guardado:',err)}).finally(()=>{
+        neonSavePending=false;
+        if(neonSaveDirty){neonSaveDirty=false;neonSaveNow();}
+      });
     }
     async function neonReceiveProfile(msg) {
       neonUserId=msg.userId||null; neonCloudReady=false;
@@ -5624,9 +5627,14 @@
         try{const q=await neonSupabase.from('game_progress').select('data').eq('user_id',neonUserId).eq('game_id',NEON_GAME_ID).maybeSingle();if(q.error)throw q.error;cloud=q.data?.data||null;}
         catch(e){console.warn('Neón: no se pudo leer el guardado en la nube:',e.message)}
       }
-      const chosen=cloud||local;
-      if(chosen) neonApplySnapshot(chosen);
-      neonCloudReady=true;
+      const cloudTime=cloud?.updatedAt?Date.parse(cloud.updatedAt):0;
+      const localTime=local?.updatedAt?Date.parse(local.updatedAt):0;
+      const chosen=cloud&&(!local||cloudTime>=localTime)?cloud:local;
+      if(chosen){
+        neonApplySnapshot(chosen);
+        try{localStorage.setItem(neonLocalKey,JSON.stringify(chosen))}catch(e){}
+      }
+      neonCloudReady=!!(neonSupabase&&neonUserId);
       loadLevel(neonResumeStage);
       neonSaveNow();
     }
@@ -5636,6 +5644,7 @@
     });
     window.addEventListener('pagehide',neonSaveNow);
     window.addEventListener('beforeunload',neonSaveNow);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')neonSaveNow();});
 
     // ============================================================================
     // 10. BUCLE PRINCIPAL
