@@ -5566,6 +5566,7 @@
     const NEON_SUPABASE_URL = 'https://lxmfbvajgzhgmuwdsqrs.supabase.co';
     const NEON_SUPABASE_KEY = 'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB';
     let neonSupabase = null, neonUserId = null, neonCloudReady = false, neonSavePending = false, neonSaveDirty = false;
+    let neonProfileAppliedUserId = null, neonProfileLoading = false;
     let neonLocalKey = 'umbra_neon_sendero_guest_v1';
     function neonSnapshot() {
       return {
@@ -5614,7 +5615,11 @@
       });
     }
     async function neonReceiveProfile(msg) {
-      neonUserId=msg.userId||null; neonCloudReady=false;
+      const incomingUserId=msg.userId||null;
+      // El HUB puede reenviar el perfil; no recargar el nivel si ya se aplicó para esta cuenta.
+      if(neonProfileLoading || (neonProfileAppliedUserId===incomingUserId && neonProfileAppliedUserId!==null)) return;
+      neonProfileLoading=true;
+      neonUserId=incomingUserId; neonCloudReady=false;
       neonLocalKey=neonUserId?'umbra_neon_sendero_'+neonUserId+'_v1':'umbra_neon_sendero_guest_v1';
       if(window.supabase?.createClient && msg.accessToken && msg.refreshToken){
         neonSupabase=window.supabase.createClient(NEON_SUPABASE_URL,NEON_SUPABASE_KEY);
@@ -5636,6 +5641,8 @@
       }
       neonCloudReady=!!(neonSupabase&&neonUserId);
       loadLevel(neonResumeStage);
+      neonProfileAppliedUserId=incomingUserId;
+      neonProfileLoading=false;
       neonSaveNow();
     }
     window.addEventListener('message',e=>{
@@ -5664,7 +5671,9 @@
     window.onload = function () {
       initInventory();
       refreshLevelLocks();
-      loadLevel(1);
+      // Arranque de respaldo para abrir el HTML fuera del HUB. Si llega el perfil,
+      // neonReceiveProfile carga el progreso una sola vez y evita reinicios repetidos.
+      setTimeout(()=>{if(!neonProfileAppliedUserId && !neonProfileLoading && !game.level) loadLevel(1);},1800);
       requestAnimationFrame(gameLoop);
       window.parent.postMessage({type:'NEON_SENDERO_READY'}, '*');
     };
