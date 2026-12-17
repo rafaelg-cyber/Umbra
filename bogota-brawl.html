@@ -1289,13 +1289,13 @@ class Fighter {
     if (!fromNetwork && (this.ammo < 1 || this.altAttackCd > 0)) return;
     const ang = Math.atan2(ty - this.y, tx - this.x);
     this.aimAngle = ang; this.facing = Math.cos(ang) >= 0 ? 1 : -1;
+    if (!fromNetwork) this.ammo = Math.max(0, this.ammo - 1);
     if (this.hasBall()) {
       this.altAttackCd = 0.8;
       ball.carrier = null; ball.vx = Math.cos(ang)*620; ball.vy = Math.sin(ang)*620;
       ball.superKick = false; ball.pickupCd = 0.28; sound.sfx('kick'); return;
     }
     // Ambos básicos comparten una reserva de 6 cargas, pero conservan ritmos distintos.
-    if (!fromNetwork) this.ammo = Math.max(0, this.ammo - 1);
     this.altAttackCd = 0.82; this.outOfCombatTimer = 0; this.hitAnim = 0.24;
     if (this.isPlayer && onlineRoom.active) broadcastAction('basic2', tx, ty);
     if (this.id === 'suntea') {
