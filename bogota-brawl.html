@@ -1109,7 +1109,7 @@ class Fighter {
     this.alive = true; this.respawnTimer = 0;
     this.respawnsRemaining = ['royale','knockout','duels'].includes(selectedMode) ? 1 : Infinity;
     this.invulnTimer = opts.invuln || 0;
-    this.ammo = 3; this.maxAmmo = 3; this.attackCd = 0; this.altAttackCd = 0;
+    this.ammo = 6; this.maxAmmo = 6; this.attackCd = 0; this.altAttackCd = 0;
     this.superCharge = 0; this.outOfCombatTimer = 0;
     this.stunTimer = 0; this.slowTimer = 0; this.slowFactor = 0.75;
     this.fastReloadTimer = 0; this.hitFlash = 0; this.hitAnim = 0;
@@ -1286,7 +1286,7 @@ class Fighter {
 
   secondaryAttack(tx, ty, fromNetwork = false) {
     if (!this.alive || this.stunTimer > 0 || this.shellSpinTimer > 0) return;
-    if (!fromNetwork && this.altAttackCd > 0) return;
+    if (!fromNetwork && (this.ammo < 1 || this.altAttackCd > 0)) return;
     const ang = Math.atan2(ty - this.y, tx - this.x);
     this.aimAngle = ang; this.facing = Math.cos(ang) >= 0 ? 1 : -1;
     if (this.hasBall()) {
@@ -1294,7 +1294,8 @@ class Fighter {
       ball.carrier = null; ball.vx = Math.cos(ang)*620; ball.vy = Math.sin(ang)*620;
       ball.superKick = false; ball.pickupCd = 0.28; sound.sfx('kick'); return;
     }
-    // El segundo básico usa su propio enfriamiento: no consume la munición del básico 1.
+    // Ambos básicos comparten una reserva de 6 cargas, pero conservan ritmos distintos.
+    if (!fromNetwork) this.ammo = Math.max(0, this.ammo - 1);
     this.altAttackCd = 0.82; this.outOfCombatTimer = 0; this.hitAnim = 0.24;
     if (this.isPlayer && onlineRoom.active) broadcastAction('basic2', tx, ty);
     if (this.id === 'suntea') {
@@ -2480,10 +2481,10 @@ function drawFighterEntity(c, f) {
   if (f.shield > 0) { c.fillStyle = '#38bdf8'; c.fillRect(bx, by, bw * clamp(f.shield / 1800, 0, 1), 3); }
 
   if (f.isPlayer) {
-    for (let i = 0; i < 3; i++) {
-      const sw = (bw - 4)/3, fill = clamp(f.ammo - i, 0, 1);
+    for (let i = 0; i < 6; i++) {
+      const sw = (bw - 10)/6, fill = clamp(f.ammo - i, 0, 1);
       c.fillStyle = '#334155'; c.fillRect(bx + i*(sw+2), by+11, sw, 5);
-      c.fillStyle = fill >= 1 ? '#facc15' : '#fb923c'; c.fillRect(bx + i*(sw+2), by+11, sw*fill, 5);
+      if(fill>0){c.fillStyle = fill >= 1 ? '#facc15' : '#fb923c'; c.fillRect(bx + i*(sw+2), by+11, sw*fill, 5);}
     }
   }
   if (f.powerCubes > 0) {
