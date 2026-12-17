@@ -79,6 +79,7 @@
         }
  
         #gameCanvas{touch-action:none}
+        #pcOnlyWarning{display:none;position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at 50% 25%,#172554,#03050a 72%);align-items:center;justify-content:center;padding:24px;text-align:center;color:#e2e8f0}#pcOnlyWarning .warning-card{max-width:470px;border:1px solid #f59e0b99;border-radius:22px;background:#0b1222;padding:30px;box-shadow:0 20px 70px #000b}#pcOnlyWarning h1{font-family:'Chakra Petch',sans-serif;color:#fbbf24;font-size:clamp(30px,7vw,44px);margin:10px 0}#pcOnlyWarning p{line-height:1.65;font-size:15px}@media(pointer:coarse),(max-width:760px){#pcOnlyWarning{display:flex}body>*:not(#pcOnlyWarning){visibility:hidden!important}}
         #mobileControls{display:none;position:fixed;inset:0;z-index:29;pointer-events:none;font-family:Inter,sans-serif}
         body.touch-device.touch-playing #mobileControls{display:block}
         .touch-stick{position:absolute;left:22px;bottom:28px;width:132px;height:132px;border:2px solid #67e8f9a8;border-radius:50%;background:#06111dcc;box-shadow:0 0 22px #06b6d455;pointer-events:auto;touch-action:none}
@@ -115,6 +116,8 @@
     </style>
 </head>
 <body class="relative text-slate-100 overflow-hidden">
+<div id="pcOnlyWarning" role="alert"><div class="warning-card"><div style="font-size:44px">🖥️</div><h1>SOLO PC</h1><p><strong>SHOOTER SECRETO no es compatible con móviles.</strong><br>Esta versión necesita teclado y ratón para moverte, apuntar y construir. Ábrelo desde un computador.</p></div></div>
+
 
     <!-- 3D Viewport Canvas -->
     <canvas id="gameCanvas"></canvas>
