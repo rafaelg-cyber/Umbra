@@ -694,6 +694,7 @@
     </div>
   </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /**
  * ============================================================================
@@ -873,6 +874,21 @@ const state = {
   projectiles: [],
   coins: []
 };
+
+
+const COLISEUM_SAVE_KEY='umbra_coliseo_save_v1',COLISEUM_GAME_ID='coliseo-romano';
+let coliseumClient=null,coliseumUid=null,coliseumSaveTimer=null,coliseumReady=false,coliseumPendingRemote=null,coliseumSaving=false;
+function coliseumSnapshot(){return {version:1,updatedAt:Date.now(),mode:state.mode,currentZone:state.currentZone,player:{x:state.player.x,y:state.player.y,hp:state.player.hp,maxHp:state.player.maxHp,gold:state.player.gold,level:state.player.level,xp:state.player.xp,xpNext:state.player.xpNext,skillPoints:state.player.skillPoints,vit:state.player.vit,str:state.player.str,agi:state.player.agi,luck:state.player.luck,potions:state.player.potions,weaponId:state.player.weaponId,armorId:state.player.armorId,ownedWeapons:state.player.ownedWeapons,ownedArmors:state.player.ownedArmors,relics:state.player.relics},arenaWave:state.arenaWave,arenaActive:state.arenaActive,dummies:state.dummies,arenaEnemies:state.arenaEnemies,lab:state.lab};}
+function applyColiseumSnapshot(d){if(!d||d.version!==1)return false;state.mode=d.mode==='labyrinth'?'labyrinth':'coliseum';state.currentZone=['ludus','forge','infirmary','arena'].includes(d.currentZone)?d.currentZone:'ludus';if(d.player&&typeof d.player==='object')state.player={...state.player,...d.player};state.arenaWave=Math.max(0,Number(d.arenaWave)||0);state.arenaActive=!!d.arenaActive;if(Array.isArray(d.dummies))state.dummies=d.dummies;if(Array.isArray(d.arenaEnemies))state.arenaEnemies=d.arenaEnemies;if(d.lab&&typeof d.lab==='object')state.lab={...state.lab,...d.lab};state.camera.x=state.player.x;state.camera.y=state.player.y;return true;}
+function saveColiseumLocal(){try{const d=coliseumSnapshot();localStorage.setItem(COLISEUM_SAVE_KEY+':'+(coliseumUid||'guest'),JSON.stringify(d));return d}catch(e){console.warn('Coliseo: guardado local fallido',e);return null;}}
+async function pushColiseumCloud(d){if(!coliseumClient||!coliseumUid||!d||coliseumSaving)return;coliseumSaving=true;try{const {error}=await coliseumClient.from('game_progress').upsert({user_id:coliseumUid,game_id:COLISEUM_GAME_ID,data:d,updated_at:new Date(d.updatedAt).toISOString()},{onConflict:'user_id,game_id'});if(error)throw error;}catch(e){console.warn('Coliseo: no se pudo sincronizar en Supabase:',e.message||e);}finally{coliseumSaving=false;}}
+function saveColiseum(){const d=saveColiseumLocal();if(coliseumUid&&coliseumClient&&d){clearTimeout(coliseumSaveTimer);coliseumSaveTimer=setTimeout(()=>pushColiseumCloud(d),500);}}
+async function connectColiseumProfile(p){if(!p?.userId||!p?.accessToken||!p?.refreshToken||!window.supabase?.createClient)return;try{coliseumUid=p.userId;coliseumClient=window.supabase.createClient('https://lxmfbvajgzhgmuwdsqrs.supabase.co','sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});const auth=await coliseumClient.auth.setSession({access_token:p.accessToken,refresh_token:p.refreshToken});if(auth.error)throw auth.error;const key=COLISEUM_SAVE_KEY+':'+coliseumUid;let local=null;try{local=JSON.parse(localStorage.getItem(key)||'null')}catch(_){}const q=await coliseumClient.from('game_progress').select('data').eq('user_id',coliseumUid).eq('game_id',COLISEUM_GAME_ID).maybeSingle();if(q.error)throw q.error;const remote=q.data?.data||null,chosen=remote&&(!local||(Number(remote.updatedAt)||0)>=(Number(local.updatedAt)||0))?remote:local;if(chosen){if(coliseumReady)applyColiseumSnapshot(chosen);else coliseumPendingRemote=chosen;localStorage.setItem(key,JSON.stringify(chosen));}if(local&&(!remote||(Number(local.updatedAt)||0)>(Number(remote.updatedAt)||0)))await pushColiseumCloud(local);console.info('Coliseo: cuenta UMBRA conectada y progreso sincronizado');}catch(e){console.warn('Coliseo: no se pudo conectar el guardado UMBRA:',e.message||e);}}
+window.addEventListener('message',e=>{if(e.source!==window.parent||e.data?.type!=='UMBRA_PROFILE')return;if(e.data.userId&&e.data.accessToken&&e.data.refreshToken)connectColiseumProfile(e.data);else{coliseumUid=null;coliseumClient=null;try{const d=JSON.parse(localStorage.getItem(COLISEUM_SAVE_KEY+':guest')||'null');if(d&&coliseumReady)applyColiseumSnapshot(d);}catch(_){}}});
+window.parent.postMessage({type:'COLISEO_ROMANO_READY'},'*');
+window.addEventListener('pagehide',saveColiseum);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveColiseum();});
+setInterval(()=>{if(state.started)saveColiseum();},5000);
 
 // ----------------------------------------------------------------------------
 // 4. INICIALIZACIÓN DEL COLISEO (DUMMIES Y ESPECTADORES)
@@ -2644,6 +2660,7 @@ document.getElementById('btnStartGame').onclick = () => {
   audio.levelUp();
   document.getElementById('startModal').style.display = 'none';
   state.started = true;
+  saveColiseum();
 };
 
 function showToast(msg) {
@@ -2691,6 +2708,9 @@ function loop(now) {
 window.onload = () => {
   resize();
   initColiseum();
+  coliseumReady=true;
+  if(coliseumPendingRemote){applyColiseumSnapshot(coliseumPendingRemote);coliseumPendingRemote=null;}
+  else{try{const local=JSON.parse(localStorage.getItem(COLISEUM_SAVE_KEY+':guest')||'null');if(local)applyColiseumSnapshot(local)}catch(e){}}
   requestAnimationFrame(loop);
 };
 </script>
