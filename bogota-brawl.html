@@ -1286,39 +1286,39 @@ class Fighter {
 
   secondaryAttack(tx, ty, fromNetwork = false) {
     if (!this.alive || this.stunTimer > 0 || this.shellSpinTimer > 0) return;
-    if (!fromNetwork && (this.ammo < 1 || this.altAttackCd > 0)) return;
+    if (!fromNetwork && this.altAttackCd > 0) return;
     const ang = Math.atan2(ty - this.y, tx - this.x);
     this.aimAngle = ang; this.facing = Math.cos(ang) >= 0 ? 1 : -1;
     if (this.hasBall()) {
-      this.ammo = Math.max(0, this.ammo - 1); this.altAttackCd = 0.55;
+      this.altAttackCd = 0.8;
       ball.carrier = null; ball.vx = Math.cos(ang)*620; ball.vy = Math.sin(ang)*620;
       ball.superKick = false; ball.pickupCd = 0.28; sound.sfx('kick'); return;
     }
-    if (!fromNetwork) this.ammo -= 1;
-    this.altAttackCd = 0.58; this.outOfCombatTimer = 0; this.hitAnim = 0.24;
+    // El segundo básico usa su propio enfriamiento: no consume la munición del básico 1.
+    this.altAttackCd = 0.82; this.outOfCombatTimer = 0; this.hitAnim = 0.24;
     if (this.isPlayer && onlineRoom.active) broadcastAction('basic2', tx, ty);
     if (this.id === 'suntea') {
       sound.sfx('splash');
-      for (let n=-2;n<=2;n++) { const a=ang+n*0.19; projectiles.push({x:this.x+Math.cos(a)*24,y:this.y+Math.sin(a)*24,vx:Math.cos(a)*500,vy:Math.sin(a)*500,r:13,dmg:420*this.dmgMult,knock:150,life:0.78,slow:0.45,slowFactor:0.82,color:'#ffd166',owner:this}); }
+      for (let n=-2;n<=2;n++) { const a=ang+n*0.19; projectiles.push({x:this.x+Math.cos(a)*24,y:this.y+Math.sin(a)*24,vx:Math.cos(a)*500,vy:Math.sin(a)*500,r:13,dmg:500*this.dmgMult,knock:175,life:0.9,slow:0.7,slowFactor:0.7,color:'#ffd166',owner:this}); }
     } else if (this.id === 'fungi') {
       sound.sfx('portal'); const x=this.x+Math.cos(ang)*76,y=this.y+Math.sin(ang)*76;
-      addShockwave(x,y,108,'#c4b5fd','#8b5cf6',650); damageArea(x,y,108,1050*this.dmgMult,260,this,0,true);
+      addShockwave(x,y,108,'#c4b5fd','#8b5cf6',650); damageArea(x,y,124,1450*this.dmgMult,340,this,0,true);
     } else if (this.id === 'guarin') {
       sound.sfx('zap'); let hit=0;
-      for(const t of getAttackableTargets(this)){const dx=t.x-this.x,dy=t.y-this.y,proj=dx*Math.cos(ang)+dy*Math.sin(ang),side=Math.abs(-dx*Math.sin(ang)+dy*Math.cos(ang));if(proj>0&&proj<620&&side<t.r+30){addLightning(this.x,this.y-28,t.x,t.y-18,'#67e8f9',0.3,7);hitTarget(t,880*this.dmgMult,ang,85,this);hit++;if(hit>=3)break;}}
+      for(const t of getAttackableTargets(this)){const dx=t.x-this.x,dy=t.y-this.y,proj=dx*Math.cos(ang)+dy*Math.sin(ang),side=Math.abs(-dx*Math.sin(ang)+dy*Math.cos(ang));if(proj>0&&proj<620&&side<t.r+30){addLightning(this.x,this.y-28,t.x,t.y-18,'#67e8f9',0.3,7);hitTarget(t,1120*this.dmgMult,ang,125,this);hit++;if(hit>=3)break;}}
       if(!hit)addLightning(this.x,this.y-28,this.x+Math.cos(ang)*620,this.y+Math.sin(ang)*620-18,'#67e8f9',0.24,6);
     } else if (this.id === 'david') {
       sound.sfx('stomp'); const x=this.x+Math.cos(ang)*92,y=this.y+Math.sin(ang)*92;
-      addShockwave(x,y,122,'#86efac','#22c55e',620); damageArea(x,y,122,1120*this.dmgMult,330,this,0,true);
+      addShockwave(x,y,122,'#86efac','#22c55e',620); damageArea(x,y,142,1500*this.dmgMult,420,this,0,true);
     } else if (this.id === 'rafael') {
       sound.sfx('psychic');
-      for(let n=-1;n<=1;n++){const a=ang+n*0.12;projectiles.push({x:this.x+Math.cos(a)*25,y:this.y+Math.sin(a)*25,vx:Math.cos(a)*650,vy:Math.sin(a)*650,r:15,dmg:650*this.dmgMult,knock:75,life:0.86,color:'#f0abfc',kind:'psychic',slow:2.1,slowFactor:0.52,owner:this});}
+      for(let n=-1;n<=1;n++){const a=ang+n*0.12;projectiles.push({x:this.x+Math.cos(a)*25,y:this.y+Math.sin(a)*25,vx:Math.cos(a)*650,vy:Math.sin(a)*650,r:15,dmg:850*this.dmgMult,knock:110,life:0.96,color:'#f0abfc',kind:'psychic',slow:2.6,slowFactor:0.42,owner:this});}
     } else if (this.id === 'chistris') {
-      sound.sfx('sketch'); projectiles.push({x:this.x+Math.cos(ang)*26,y:this.y+Math.sin(ang)*26,vx:Math.cos(ang)*470,vy:Math.sin(ang)*470,r:19,dmg:760*this.dmgMult,knock:230,life:0.92,color:'#c084fc',aoe:120,owner:this});
+      sound.sfx('sketch'); projectiles.push({x:this.x+Math.cos(ang)*26,y:this.y+Math.sin(ang)*26,vx:Math.cos(ang)*470,vy:Math.sin(ang)*470,r:19,dmg:1050*this.dmgMult,knock:300,life:1.02,color:'#c084fc',aoe:145,owner:this});
     } else if (this.id === 'alan') {
-      sound.sfx('coin'); for(let n=-1;n<=1;n++){const a=ang+n*0.24;projectiles.push({x:this.x+Math.cos(a)*24,y:this.y+Math.sin(a)*24,vx:Math.cos(a)*760,vy:Math.sin(a)*760,r:8,dmg:500*this.dmgMult,knock:95,life:0.82,color:'#fde047',bounces:3,owner:this});}
+      sound.sfx('coin'); for(let n=-1;n<=1;n++){const a=ang+n*0.24;projectiles.push({x:this.x+Math.cos(a)*24,y:this.y+Math.sin(a)*24,vx:Math.cos(a)*760,vy:Math.sin(a)*760,r:8,dmg:650*this.dmgMult,knock:125,life:0.95,color:'#fde047',bounces:4,owner:this});}
     } else if (this.id === 'mateo') {
-      sound.sfx('spin'); projectiles.push({x:this.x+Math.cos(ang)*28,y:this.y+Math.sin(ang)*28,vx:Math.cos(ang)*440,vy:Math.sin(ang)*440,r:27,dmg:980*this.dmgMult,knock:310,life:0.88,color:'#2dd4bf',pierce:true,hitSet:new Set(),owner:this});
+      sound.sfx('spin'); projectiles.push({x:this.x+Math.cos(ang)*28,y:this.y+Math.sin(ang)*28,vx:Math.cos(ang)*440,vy:Math.sin(ang)*440,r:29,dmg:1250*this.dmgMult,knock:380,life:1.0,color:'#2dd4bf',pierce:true,hitSet:new Set(),owner:this});
     }
   }
 
