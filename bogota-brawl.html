@@ -2525,7 +2525,6 @@ let lastTs = performance.now();
 function loop(ts) {
   const gameRoot=document.getElementById('game-container');
   if(gameRoot)gameRoot.classList.toggle('playing',gameState==='playing');
-  if (bbTouch) bbTouch.style.display = gameState === 'playing' ? '' : 'none';
   const dt = Math.min((ts - lastTs) / 1000, 0.05);
   lastTs = ts;
   sound.update(dt, gameState === 'playing');
