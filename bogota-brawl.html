@@ -15,6 +15,7 @@
   }
   #game-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
   #game-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #pc-only-warning{display:none;position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 50% 25%,#30204c,#060913 70%);align-items:center;justify-content:center;padding:24px;text-align:center}#pc-only-warning .warning-card{max-width:460px;border:1px solid #f59e0b88;border-radius:22px;background:#111827;padding:30px;box-shadow:0 20px 70px #000b}#pc-only-warning h2{color:#fbbf24;font-size:clamp(28px,7vw,42px);margin-bottom:12px}#pc-only-warning p{color:#e2e8f0;line-height:1.65;font-size:15px}@media(pointer:coarse),(max-width:760px){#pc-only-warning{display:flex}}
 
   /* ==================== OVERLAYS & MENÚ ==================== */
   .overlay {
@@ -357,6 +358,7 @@
 </style>
 </head>
 <body>
+<div id="pc-only-warning" role="alert"><div class="warning-card"><div style="font-size:42px;margin-bottom:10px">🖥️</div><h2>SOLO PC</h2><p><strong>BOGOTÁ BRAWL no es compatible con móviles.</strong><br>Este juego necesita teclado y ratón para moverte, apuntar y usar sus tres ataques. Ábrelo desde un computador.</p></div></div>
 <div id="game-container">
   <canvas id="game-canvas"></canvas>
   <div id="bb-pc-hint">WASD / Flechas: mover · Ratón: apuntar · Clic izquierdo: básico 1 · Clic derecho: básico 2 · Espacio: súper</div>
