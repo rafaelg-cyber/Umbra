@@ -785,18 +785,27 @@
     loadRemoteLobbySkins();
   }
   async function initUmbraCloud(profile) {
-    umbraIdentity = profile;
-    localUserId = profile?.userId || null;
-    username = String(profile?.userName || 'INVITADO').slice(0, 18);
+    umbraIdentity = profile || {};
+    // El lobby global también admite invitados. Cada navegador conserva un ID
+    // propio, mientras que las cuentas UMBRA conservan su UID compartido.
+    const guestIdKey = 'flick_race_guest_device_id';
+    let guestDeviceId = localStorage.getItem(guestIdKey);
+    if (!guestDeviceId) {
+      guestDeviceId = 'guest-' + ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      localStorage.setItem(guestIdKey, guestDeviceId);
+    }
+    localUserId = profile?.userId || guestDeviceId;
+    username = String(profile?.userName || localStorage.getItem(STORAGE_KEY_NAME) || 'INVITADO').slice(0, 18);
     const nameInput = document.getElementById('usernameInput');
     if (nameInput) nameInput.value = username;
 
-    // La presencia pública del lobby no necesita iniciar una segunda sesión Auth.
-    // Umbra Hub ya autentica al jugador; aquí usamos solo el UID como dato de presencia.
+    // La presencia usa un canal público de Realtime: no depende de que el
+    // jugador tenga sesión Auth ni de que exista la tabla de perfiles.
     const supabaseLib = window.supabase?.createClient ? window.supabase : null;
-    if (!profile?.userId || !supabaseLib) {
+    if (!supabaseLib) {
       cloudReady = false;
-      setOnlineLabel('🟡 Inicia sesión en Umbra Hub');
+      setOnlineLabel('🔴 No cargó el cliente de conexión');
+      console.error('[Flick Race] No se encontró supabase-js. Revisa el CDN.');
       return;
     }
 
@@ -836,7 +845,7 @@
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           cloudReady = false;
           setOnlineLabel('🔴 Lobby no disponible (' + status + ')');
-          console.error('[Flick Race] Falló Realtime. Comprueba que Realtime esté habilitado en el proyecto Supabase.', status);
+          console.error('[Flick Race] Falló Realtime. Comprueba que Realtime esté habilitado y permita canales públicos.', status);
         }
       });
 
@@ -865,11 +874,12 @@
     }
   }
   async function saveCloudSkin() {
-    if (!cloudClient || !localUserId || cloudSaving) return;
+    if (!cloudClient || !umbraIdentity?.userId || !localUserId || cloudSaving) return;
     cloudSaving = true;
     try {
       const result = await cloudClient.from('flick_race_profiles').upsert({
-        user_id: localUserId,
+        user_id: umbraIdentity?.userId || null,
+        guest_id: umbraIdentity?.userId ? null : localUserId,
         display_name: username,
         skin_data: paintCanvas.toDataURL('image/png'),
         updated_at: new Date().toISOString()
@@ -899,7 +909,10 @@
         y: Math.round(player.y * 10) / 10,
         updated_at: new Date().toISOString()
       });
-      if (result !== 'ok' && result !== 'timed out') console.warn('Presencia Flick Race:', result);
+      if (result !== 'ok') {
+        console.warn('[Flick Race] Realtime track no confirmó presencia:', result);
+        setOnlineLabel('🟡 Conectado, sincronizando jugadores…');
+      }
     } catch (error) {
       console.warn('No se pudo actualizar la presencia:', error);
     }
