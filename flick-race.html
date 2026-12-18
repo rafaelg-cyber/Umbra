@@ -784,6 +784,14 @@
         if (row.skin_data) { const img = new Image(); img.__userId = row.user_id; img.onload = () => remoteSkinImages.set(row.user_id, img); img.src = row.skin_data; }
       });
       lobbyChannel = cloudClient.channel('flick-race-global-lobby')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_profiles' }, payload => {
+          const profileRow = payload.new;
+          if (profileRow?.user_id && profileRow.skin_data) {
+            const img = new Image(); img.__userId = profileRow.user_id;
+            img.onload = () => remoteSkinImages.set(profileRow.user_id, img);
+            img.src = profileRow.skin_data;
+          }
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_presence' }, payload => {
           const row = payload.new || payload.old;
           if (!row || row.user_id === localUserId) return;
@@ -830,7 +838,7 @@
   function updateGlobalPresence(force = false) {
     if (!cloudReady || !cloudClient || !localUserId || mode !== 'lobby') return;
     const now = Date.now();
-    if (!force && now - lastPresenceWrite < 180) return;
+    if (!force && now - lastPresenceWrite < 350) return;
     lastPresenceWrite = now;
     cloudClient.from('flick_race_presence').upsert({
       user_id: localUserId, display_name: username,
