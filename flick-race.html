@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flick Race — Cartoon Edition</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(255, 255, 255, 0.22);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --accent2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    canvas#gameCanvas {
+      display: block; width: 100%; height: 100%; touch-action: none; cursor: grab;
+    }
+    canvas#gameCanvas:active { cursor: grabbing; }
+
+    .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .topbar {
+      position: absolute; top: 12px; left: 12px; right: 12px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      pointer-events: auto;
+      background: var(--panel); border: 2px solid var(--border);
+      backdrop-filter: blur(8px);
+      padding: 7px 12px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.28);
+    }
+    .btn {
+      pointer-events: auto;
+      background: #1e293b; color: var(--text);
+      border: 2px solid rgba(255,255,255,0.24); border-radius: 12px;
+      padding: 8px 13px; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: transform 0.08s, background 0.15s;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+    }
+    .btn:hover { background: #334155; transform: translateY(-1px); }
+    .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+    .btn-primary { background: #0284c7; border-color: #7dd3fc; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-ready { background: #16a34a; border-color: #86efac; }
+    .btn-ready:hover { background: #15803d; }
+    .btn-warn { background: #d97706; border-color: #fde68a; }
+
+    .minimap-wrap {
+      position: absolute; top: 68px; right: 12px;
+      background: var(--panel); border: 2px solid var(--border);
+      border-radius: 14px; padding: 6px; pointer-events: none;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.3);
+      display: none;
+    }
+    .minimap-wrap.show { display: block; }
+    .minimap-label {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); text-align: center; margin-bottom: 4px; font-weight: 800;
+    }
+    #minimapCanvas { display: block; border-radius: 8px; background: #0b1120; border: 1px solid rgba(255,255,255,0.12); }
+
+    .bottom-bar {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
+      max-width: 96vw;
+    }
+    .powerup-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      background: #0f172a; border: 2px solid #facc15; color: #fef08a;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 30;
+      background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 860px; max-height: 92vh; overflow-y: auto;
+      background: #0f172a; border: 3px solid rgba(255,255,255,0.22);
+      border-radius: 22px; padding: 20px;
+      box-shadow: 0 12px 0 rgba(0,0,0,0.45), 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .modal h2 { margin: 0 0 6px; font-size: 22px; }
+    .modal p.sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+
+    /* Paint editor with zoom */
+    .paint-layout {
+      display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start;
+    }
+    @media (max-width: 720px) {
+      .paint-layout { grid-template-columns: 1fr; justify-items: center; }
+    }
+    .paint-viewport {
+      position: relative; width: 280px; height: 280px; border-radius: 50%;
+      overflow: hidden; border: 4px solid #38bdf8;
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.18), 0 8px 0 rgba(0,0,0,0.35);
+      background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 20px 20px;
+      cursor: crosshair; touch-action: none;
+    }
+    .paint-viewport.panning { cursor: grab; }
+    .paint-viewport.panning:active { cursor: grabbing; }
+    .paint-viewport canvas {
+      position: absolute; top: 0; left: 0; width: 280px; height: 280px;
+      transform-origin: 0 0; image-rendering: auto;
+    }
+    .zoom-bar {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      margin-top: 10px; flex-wrap: wrap;
+    }
+    .zoom-readout {
+      font-size: 12px; font-weight: 800; min-width: 44px; text-align: center;
+      background: #1e293b; border: 1px solid var(--border); padding: 4px 8px; border-radius: 8px;
+    }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 700; }
+    .field input[type="text"] {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      border: 2px solid var(--border); background: #1e293b; color: var(--text);
+      font-size: 14px; font-weight: 700; outline: none;
+    }
+    .field input[type="text"]:focus { border-color: #38bdf8; }
+    .tool-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .tool-btn {
+      padding: 6px 10px; border-radius: 10px; border: 2px solid var(--border);
+      background: #1e293b; color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tool-btn.active { background: #0284c7; border-color: #7dd3fc; }
+    .palette { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 0 2px #38bdf8; }
+    input[type="color"] {
+      width: 32px; height: 28px; border: none; background: transparent; cursor: pointer; padding: 0;
+    }
+
+    /* Voting */
+    .track-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px;
+    }
+    @media (max-width: 720px) { .track-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 500px) { .track-grid { grid-template-columns: 1fr; } }
+    .track-card {
+      background: #1e293b; border: 2px solid rgba(255,255,255,0.16); border-radius: 16px;
+      padding: 10px; cursor: pointer; transition: transform 0.12s, border-color 0.15s;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+    }
+    .track-card:hover { transform: translateY(-2px); border-color: #94a3b8; }
+    .track-card.voted { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,0.28), 0 4px 0 rgba(0,0,0,0.3); }
+    .track-card canvas { width: 100%; height: 84px; border-radius: 10px; background: #0b1120; display: block; margin-bottom: 7px; border: 1px solid rgba(255,255,255,0.12); }
+    .track-card h3 { margin: 0 0 3px; font-size: 14px; display: flex; align-items: center; gap: 5px; }
+    .track-card p { margin: 0 0 7px; font-size: 11px; color: var(--muted); line-height: 1.3; }
+    .vote-meta { display: flex; justify-content: space-between; align-items: center; }
+    .vote-pill {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; background: #0f172a; color: #38bdf8;
+    }
+    .diff-badge {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.1); color: #fde68a;
+    }
+
+    .toast {
+      position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.95); border: 2px solid #facc15;
+      color: var(--text); padding: 8px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 800; z-index: 25;
+      opacity: 0; transition: opacity 0.22s; pointer-events: none;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.35);
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="topbar">
+      <div class="pill-group">
+        <div class="pill" id="modeBadge"><strong>🌐 Lobby global</strong></div>
+        <div class="pill" id="onlineBadge">🟢 Conectando lobby...</div>
+        <div class="pill" id="turnBadge">Turnos: <span id="turnCount">0</span></div>
+        <div class="pill" id="cpBadge" style="display:none;">🚩 <span id="cpText">0/0</span></div>
+      </div>
+      <div class="pill-group">
+        <button class="btn" id="btnCustomize">🎨 Personalizar</button>
+        <button class="btn btn-ready" id="btnReady">✅ Listo (0/1)</button>
+        <button class="btn" id="btnBackLobby" style="display:none;">🏠 Lobby</button>
+        <button class="btn" id="btnMute" title="Sonido">🔊</button>
+      </div>
+    </div>
+
+    <div class="minimap-wrap" id="minimapWrap">
+      <div class="minimap-label">Minimapa</div>
+      <canvas id="minimapCanvas" width="196" height="76"></canvas>
+    </div>
+
+    <div class="bottom-bar" id="bottomBar">
+      <div class="pill" id="hintText">Arrastra hacia atrás para hacer flick • ¡Esquiva las sierras!</div>
+      <div id="powerupContainer" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Modal Personalización estilo Paint CON ZOOM -->
+  <div class="modal-backdrop" id="paintModal">
+    <div class="modal" style="max-width:780px;">
+      <h2>🎨 Personalizar Personaje (Estilo Paint + Zoom)</h2>
+      <p class="sub">Dibuja tu orbe con zoom de hasta 4x, usa la mano para moverte al hacer zoom, o usa la rueda del ratón.</p>
+      <div class="paint-layout">
+        <div style="display:flex; flex-direction:column; align-items:center;">
+          <div class="paint-viewport" id="paintViewport">
+            <canvas id="paintCanvas" width="280" height="280"></canvas>
+          </div>
+          <div class="zoom-bar">
+            <button class="tool-btn" id="btnZoomOut" title="Alejar">➖</button>
+            <span class="zoom-readout" id="zoomReadout">100%</span>
+            <button class="tool-btn" id="btnZoomIn" title="Acercar">➕</button>
+            <button class="tool-btn" id="btnZoomReset" title="Restablecer vista">🎯 1x</button>
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="usernameInput">USERNAME UMBRA</label>
+            <input type="text" id="usernameInput" maxlength="18" placeholder="Conectando cuenta UMBRA..." readonly />
+          </div>
+
+          <div class="field">
+            <label>Herramientas</label>
+            <div class="tool-row">
+              <button class="tool-btn active" data-tool="brush">🖌️ Pincel</button>
+              <button class="tool-btn" data-tool="fill">🪣 Relleno</button>
+              <button class="tool-btn" data-tool="eraser">🧽 Borrador</button>
+              <button class="tool-btn" data-tool="pan">✋ Mover</button>
+              <button class="tool-btn" id="btnUndo">↩️ Deshacer</button>
+              <button class="tool-btn" id="btnClear">🗑️ Limpiar</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Grosor del pincel: <span id="brushSizeVal">12</span> px</label>
+            <input type="range" id="brushSize" min="2" max="44" value="12" style="width:100%;" />
+          </div>
+
+          <div class="field">
+            <label>Colores</label>
+            <div class="palette" id="palette"></div>
+          </div>
+
+          <div class="field">
+            <label>Presets cómicos</label>
+            <div class="tool-row">
+              <button class="tool-btn" data-preset="chameleon">🦎 Camaleón</button>
+              <button class="tool-btn" data-preset="mecha">🤖 Mecha</button>
+              <button class="tool-btn" data-preset="cyber">⚡ Cíber</button>
+              <button class="tool-btn" data-preset="lava">🌋 Slime Magma</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+            <button class="btn" id="btnClosePaint">Cerrar</button>
+            <button class="btn btn-primary" id="btnSavePaint">Guardar y Aplicar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Votación de Pistas -->
+  <div class="modal-backdrop" id="voteModal">
+    <div class="modal">
+      <h2>🏁 Votación de Pista (9 Pistas Cartoon)</h2>
+      <p class="sub">Elige tu pista favorita. Todas tienen formas orgánicas, sierras giratorias, resortes y gráficos vectoriales por capas.</p>
+      <div class="track-grid" id="trackGrid"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span id="voteStatus" style="font-size:13px; color:var(--muted);">Haz clic en una pista para emitir tu voto.</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" id="btnCancelVote">Cancelar</button>
+          <button class="btn btn-warn" id="btnRandomTie">🎲 Empate al Azar</button>
+          <button class="btn btn-primary" id="btnStartRace" disabled>🚀 Iniciar Carrera</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Victoria -->
+  <div class="modal-backdrop" id="winModal">
+    <div class="modal" style="max-width:460px; text-align:center;">
+      <h2 id="winTitle">🏆 ¡LO LOGRASTE!</h2>
+      <p class="sub" id="winSub">Completaste la pista.</p>
+      <div style="display:flex; justify-content:center; gap:10px; margin-top:16px; flex-wrap:wrap;">
+        <button class="btn" id="btnWinLobby">🏠 Lobby</button>
+        <button class="btn btn-primary" id="btnWinVote">🗳️ Otra pista</button>
+        <button class="btn btn-ready" id="btnWinReplay">🔁 Repetir</button>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  // ===== AUDIO CÓMICO SINTÉTICO =====
+  let audioCtx = null;
+  let muted = false;
+  function playTone(freq, dur = 0.09, type = 'sine', vol = 0.08, endFreq = null) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+  function sfxBoing() {
+    playTone(220, 0.18, 'triangle', 0.11, 560);
+    setTimeout(() => playTone(520, 0.14, 'sine', 0.07, 300), 60);
+  }
+  function sfxOuch() {
+    playTone(320, 0.14, 'sawtooth', 0.1, 110);
+    setTimeout(() => playTone(160, 0.2, 'square', 0.07, 70), 90);
+  }
+  function sfxBonk() {
+    playTone(190, 0.08, 'triangle', 0.09, 95);
+  }
+  function sfxPower() {
+    playTone(440, 0.09, 'triangle', 0.09, 660);
+    setTimeout(() => playTone(660, 0.12, 'triangle', 0.09, 990), 80);
+  }
+
+  // ===== GENERADOR DE TEXTURAS CARTOON (estilo vector por capas) =====
+  const patterns = {};
+  function makePatternCanvas(w, h, drawFn) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    return c;
+  }
+
+  function buildTextures(mainCtx) {
+    // 1. Pasto y tierra con capas y piedritas
+    const grass = makePatternCanvas(128, 128, (g, w, h) => {
+      g.fillStyle = '#7c4f2b'; g.fillRect(0, 0, w, h);
+      // Capas onduladas de tierra
+      g.fillStyle = '#633c1e';
+      g.beginPath(); g.moveTo(0, 32);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, 32 + Math.sin(x * 0.08) * 6);
+      g.lineTo(w, 64); g.lineTo(0, 64); g.closePath(); g.fill();
+      g.fillStyle = '#523017';
+      g.beginPath(); g.moveTo(0, 80);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, 80 + Math.cos(x * 0.07) * 5);
+      g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+      // Piedritas
+      g.fillStyle = '#8b5e34';
+      [[18,48,9,6],[54,54,11,6],[98,46,8,5],[30,96,10,6],[78,104,12,6],[112,86,7,5]].forEach(([x,y,rw,rh]) => {
+        g.beginPath(); g.ellipse(x, y, rw, rh, 0, 0, Math.PI*2); g.fill();
+      });
+      // Franja de pasto superior
+      g.fillStyle = '#76b81f'; g.fillRect(0, 0, w, 24);
+      g.fillStyle = '#9fe32e';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, 12);
+      for (let x = w; x >= 0; x -= 16) g.lineTo(x, 12 + Math.sin(x * 0.1) * 4);
+      g.closePath(); g.fill();
+    });
+    patterns.grass = mainCtx.createPattern(grass, 'repeat');
+
+    // 2. Arena del desierto con estratos naranjas y piedritas
+    const sand = makePatternCanvas(128, 128, (g, w, h) => {
+      g.fillStyle = '#c86a32'; g.fillRect(0, 0, w, h);
+      const bands = ['#d97b3c', '#b45a28', '#e5924c', '#a84e22'];
+      bands.forEach((col, i) => {
+        g.fillStyle = col;
+        g.beginPath();
+        const y0 = 22 + i * 28;
+        g.moveTo(0, y0);
+        for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 + Math.sin((x + i * 22) * 0.06) * 7);
+        g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+      });
+      // Tope arena clara
+      g.fillStyle = '#f6b25b'; g.fillRect(0, 0, w, 22);
+      // Piedritas
+      g.fillStyle = '#a04f29';
+      [[24,18,7,4],[72,16,9,5],[108,20,6,4]].forEach(([x,y,rw,rh]) => {
+        g.beginPath(); g.ellipse(x, y, rw, rh, 0, 0, Math.PI*2); g.fill();
+      });
+    });
+    patterns.sand = mainCtx.createPattern(sand, 'repeat');
+
+    // 3. Agua con burbujas, ondas y algas
+    const water = makePatternCanvas(128, 128, (g, w, h) => {
+      g.fillStyle = '#1f9cc4'; g.fillRect(0, 0, w, h);
+      // Ondas suaves
+      g.fillStyle = '#3ab8db';
+      g.beginPath(); g.moveTo(0, 30);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, 30 + Math.sin(x * 0.09) * 8);
+      g.lineTo(w, 64); g.lineTo(0, 64); g.closePath(); g.fill();
+      g.fillStyle = '#1882a6';
+      g.beginPath(); g.moveTo(0, 82);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, 82 + Math.cos(x * 0.08) * 6);
+      g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+      // Algas
+      g.strokeStyle = '#126e8c'; g.lineWidth = 4; g.lineCap = 'round';
+      [28, 92].forEach(bx => {
+        g.beginPath(); g.moveTo(bx, h);
+        g.quadraticCurveTo(bx - 10, h - 22, bx + 4, h - 42);
+        g.stroke();
+      });
+      // Burbujas
+      g.fillStyle = 'rgba(255,255,255,0.4)';
+      [[18,22,4],[46,42,3],[82,18,5],[110,56,3]].forEach(([x,y,r]) => {
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.fill();
+      });
+    });
+    patterns.water = mainCtx.createPattern(water, 'repeat');
+
+    // 4. Lava / Magma con grietas brillantes
+    const magma = makePatternCanvas(128, 128, (g, w, h) => {
+      g.fillStyle = '#ff7a18'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#5c2c16';
+      const rocks = [
+        [10,12,34,26],[54,10,36,28],[96,14,28,24],
+        [4,48,38,30],[50,48,32,28],[90,46,34,32],
+        [14,88,34,30],[56,86,38,32],[100,88,24,28]
+      ];
+      rocks.forEach(([x,y,rw,rh]) => {
+        g.beginPath();
+        g.roundRect(x, y, rw, rh, 8);
+        g.fill();
+        g.fillStyle = '#75381c';
+        g.beginPath(); g.roundRect(x + 3, y + 3, rw - 10, rh - 10, 6); g.fill();
+        g.fillStyle = '#5c2c16';
+      });
+    });
+    patterns.magma = mainCtx.createPattern(magma, 'repeat');
+
+    // 5. Ladrillos de piedra biselados
+    const stone = makePatternCanvas(128, 64, (g, w, h) => {
+      g.fillStyle = '#334155'; g.fillRect(0, 0, w, h);
+      const bw = 32, bh = 16;
+      for (let row = 0; row < 4; row++) {
+        const off = (row % 2) * (bw / 2);
+        for (let col = -1; col < 5; col++) {
+          const x = col * bw + off + 2;
+          const y = row * bh + 2;
+          g.fillStyle = (row + col) % 2 === 0 ? '#64748b' : '#526277';
+          g.beginPath(); g.roundRect(x, y, bw - 4, bh - 4, 3); g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.16)';
+          g.fillRect(x + 2, y + 2, bw - 10, 3);
+        }
+      }
+    });
+    patterns.stone = mainCtx.createPattern(stone, 'repeat');
+
+    // 6. Hielo / Glaciar con grietas y picos
+    const ice = makePatternCanvas(128, 128, (g, w, h) => {
+      g.fillStyle = '#3ca9d4'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#6fd3f2';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, 34);
+      g.lineTo(96, 20); g.lineTo(64, 38); g.lineTo(28, 22); g.lineTo(0, 36);
+      g.closePath(); g.fill();
+      g.fillStyle = '#aef0ff';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, 12);
+      g.lineTo(84, 6); g.lineTo(42, 16); g.lineTo(0, 10);
+      g.closePath(); g.fill();
+      // Ondas profundas
+      g.fillStyle = '#2587b5';
+      g.beginPath(); g.moveTo(0, 74);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, 74 + Math.sin(x * 0.08) * 10);
+      g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+      // Grietas
+      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(24, 18); g.lineTo(36, 42); g.lineTo(28, 56); g.stroke();
+      g.beginPath(); g.moveTo(92, 14); g.lineTo(82, 34); g.lineTo(90, 48); g.stroke();
+    });
+    patterns.ice = mainCtx.createPattern(ice, 'repeat');
+  }
+
+  // ===== CANVAS PRINCIPAL =====
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimapCanvas');
+  const miniCtx = miniCanvas.getContext('2d');
+  buildTextures(ctx);
+
+  let viewW = window.innerWidth, viewH = window.innerHeight;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth; viewH = window.innerHeight;
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2300);
+  }
+
+  // ===== PERSONALIZACIÓN & PAINT CON ZOOM =====
+  const STORAGE_KEY_NAME = 'flick_race_username_v2';
+  const STORAGE_KEY_SKIN = 'flick_race_skin_v2';
+  let username = localStorage.getItem(STORAGE_KEY_NAME) || 'INVITADO';
+  let umbraIdentity = null;
+  let cloudClient = null;
+  let cloudReady = false;
+  let cloudSaving = false;
+  let lastPresenceWrite = 0;
+  let remotePlayers = new Map();
+  const remoteSkinImages = new Map();
+  let lobbyChannel = null;
+  let localUserId = null;
+  const FLICK_GAME_ID = 'flick-race';
+
+  const paintViewport = document.getElementById('paintViewport');
+  const paintCanvas = document.getElementById('paintCanvas');
+  const pCtx = paintCanvas.getContext('2d', { willReadFrequently: true });
+  const skinCanvas = document.createElement('canvas');
+  skinCanvas.width = 128; skinCanvas.height = 128;
+  const skinCtx = skinCanvas.getContext('2d');
+
+  let paintTool = 'brush';
+  let paintColor = '#76b81f';
+  let brushSize = 12;
+  let undoStack = [];
+  let isPainting = false;
+  let isPanning = false;
+  let lastPaintPos = null;
+  let panStart = null;
+
+  // Estado de Zoom del editor
+  let pZoom = 1;
+  let pPanX = 0, pPanY = 0;
+
+  function applyPaintTransform() {
+    const size = 280;
+    const minPan = size - size * pZoom;
+    pPanX = Math.min(0, Math.max(minPan, pPanX));
+    pPanY = Math.min(0, Math.max(minPan, pPanY));
+    paintCanvas.style.transform = `translate(${pPanX}px, ${pPanY}px) scale(${pZoom})`;
+    document.getElementById('zoomReadout').textContent = Math.round(pZoom * 100) + '%';
+    paintViewport.classList.toggle('panning', paintTool === 'pan');
+  }
+  function setZoom(newZ, focusX = 140, focusY = 140) {
+    const clamped = Math.min(4, Math.max(1, newZ));
+    if (clamped === pZoom) return;
+    const canvasX = (focusX - pPanX) / pZoom;
+    const canvasY = (focusY - pPanY) / pZoom;
+    pZoom = clamped;
+    pPanX = focusX - canvasX * pZoom;
+    pPanY = focusY - canvasY * pZoom;
+    applyPaintTransform();
+  }
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(pZoom + 0.5));
+  document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(pZoom - 0.5));
+  document.getElementById('btnZoomReset').addEventListener('click', () => {
+    pZoom = 1; pPanX = 0; pPanY = 0; applyPaintTransform();
+  });
+  paintViewport.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = paintViewport.getBoundingClientRect();
+    const fx = e.clientX - r.left, fy = e.clientY - r.top;
+    setZoom(pZoom + (e.deltaY < 0 ? 0.35 : -0.35), fx, fy);
+  }, { passive: false });
+
+  const COLORS = [
+    '#76b81f', '#38bdf8', '#f59e0b', '#ef4444', '#a855f7',
+    '#ec4899', '#14b8a6', '#f8fafc', '#64748b', '#0f172a',
+    '#fde047', '#ff7a18'
+  ];
+
+  function buildPalette() {
+    const pal = document.getElementById('palette');
+    pal.innerHTML = '';
+    const colorPicker = document.createElement('input');
+    COLORS.forEach(c => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch' + (c === paintColor ? ' active' : '');
+      btn.style.background = c;
+      btn.addEventListener('click', () => {
+        paintColor = c;
+        colorPicker.value = c;
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      pal.appendChild(btn);
+    });
+    colorPicker.type = 'color';
+    colorPicker.value = paintColor;
+    colorPicker.addEventListener('input', e => {
+      paintColor = e.target.value;
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+    });
+    pal.appendChild(colorPicker);
+  }
+  buildPalette();
+
+  function pushUndo() {
+    undoStack.push(paintCanvas.toDataURL());
+    if (undoStack.length > 20) undoStack.shift();
+  }
+
+  function applyPreset(name) {
+    pushUndo();
+    const w = paintCanvas.width, h = paintCanvas.height;
+    pCtx.clearRect(0, 0, w, h);
+    if (name === 'chameleon') {
+      const g = pCtx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#9fe32e'); g.addColorStop(0.5, '#22c55e'); g.addColorStop(1, '#0ea5e9');
+      pCtx.fillStyle = g; pCtx.fillRect(0, 0, w, h);
+      pCtx.fillStyle = 'rgba(15,23,42,0.22)';
+      for (let i = 0; i < 5; i++) pCtx.fillRect(0, 26 + i * 48, w, 16);
+      // Ojos saltones cómicos
+      pCtx.fillStyle = '#fef08a';
+      pCtx.beginPath(); pCtx.arc(92, 114, 34, 0, Math.PI * 2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(188, 114, 34, 0, Math.PI * 2); pCtx.fill();
+      pCtx.strokeStyle = '#064e3b'; pCtx.lineWidth = 6;
+      pCtx.beginPath(); pCtx.arc(92, 114, 34, 0, Math.PI * 2); pCtx.stroke();
+      pCtx.beginPath(); pCtx.arc(188, 114, 34, 0, Math.PI * 2); pCtx.stroke();
+      pCtx.fillStyle = '#0f172a';
+      pCtx.beginPath(); pCtx.arc(100, 112, 13, 0, Math.PI * 2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(180, 118, 13, 0, Math.PI * 2); pCtx.fill();
+      pCtx.fillStyle = '#fff';
+      pCtx.beginPath(); pCtx.arc(96, 106, 5, 0, Math.PI * 2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(176, 112, 5, 0, Math.PI * 2); pCtx.fill();
+      // Sonrisa gigante
+      pCtx.strokeStyle = '#064e3b'; pCtx.lineWidth = 10; pCtx.lineCap = 'round';
+      pCtx.beginPath(); pCtx.arc(140, 160, 48, 0.1 * Math.PI, 0.9 * Math.PI); pCtx.stroke();
+    } else if (name === 'mecha') {
+      pCtx.fillStyle = '#475569'; pCtx.fillRect(0, 0, w, h);
+      pCtx.fillStyle = '#64748b';
+      pCtx.fillRect(28, 28, 224, 98); pCtx.fillRect(28, 144, 224, 106);
+      pCtx.strokeStyle = '#cbd5e1'; pCtx.lineWidth = 6;
+      pCtx.strokeRect(28, 28, 224, 98); pCtx.strokeRect(28, 144, 224, 106);
+      pCtx.fillStyle = '#0f172a'; pCtx.fillRect(46, 92, 188, 52);
+      pCtx.fillStyle = '#38bdf8'; pCtx.fillRect(62, 106, 156, 24);
+      pCtx.fillStyle = '#e0f2fe'; pCtx.fillRect(72, 110, 60, 6);
+    } else if (name === 'cyber') {
+      pCtx.fillStyle = '#1e1b4b'; pCtx.fillRect(0, 0, w, h);
+      pCtx.strokeStyle = '#d946ef'; pCtx.lineWidth = 10;
+      for (let i = 0; i < 6; i++) {
+        pCtx.beginPath(); pCtx.moveTo(0, i * 52); pCtx.lineTo(w, i * 52 - 30); pCtx.stroke();
+      }
+      pCtx.fillStyle = '#22d3ee';
+      pCtx.beginPath();
+      pCtx.moveTo(162, 34); pCtx.lineTo(94, 146); pCtx.lineTo(144, 146);
+      pCtx.lineTo(118, 246); pCtx.lineTo(192, 128); pCtx.lineTo(142, 128);
+      pCtx.closePath(); pCtx.fill();
+    } else if (name === 'lava') {
+      pCtx.fillStyle = '#ff7a18'; pCtx.fillRect(0, 0, w, h);
+      pCtx.fillStyle = '#5c2c16';
+      pCtx.beginPath(); pCtx.arc(70, 60, 28, 0, Math.PI*2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(210, 80, 32, 0, Math.PI*2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(140, 230, 36, 0, Math.PI*2); pCtx.fill();
+      // Ojos bravos cómicos
+      pCtx.fillStyle = '#fef08a';
+      pCtx.beginPath(); pCtx.ellipse(98, 130, 24, 18, 0.25, 0, Math.PI*2); pCtx.fill();
+      pCtx.beginPath(); pCtx.ellipse(182, 130, 24, 18, -0.25, 0, Math.PI*2); pCtx.fill();
+      pCtx.fillStyle = '#0f172a';
+      pCtx.beginPath(); pCtx.arc(104, 132, 8, 0, Math.PI*2); pCtx.fill();
+      pCtx.beginPath(); pCtx.arc(176, 132, 8, 0, Math.PI*2); pCtx.fill();
+    }
+  }
+
+  function syncSkinFromPaint() {
+    skinCtx.clearRect(0, 0, 128, 128);
+    skinCtx.drawImage(paintCanvas, 0, 0, 128, 128);
+  }
+
+  function loadSavedSkin() {
+    const saved = localStorage.getItem(STORAGE_KEY_SKIN);
+    if (saved) {
+      const img = new Image();
+      img.onload = () => {
+        pCtx.clearRect(0, 0, 280, 280);
+        pCtx.drawImage(img, 0, 0, 280, 280);
+        syncSkinFromPaint();
+      };
+      img.src = saved;
+    } else {
+      applyPreset('chameleon');
+      undoStack = [];
+      syncSkinFromPaint();
+    }
+  }
+  loadSavedSkin();
+
+  // ===== IDENTIDAD UMBRA + LOBBY GLOBAL =====
+  function setOnlineLabel(message) {
+    const el = document.getElementById('onlineBadge');
+    if (el) el.textContent = message;
+  }
+  function decodeSkinImage(dataUrl) {
+    if (!dataUrl) return null;
+    const img = new Image();
+    img.onload = () => remoteSkinImages.set(img.__userId, img);
+    img.src = dataUrl;
+    return img;
+  }
+  async function initUmbraCloud(profile) {
+    umbraIdentity = profile;
+    localUserId = profile?.userId || null;
+    username = String(profile?.userName || 'INVITADO').slice(0, 18);
+    const nameInput = document.getElementById('usernameInput');
+    if (nameInput) nameInput.value = username;
+    if (!profile?.userId || !profile?.accessToken || !window.supabase?.createClient) {
+      setOnlineLabel('🟡 Invitado · lobby online requiere cuenta');
+      return;
+    }
+    try {
+      if (!cloudClient) {
+        cloudClient = window.supabase.createClient(
+          'https://lxmfbvajgzhgmuwdsqrs.supabase.co',
+          'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',
+          { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+        );
+      }
+      const sessionResult = await cloudClient.auth.setSession({
+        access_token: profile.accessToken,
+        refresh_token: profile.refreshToken
+      });
+      if (sessionResult.error) throw sessionResult.error;
+      const saved = await cloudClient.from('flick_race_profiles')
+        .select('skin_data,display_name').eq('user_id', profile.userId).maybeSingle();
+      if (saved.error) throw saved.error;
+      if (saved.data?.skin_data) {
+        const img = new Image();
+        img.onload = () => {
+          pCtx.clearRect(0, 0, 280, 280);
+          pCtx.drawImage(img, 0, 0, 280, 280);
+          syncSkinFromPaint();
+        };
+        img.src = saved.data.skin_data;
+      } else {
+        await saveCloudSkin();
+      }
+      const presence = await cloudClient.from('flick_race_presence').upsert({
+        user_id: profile.userId, display_name: username,
+        x: player.x, y: player.y, updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
+      if (presence.error) throw presence.error;
+      const others = await cloudClient.from('flick_race_presence')
+        .select('user_id,display_name,x,y,updated_at')
+        .neq('user_id', profile.userId)
+        .gte('updated_at', new Date(Date.now() - 45000).toISOString());
+      if (others.error) throw others.error;
+      remotePlayers.clear();
+      (others.data || []).forEach(row => remotePlayers.set(row.user_id, row));
+      const profileRows = await cloudClient.from('flick_race_profiles')
+        .select('user_id,skin_data').in('user_id', (others.data || []).map(row => row.user_id).slice(0, 100));
+      if (!profileRows.error) (profileRows.data || []).forEach(row => {
+        if (row.skin_data) { const img = new Image(); img.__userId = row.user_id; img.onload = () => remoteSkinImages.set(row.user_id, img); img.src = row.skin_data; }
+      });
+      lobbyChannel = cloudClient.channel('flick-race-global-lobby')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_presence' }, payload => {
+          const row = payload.new || payload.old;
+          if (!row || row.user_id === localUserId) return;
+          if (payload.eventType === 'DELETE' || Date.now() - new Date(row.updated_at || 0).getTime() > 45000) {
+            remotePlayers.delete(row.user_id);
+          } else {
+            remotePlayers.set(row.user_id, row);
+          }
+          updateOnlineCount();
+        })
+        .subscribe(status => {
+          if (status === 'SUBSCRIBED') setOnlineLabel('🟢 Lobby global conectado');
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setOnlineLabel('🔴 Error de conexión online');
+        });
+      cloudReady = true;
+      updateOnlineCount();
+      setOnlineLabel('🟢 Lobby global conectado');
+    } catch (err) {
+      console.warn('Flick Race: no se pudo conectar al lobby global:', err);
+      setOnlineLabel('🔴 Lobby online sin configurar');
+    }
+  }
+  async function saveCloudSkin() {
+    if (!cloudClient || !localUserId || cloudSaving) return;
+    cloudSaving = true;
+    try {
+      const result = await cloudClient.from('flick_race_profiles').upsert({
+        user_id: localUserId,
+        display_name: username,
+        skin_data: paintCanvas.toDataURL('image/png'),
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
+      if (result.error) throw result.error;
+      showToast('¡Skin guardada en tu cuenta UMBRA!');
+    } catch (err) {
+      console.warn('No se pudo guardar la skin en la nube:', err);
+      showToast('No se pudo guardar online. Revisa la conexión.');
+    } finally { cloudSaving = false; }
+  }
+  function updateOnlineCount() {
+    const el = document.getElementById('onlineBadge');
+    if (el && cloudReady) el.textContent = `🟢 ${remotePlayers.size + 1} en el lobby`;
+  }
+  function updateGlobalPresence(force = false) {
+    if (!cloudReady || !cloudClient || !localUserId || mode !== 'lobby') return;
+    const now = Date.now();
+    if (!force && now - lastPresenceWrite < 180) return;
+    lastPresenceWrite = now;
+    cloudClient.from('flick_race_presence').upsert({
+      user_id: localUserId, display_name: username,
+      x: Math.round(player.x * 10) / 10, y: Math.round(player.y * 10) / 10,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' }).then(({ error }) => {
+      if (error) console.warn('No se pudo actualizar la posición:', error.message);
+    });
+  }
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'UMBRA_PROFILE') initUmbraCloud(event.data);
+  });
+  window.parent.postMessage({ type: 'FLICK_RACE_READY' }, '*');
+  window.addEventListener('beforeunload', () => {
+    if (cloudClient && localUserId) cloudClient.from('flick_race_presence').delete().eq('user_id', localUserId);
+  });
+
+  function getPaintPos(e) {
+    const r = paintViewport.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const vx = clientX - r.left;
+    const vy = clientY - r.top;
+    return {
+      x: Math.round((vx - pPanX) / pZoom),
+      y: Math.round((vy - pPanY) / pZoom),
+      vx, vy
+    };
+  }
+
+  function hexToRgba(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255];
+  }
+
+  function floodFill(sx, sy, fillHex) {
+    const w = paintCanvas.width, h = paintCanvas.height;
+    if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+    const img = pCtx.getImageData(0, 0, w, h);
+    const data = img.data;
+    const idx = (sy * w + sx) * 4;
+    const tr = data[idx], tg = data[idx+1], tb = data[idx+2], ta = data[idx+3];
+    const [fr, fg, fb, fa] = hexToRgba(fillHex);
+    if (tr === fr && tg === fg && tb === fb && ta === fa) return;
+    const stack = [[sx, sy]];
+    const seen = new Uint8Array(w * h);
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (x < 0 || x >= w || y < 0 || y >= h) continue;
+      const p = y * w + x;
+      if (seen[p]) continue;
+      const i = p * 4;
+      if (Math.abs(data[i] - tr) > 16 || Math.abs(data[i+1] - tg) > 16 ||
+          Math.abs(data[i+2] - tb) > 16 || Math.abs(data[i+3] - ta) > 16) continue;
+      seen[p] = 1;
+      data[i] = fr; data[i+1] = fg; data[i+2] = fb; data[i+3] = fa;
+      stack.push([x+1, y], [x-1, y], [x, y+1], [x, y-1]);
+    }
+    pCtx.putImageData(img, 0, 0);
+  }
+
+  function startPaint(e) {
+    e.preventDefault();
+    const pos = getPaintPos(e);
+    if (paintTool === 'pan' || e.button === 1) {
+      isPanning = true;
+      panStart = { x: pos.vx - pPanX, y: pos.vy - pPanY };
+      return;
+    }
+    pushUndo();
+    if (paintTool === 'fill') {
+      floodFill(pos.x, pos.y, paintColor);
+      return;
+    }
+    isPainting = true;
+    lastPaintPos = pos;
+    drawStroke(pos, pos);
+  }
+  function movePaint(e) {
+    if (!isPainting && !isPanning) return;
+    e.preventDefault();
+    const pos = getPaintPos(e);
+    if (isPanning) {
+      pPanX = pos.vx - panStart.x;
+      pPanY = pos.vy - panStart.y;
+      applyPaintTransform();
+      return;
+    }
+    drawStroke(lastPaintPos, pos);
+    lastPaintPos = pos;
+  }
+  function endPaint() { isPainting = false; isPanning = false; lastPaintPos = null; }
+  function drawStroke(a, b) {
+    pCtx.save();
+    pCtx.lineCap = 'round'; pCtx.lineJoin = 'round'; pCtx.lineWidth = brushSize;
+    if (paintTool === 'eraser') {
+      pCtx.globalCompositeOperation = 'destination-out';
+      pCtx.strokeStyle = 'rgba(0,0,0,1)';
+    } else {
+      pCtx.globalCompositeOperation = 'source-over';
+      pCtx.strokeStyle = paintColor;
+    }
+    pCtx.beginPath(); pCtx.moveTo(a.x, a.y); pCtx.lineTo(b.x, b.y); pCtx.stroke();
+    pCtx.restore();
+  }
+
+  paintViewport.addEventListener('mousedown', startPaint);
+  window.addEventListener('mousemove', movePaint);
+  window.addEventListener('mouseup', endPaint);
+  paintViewport.addEventListener('touchstart', startPaint, { passive: false });
+  window.addEventListener('touchmove', movePaint, { passive: false });
+  window.addEventListener('touchend', endPaint);
+
+  document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      paintTool = btn.dataset.tool;
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyPaintTransform();
+    });
+  });
+  document.querySelectorAll('.tool-btn[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+  document.getElementById('brushSize').addEventListener('input', e => {
+    brushSize = +e.target.value;
+    document.getElementById('brushSizeVal').textContent = brushSize;
+  });
+  document.getElementById('btnUndo').addEventListener('click', () => {
+    if (!undoStack.length) return;
+    const url = undoStack.pop();
+    const img = new Image();
+    img.onload = () => { pCtx.clearRect(0,0,280,280); pCtx.drawImage(img,0,0); };
+    img.src = url;
+  });
+  document.getElementById('btnClear').addEventListener('click', () => {
+    pushUndo();
+    pCtx.clearRect(0, 0, 280, 280);
+  });
+
+  // ===== DEFINICIÓN DE LOBBY Y 9 PISTAS NO CUADRADAS =====
+  // Obstáculos circulares (pilares, bumpers, resortes), sierras giratorias (fijas o móviles), zonas y paredes orgánicas
+  function createLobby() {
+    return {
+      id: 'lobby',
+      name: 'Lobby global',
+      biome: 'grass',
+      bg: '#16351a',
+      accent: '#9fe32e',
+      width: 1200,
+      height: 680,
+      spawn: { x: 180, y: 340 },
+      finish: null,
+      checkpoints: [],
+      walls: [
+        { x: 0, y: 0, w: 1200, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 1200, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 1168, y: 0, w: 32, h: 680, type: 'normal' }
+      ],
+      circles: [
+        { x: 460, y: 200, r: 44, type: 'bumper' },
+        { x: 460, y: 480, r: 44, type: 'bumper' },
+        { x: 840, y: 340, r: 58, type: 'rock' }
+      ],
+      saws: [
+        { x: 650, y: 220, r: 30, ax: 650, ay: 150, bx: 650, by: 520, speed: 0.02 }
+      ],
