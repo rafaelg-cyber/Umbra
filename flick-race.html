@@ -540,6 +540,10 @@
   const remoteSkinImages = new Map();
   let lobbyChannel = null;
   let localUserId = null;
+  // ID distinto por pestaña/dispositivo: permite ver la misma cuenta conectada desde otro equipo.
+  const localPresenceId = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : 'device-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   const FLICK_GAME_ID = 'flick-race';
 
   const paintViewport = document.getElementById('paintViewport');
@@ -730,8 +734,10 @@
     return img;
   }
   async function loadRemoteLobbySkins() {
-    if (!cloudClient || remoteSkinImages.size === 0 && remotePlayers.size === 0) return;
-    const missing = [...remotePlayers.keys()].filter(uid => !remoteSkinImages.has(uid)).slice(0, 100);
+    if (!cloudClient || remotePlayers.size === 0) return;
+    // La presencia se identifica por dispositivo; las skins siguen perteneciendo a la cuenta.
+    const missing = [...new Set([...remotePlayers.values()].map(player => player.user_id).filter(Boolean))]
+      .filter(uid => !remoteSkinImages.has(uid)).slice(0, 100);
     if (!missing.length) return;
     try {
       const result = await cloudClient.from('flick_race_profiles')
@@ -754,19 +760,22 @@
     const next = new Map();
     Object.entries(state || {}).forEach(([key, entries]) => {
       (entries || []).forEach(entry => {
-        const uid = entry.user_id || key;
-        if (!uid || uid === localUserId) return;
-        next.set(uid, {
-          user_id: uid,
+        // No filtrar por user_id: una misma cuenta puede estar abierta en dos dispositivos.
+        const presenceId = entry.presence_id || key;
+        if (!presenceId || presenceId === localPresenceId) return;
+        const accountId = entry.user_id || null;
+        next.set(presenceId, {
+          presence_id: presenceId,
+          user_id: accountId,
           display_name: entry.display_name || 'Jugador',
           x: Number(entry.x),
           y: Number(entry.y),
           updated_at: new Date().toISOString()
         });
-        if (entry.skin_data && !remoteSkinImages.has(uid)) {
+        if (entry.skin_data && accountId && !remoteSkinImages.has(accountId)) {
           const img = new Image();
-          img.__userId = uid;
-          img.onload = () => remoteSkinImages.set(uid, img);
+          img.__userId = accountId;
+          img.onload = () => remoteSkinImages.set(accountId, img);
           img.src = entry.skin_data;
         }
       });
@@ -781,13 +790,18 @@
     username = String(profile?.userName || 'INVITADO').slice(0, 18);
     const nameInput = document.getElementById('usernameInput');
     if (nameInput) nameInput.value = username;
-    if (!profile?.userId || !profile?.accessToken || !window.supabase?.createClient) {
+    let supabaseLib = null;
+    try {
+      if (window.supabase?.createClient) supabaseLib = window.supabase;
+      else if (window.parent !== window && window.parent.supabase?.createClient) supabaseLib = window.parent.supabase;
+    } catch (_) {}
+    if (!profile?.userId || !profile?.accessToken || !supabaseLib) {
       setOnlineLabel('🟡 Invitado · inicia sesión en Umbra Hub');
       return;
     }
     try {
       if (!cloudClient) {
-        cloudClient = window.supabase.createClient(
+        cloudClient = supabaseLib.createClient(
           'https://lxmfbvajgzhgmuwdsqrs.supabase.co',
           'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',
           { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } }
@@ -807,7 +821,7 @@
       }
       remotePlayers.clear();
       lobbyChannel = cloudClient.channel('flick-race-global-lobby', {
-        config: { presence: { key: String(profile.userId) } }
+        config: { presence: { key: localPresenceId } }
       })
         .on('presence', { event: 'sync' }, syncRealtimePlayers)
         .on('presence', { event: 'join' }, syncRealtimePlayers)
@@ -886,6 +900,7 @@
     lastPresenceWrite = now;
     try {
       const result = await lobbyChannel.track({
+        presence_id: localPresenceId,
         user_id: localUserId,
         display_name: username,
         x: Math.round(player.x * 10) / 10,
@@ -2048,7 +2063,7 @@
         }
         const rx = Number(other.x), ry = Number(other.y);
         if (!Number.isFinite(rx) || !Number.isFinite(ry)) continue;
-        const remoteImg = remoteSkinImages.get(uid);
+        const remoteImg = remoteSkinImages.get(other.user_id) || remoteSkinImages.get(uid);
         ctx.save();
         ctx.globalAlpha = 0.92;
         ctx.beginPath(); ctx.arc(rx, ry, 22, 0, Math.PI * 2); ctx.fillStyle = '#1e293b'; ctx.fill();
