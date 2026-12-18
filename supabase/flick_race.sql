@@ -28,9 +28,12 @@ drop policy if exists "Flick Race players move themselves" on public.flick_race_
 create policy "Flick Race players move themselves" on public.flick_race_presence for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "Flick Race players leave themselves" on public.flick_race_presence;
 create policy "Flick Race players leave themselves" on public.flick_race_presence for delete to authenticated using (auth.uid() = user_id);
-do $$
+do $
 begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='flick_race_presence') then
     alter publication supabase_realtime add table public.flick_race_presence;
   end if;
-end $$;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='flick_race_profiles') then
+    alter publication supabase_realtime add table public.flick_race_profiles;
+  end if;
+end $;
