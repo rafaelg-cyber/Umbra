@@ -729,6 +729,25 @@
     img.src = dataUrl;
     return img;
   }
+  async function loadRemoteLobbySkins() {
+    if (!cloudClient || remoteSkinImages.size === 0 && remotePlayers.size === 0) return;
+    const missing = [...remotePlayers.keys()].filter(uid => !remoteSkinImages.has(uid)).slice(0, 100);
+    if (!missing.length) return;
+    try {
+      const result = await cloudClient.from('flick_race_profiles')
+        .select('user_id,skin_data').in('user_id', missing);
+      if (result.error) throw result.error;
+      (result.data || []).forEach(row => {
+        if (!row.skin_data || remoteSkinImages.has(row.user_id)) return;
+        const img = new Image();
+        img.__userId = row.user_id;
+        img.onload = () => remoteSkinImages.set(row.user_id, img);
+        img.src = row.skin_data;
+      });
+    } catch (error) {
+      console.warn('No se pudieron cargar las skins de otros jugadores:', error);
+    }
+  }
   function syncRealtimePlayers() {
     if (!lobbyChannel) return;
     const state = lobbyChannel.presenceState();
@@ -754,6 +773,7 @@
     });
     remotePlayers = next;
     updateOnlineCount();
+    loadRemoteLobbySkins();
   }
   async function initUmbraCloud(profile) {
     umbraIdentity = profile;
@@ -792,6 +812,14 @@
         .on('presence', { event: 'sync' }, syncRealtimePlayers)
         .on('presence', { event: 'join' }, syncRealtimePlayers)
         .on('presence', { event: 'leave' }, syncRealtimePlayers)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_profiles' }, payload => {
+          const row = payload.new;
+          if (!row?.user_id || !row.skin_data || row.user_id === localUserId) return;
+          const img = new Image();
+          img.__userId = row.user_id;
+          img.onload = () => remoteSkinImages.set(row.user_id, img);
+          img.src = row.skin_data;
+        })
         .subscribe(async status => {
           if (status === 'SUBSCRIBED') {
             cloudReady = true;
