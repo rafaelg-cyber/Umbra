@@ -729,6 +729,32 @@
     img.src = dataUrl;
     return img;
   }
+  function syncRealtimePlayers() {
+    if (!lobbyChannel) return;
+    const state = lobbyChannel.presenceState();
+    const next = new Map();
+    Object.entries(state || {}).forEach(([key, entries]) => {
+      (entries || []).forEach(entry => {
+        const uid = entry.user_id || key;
+        if (!uid || uid === localUserId) return;
+        next.set(uid, {
+          user_id: uid,
+          display_name: entry.display_name || 'Jugador',
+          x: Number(entry.x),
+          y: Number(entry.y),
+          updated_at: new Date().toISOString()
+        });
+        if (entry.skin_data && !remoteSkinImages.has(uid)) {
+          const img = new Image();
+          img.__userId = uid;
+          img.onload = () => remoteSkinImages.set(uid, img);
+          img.src = entry.skin_data;
+        }
+      });
+    });
+    remotePlayers = next;
+    updateOnlineCount();
+  }
   async function initUmbraCloud(profile) {
     umbraIdentity = profile;
     localUserId = profile?.userId || null;
@@ -736,7 +762,7 @@
     const nameInput = document.getElementById('usernameInput');
     if (nameInput) nameInput.value = username;
     if (!profile?.userId || !profile?.accessToken || !window.supabase?.createClient) {
-      setOnlineLabel('🟡 Invitado · lobby online requiere cuenta');
+      setOnlineLabel('🟡 Invitado · inicia sesión en Umbra Hub');
       return;
     }
     try {
@@ -744,7 +770,7 @@
         cloudClient = window.supabase.createClient(
           'https://lxmfbvajgzhgmuwdsqrs.supabase.co',
           'sb_publishable_KNuu3E_HMYSc2Yjz4yADpg_90en-kAB',
-          { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+          { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } }
         );
       }
       const sessionResult = await cloudClient.auth.setSession({
@@ -752,66 +778,56 @@
         refresh_token: profile.refreshToken
       });
       if (sessionResult.error) throw sessionResult.error;
-      const saved = await cloudClient.from('flick_race_profiles')
-        .select('skin_data,display_name').eq('user_id', profile.userId).maybeSingle();
-      if (saved.error) throw saved.error;
-      if (saved.data?.skin_data) {
-        const img = new Image();
-        img.onload = () => {
-          pCtx.clearRect(0, 0, 280, 280);
-          pCtx.drawImage(img, 0, 0, 280, 280);
-          syncSkinFromPaint();
-        };
-        img.src = saved.data.skin_data;
-      } else {
-        await saveCloudSkin();
+
+      // La presencia de Supabase Realtime crea UN solo lobby global.
+      // No depende de tablas, IDs de sala ni consultas periódicas a la base de datos.
+      if (lobbyChannel) {
+        try { await cloudClient.removeChannel(lobbyChannel); } catch (_) {}
+        lobbyChannel = null;
       }
-      const presence = await cloudClient.from('flick_race_presence').upsert({
-        user_id: profile.userId, display_name: username,
-        x: player.x, y: player.y, updated_at: new Date().toISOString()
-      }, { onConflict: 'user_id' });
-      if (presence.error) throw presence.error;
-      const others = await cloudClient.from('flick_race_presence')
-        .select('user_id,display_name,x,y,updated_at')
-        .neq('user_id', profile.userId)
-        .gte('updated_at', new Date(Date.now() - 45000).toISOString());
-      if (others.error) throw others.error;
       remotePlayers.clear();
-      (others.data || []).forEach(row => remotePlayers.set(row.user_id, row));
-      const profileRows = await cloudClient.from('flick_race_profiles')
-        .select('user_id,skin_data').in('user_id', (others.data || []).map(row => row.user_id).slice(0, 100));
-      if (!profileRows.error) (profileRows.data || []).forEach(row => {
-        if (row.skin_data) { const img = new Image(); img.__userId = row.user_id; img.onload = () => remoteSkinImages.set(row.user_id, img); img.src = row.skin_data; }
-      });
-      lobbyChannel = cloudClient.channel('flick-race-global-lobby')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_profiles' }, payload => {
-          const profileRow = payload.new;
-          if (profileRow?.user_id && profileRow.skin_data) {
-            const img = new Image(); img.__userId = profileRow.user_id;
-            img.onload = () => remoteSkinImages.set(profileRow.user_id, img);
-            img.src = profileRow.skin_data;
+      lobbyChannel = cloudClient.channel('flick-race-global-lobby', {
+        config: { presence: { key: String(profile.userId) } }
+      })
+        .on('presence', { event: 'sync' }, syncRealtimePlayers)
+        .on('presence', { event: 'join' }, syncRealtimePlayers)
+        .on('presence', { event: 'leave' }, syncRealtimePlayers)
+        .subscribe(async status => {
+          if (status === 'SUBSCRIBED') {
+            cloudReady = true;
+            setOnlineLabel('🟢 Lobby global conectado');
+            await updateGlobalPresence(true);
+            syncRealtimePlayers();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            cloudReady = false;
+            setOnlineLabel('🔴 No se pudo conectar al lobby global');
           }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'flick_race_presence' }, payload => {
-          const row = payload.new || payload.old;
-          if (!row || row.user_id === localUserId) return;
-          if (payload.eventType === 'DELETE' || Date.now() - new Date(row.updated_at || 0).getTime() > 45000) {
-            remotePlayers.delete(row.user_id);
-          } else {
-            remotePlayers.set(row.user_id, row);
-          }
-          updateOnlineCount();
-        })
-        .subscribe(status => {
-          if (status === 'SUBSCRIBED') setOnlineLabel('🟢 Lobby global conectado');
-          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setOnlineLabel('🔴 Error de conexión online');
         });
-      cloudReady = true;
+
+      // El perfil/skin se carga aparte: si la tabla de skins falta, el lobby sigue funcionando.
+      try {
+        const saved = await cloudClient.from('flick_race_profiles')
+          .select('skin_data,display_name').eq('user_id', profile.userId).maybeSingle();
+        if (saved.error) throw saved.error;
+        if (saved.data?.skin_data) {
+          const img = new Image();
+          img.onload = () => {
+            pCtx.clearRect(0, 0, 280, 280);
+            pCtx.drawImage(img, 0, 0, 280, 280);
+            syncSkinFromPaint();
+          };
+          img.src = saved.data.skin_data;
+        } else {
+          await saveCloudSkin();
+        }
+      } catch (skinError) {
+        console.warn('Flick Race: no se pudo cargar la skin en la nube:', skinError);
+      }
       updateOnlineCount();
-      setOnlineLabel('🟢 Lobby global conectado');
     } catch (err) {
       console.warn('Flick Race: no se pudo conectar al lobby global:', err);
-      setOnlineLabel('🔴 Lobby online sin configurar');
+      cloudReady = false;
+      setOnlineLabel('🔴 Error de conexión online');
     }
   }
   async function saveCloudSkin() {
@@ -835,25 +851,30 @@
     const el = document.getElementById('onlineBadge');
     if (el && cloudReady) el.textContent = `🟢 ${remotePlayers.size + 1} en el lobby`;
   }
-  function updateGlobalPresence(force = false) {
-    if (!cloudReady || !cloudClient || !localUserId || mode !== 'lobby') return;
+  async function updateGlobalPresence(force = false) {
+    if (!cloudReady || !lobbyChannel || !localUserId || mode !== 'lobby') return;
     const now = Date.now();
-    if (!force && now - lastPresenceWrite < 350) return;
+    if (!force && now - lastPresenceWrite < 650) return;
     lastPresenceWrite = now;
-    cloudClient.from('flick_race_presence').upsert({
-      user_id: localUserId, display_name: username,
-      x: Math.round(player.x * 10) / 10, y: Math.round(player.y * 10) / 10,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' }).then(({ error }) => {
-      if (error) console.warn('No se pudo actualizar la posición:', error.message);
-    });
+    try {
+      const result = await lobbyChannel.track({
+        user_id: localUserId,
+        display_name: username,
+        x: Math.round(player.x * 10) / 10,
+        y: Math.round(player.y * 10) / 10,
+        updated_at: new Date().toISOString()
+      });
+      if (result !== 'ok' && result !== 'timed out') console.warn('Presencia Flick Race:', result);
+    } catch (error) {
+      console.warn('No se pudo actualizar la presencia:', error);
+    }
   }
   window.addEventListener('message', event => {
     if (event.data?.type === 'UMBRA_PROFILE') initUmbraCloud(event.data);
   });
   window.parent.postMessage({ type: 'FLICK_RACE_READY' }, '*');
   window.addEventListener('beforeunload', () => {
-    if (cloudClient && localUserId) cloudClient.from('flick_race_presence').delete().eq('user_id', localUserId);
+    if (lobbyChannel) { try { lobbyChannel.untrack(); } catch (_) {} }
   });
 
   function getPaintPos(e) {
