@@ -998,4 +998,1228 @@
       ],
       saws: [
         { x: 650, y: 220, r: 30, ax: 650, ay: 150, bx: 650, by: 520, speed: 0.02 }
+      ],      zones: [
+        { x: 520, y: 90, w: 220, h: 150, type: 'ice' },
+        { x: 520, y: 440, w: 220, h: 150, type: 'belt', dx: 1, dy: 0 },
+        { x: 920, y: 120, w: 180, h: 130, type: 'sand' }
       ],
+      portals: [
+        { x: 260, y: 130, r: 26, color: '#a855f7', pair: 1 },
+        { x: 1020, y: 550, r: 26, color: '#a855f7', pair: 0 }
+      ],
+      powerups: [
+        { x: 650, y: 340, type: 'turbo', taken: false },
+        { x: 990, y: 340, type: 'shield', taken: false }
+      ]
+    };
+  }
+
+  const TRACKS = [
+    {
+      id: 'meadow',
+      name: 'Pradera de las Sierras',
+      emoji: '🌿',
+      diff: 'Fácil',
+      biome: 'grass',
+      desc: 'Colinas redondas, resortes elásticos y primeras sierras saltarinas.',
+      bg: '#1c3d1e',
+      accent: '#9fe32e',
+      width: 2700, height: 680,
+      spawn: { x: 110, y: 340 },
+      finish: { x: 2510, y: 220, w: 96, h: 240 },
+      checkpoints: [{ x: 920, y: 220, r: 32 }, { x: 1780, y: 460, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2700, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 2700, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 2668, y: 0, w: 32, h: 680, type: 'normal' }
+      ],
+      circles: [
+        { x: 430, y: 180, r: 95, type: 'rock' },
+        { x: 660, y: 500, r: 80, type: 'rock' },
+        { x: 560, y: 320, r: 34, type: 'bumper' },
+        { x: 1140, y: 340, r: 90, type: 'rock' },
+        { x: 1440, y: 190, r: 42, type: 'bumper' },
+        { x: 1440, y: 490, r: 42, type: 'bumper' },
+        { x: 2060, y: 200, r: 85, type: 'rock' },
+        { x: 2260, y: 480, r: 40, type: 'bumper' }
+      ],
+      saws: [
+        { x: 840, y: 380, r: 34, ax: 840, ay: 380, bx: 840, by: 560, speed: 0.032 },
+        { x: 1620, y: 340, r: 38, ax: 1620, ay: 120, bx: 1620, by: 560, speed: 0.028 },
+        { x: 2200, y: 260, r: 34, ax: 2150, ay: 140, bx: 2350, by: 360, speed: 0.03 }
+      ],
+      zones: [
+        { x: 1260, y: 480, w: 280, h: 120, type: 'belt', dx: 1, dy: 0 },
+        { x: 1860, y: 360, w: 180, h: 220, type: 'sand' }
+      ],
+      portals: [],
+      powerups: [
+        { x: 430, y: 500, type: 'turbo', taken: false },
+        { x: 1140, y: 120, type: 'shield', taken: false },
+        { x: 1950, y: 160, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'glacier',
+      name: 'Cañón de Hielo',
+      emoji: '❄️',
+      diff: 'Media',
+      biome: 'ice',
+      desc: 'Pista resbalosa con islas heladas y sierras en zigzag.',
+      bg: '#0c2336',
+      accent: '#7dd3fc',
+      width: 2900, height: 700,
+      spawn: { x: 110, y: 350 },
+      finish: { x: 2710, y: 230, w: 96, h: 240 },
+      checkpoints: [{ x: 960, y: 520, r: 32 }, { x: 1940, y: 190, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2900, h: 32, type: 'normal' },
+        { x: 0, y: 668, w: 2900, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 700, type: 'normal' },
+        { x: 2868, y: 0, w: 32, h: 700, type: 'normal' }
+      ],
+      circles: [
+        { x: 420, y: 350, r: 78, type: 'rock' },
+        { x: 720, y: 150, r: 90, type: 'rock' },
+        { x: 1240, y: 350, r: 105, type: 'rock' },
+        { x: 1560, y: 190, r: 38, type: 'bumper' },
+        { x: 1560, y: 510, r: 38, type: 'bumper' },
+        { x: 2220, y: 440, r: 92, type: 'rock' },
+        { x: 2480, y: 210, r: 44, type: 'bumper' }
+      ],
+      saws: [
+        { x: 560, y: 220, r: 32, ax: 560, ay: 120, bx: 560, by: 580, speed: 0.03 },
+        { x: 1060, y: 220, r: 36, ax: 1060, ay: 110, bx: 1060, by: 360, speed: 0.036 },
+        { x: 1740, y: 350, r: 42, ax: 1740, ay: 130, bx: 1740, by: 570, speed: 0.032 },
+        { x: 2420, y: 480, r: 34, ax: 2360, ay: 320, bx: 2560, by: 580, speed: 0.035 }
+      ],
+      zones: [
+        { x: 240, y: 80, w: 680, h: 520, type: 'ice' },
+        { x: 1380, y: 100, w: 500, h: 500, type: 'ice' },
+        { x: 2040, y: 120, w: 340, h: 200, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [],
+      powerups: [
+        { x: 640, y: 540, type: 'shield', taken: false },
+        { x: 1240, y: 130, type: 'ghost', taken: false },
+        { x: 2120, y: 540, type: 'turbo', taken: false }
+      ]
+    },
+    {
+      id: 'dunes',
+      name: 'Dunas Locas',
+      emoji: '🏜️',
+      diff: 'Media',
+      biome: 'sand',
+      desc: 'Arenas movedizas, portales escondidos y sierras del desierto.',
+      bg: '#2c1709',
+      accent: '#fb923c',
+      width: 2850, height: 680,
+      spawn: { x: 110, y: 340 },
+      finish: { x: 2660, y: 220, w: 96, h: 240 },
+      checkpoints: [{ x: 1040, y: 180, r: 32 }, { x: 1880, y: 500, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2850, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 2850, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 2818, y: 0, w: 32, h: 680, type: 'normal' }
+      ],
+      circles: [
+        { x: 480, y: 220, r: 82, type: 'rock' },
+        { x: 480, y: 520, r: 64, type: 'rock' },
+        { x: 860, y: 420, r: 44, type: 'bumper' },
+        { x: 1320, y: 220, r: 78, type: 'rock' },
+        { x: 1560, y: 480, r: 76, type: 'rock' },
+        { x: 2140, y: 340, r: 96, type: 'rock' }
+      ],
+      saws: [
+        { x: 700, y: 280, r: 36, ax: 700, ay: 110, bx: 700, by: 560, speed: 0.03 },
+        { x: 1450, y: 340, r: 36, ax: 1300, ay: 340, bx: 1680, by: 340, speed: 0.034 },
+        { x: 2380, y: 220, r: 36, ax: 2380, ay: 110, bx: 2380, by: 560, speed: 0.035 }
+      ],
+      zones: [
+        { x: 180, y: 410, w: 220, h: 190, type: 'sand' },
+        { x: 1000, y: 320, w: 240, h: 280, type: 'sand' },
+        { x: 1800, y: 120, w: 240, h: 240, type: 'sand' }
+      ],
+      portals: [
+        { x: 320, y: 140, r: 28, color: '#a855f7', pair: 1 },
+        { x: 640, y: 540, r: 28, color: '#a855f7', pair: 0 },
+        { x: 1660, y: 140, r: 28, color: '#06b6d4', pair: 3 },
+        { x: 2480, y: 540, r: 28, color: '#06b6d4', pair: 2 }
+      ],
+      powerups: [
+        { x: 860, y: 140, type: 'turbo', taken: false },
+        { x: 1320, y: 540, type: 'shield', taken: false },
+        { x: 2140, y: 120, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'volcano',
+      name: 'Volcán de Magma',
+      emoji: '🌋',
+      diff: 'Difícil',
+      biome: 'magma',
+      desc: 'Rocas ardientes, lluvia de sierras y saltos de infarto.',
+      bg: '#230b04',
+      accent: '#ff7a18',
+      width: 3000, height: 700,
+      spawn: { x: 110, y: 350 },
+      finish: { x: 2810, y: 230, w: 96, h: 240 },
+      checkpoints: [{ x: 1020, y: 350, r: 32 }, { x: 2040, y: 350, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 3000, h: 32, type: 'normal' },
+        { x: 0, y: 668, w: 3000, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 700, type: 'normal' },
+        { x: 2968, y: 0, w: 32, h: 700, type: 'normal' }
+      ],
+      circles: [
+        { x: 400, y: 180, r: 74, type: 'rock' },
+        { x: 400, y: 520, r: 74, type: 'rock' },
+        { x: 760, y: 350, r: 44, type: 'bumper' },
+        { x: 1260, y: 160, r: 80, type: 'rock' },
+        { x: 1520, y: 520, r: 82, type: 'rock' },
+        { x: 1780, y: 350, r: 40, type: 'bumper' },
+        { x: 2320, y: 170, r: 84, type: 'rock' },
+        { x: 2320, y: 530, r: 84, type: 'rock' }
+      ],
+      saws: [
+        { x: 580, y: 350, r: 42, ax: 580, ay: 120, bx: 580, by: 580, speed: 0.04 },
+        { x: 880, y: 200, r: 36, ax: 880, ay: 120, bx: 880, by: 580, speed: 0.036 },
+        { x: 1380, y: 350, r: 44, ax: 1180, ay: 350, bx: 1660, by: 350, speed: 0.038 },
+        { x: 1920, y: 200, r: 38, ax: 1920, ay: 120, bx: 1920, by: 580, speed: 0.042 },
+        { x: 2540, y: 350, r: 42, ax: 2540, ay: 120, bx: 2540, by: 580, speed: 0.04 }
+      ],
+      zones: [
+        { x: 1100, y: 460, w: 300, h: 120, type: 'belt', dx: 1, dy: 0 },
+        { x: 2120, y: 260, w: 180, h: 180, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [],
+      powerups: [
+        { x: 270, y: 120, type: 'shield', taken: false },
+        { x: 1260, y: 350, type: 'turbo', taken: false },
+        { x: 1800, y: 140, type: 'shield', taken: false },
+        { x: 2480, y: 540, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'reef',
+      name: 'Arrecife Burbuja',
+      emoji: '🌊',
+      diff: 'Fácil',
+      biome: 'water',
+      desc: 'Corrientes rápidas, corales redondos y diversión bajo el mar.',
+      bg: '#0b2d3b',
+      accent: '#3ab8db',
+      width: 2700, height: 680,
+      spawn: { x: 110, y: 340 },
+      finish: { x: 2510, y: 220, w: 96, h: 240 },
+      checkpoints: [{ x: 960, y: 340, r: 32 }, { x: 1860, y: 340, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2700, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 2700, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 2668, y: 0, w: 32, h: 680, type: 'normal' }
+      ],
+      circles: [
+        { x: 520, y: 340, r: 70, type: 'bumper' },
+        { x: 820, y: 150, r: 64, type: 'rock' },
+        { x: 820, y: 530, r: 64, type: 'rock' },
+        { x: 1280, y: 220, r: 72, type: 'rock' },
+        { x: 1520, y: 460, r: 72, type: 'rock' },
+        { x: 2080, y: 340, r: 66, type: 'bumper' }
+      ],
+      saws: [
+        { x: 1120, y: 340, r: 34, ax: 1120, ay: 140, bx: 1120, by: 540, speed: 0.028 },
+        { x: 1700, y: 340, r: 34, ax: 1700, ay: 140, bx: 1700, by: 540, speed: 0.03 },
+        { x: 2320, y: 260, r: 34, ax: 2320, ay: 120, bx: 2320, by: 560, speed: 0.032 }
+      ],
+      zones: [
+        { x: 240, y: 100, w: 460, h: 140, type: 'belt', dx: 1, dy: 0 },
+        { x: 240, y: 440, w: 460, h: 140, type: 'belt', dx: 1, dy: 0 },
+        { x: 1320, y: 110, w: 320, h: 120, type: 'belt', dx: 1, dy: 0 },
+        { x: 1960, y: 470, w: 340, h: 120, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [],
+      powerups: [
+        { x: 520, y: 120, type: 'turbo', taken: false },
+        { x: 1420, y: 340, type: 'double', taken: false },
+        { x: 2080, y: 130, type: 'shield', taken: false }
+      ]
+    },
+    {
+      id: 'castle',
+      name: 'Castillo de Ladrillos',
+      emoji: '🏰',
+      diff: 'Media',
+      biome: 'stone',
+      desc: 'Murallas circulares, pasillos locos y sierras guardianas.',
+      bg: '#111827',
+      accent: '#cbd5e1',
+      width: 2900, height: 700,
+      spawn: { x: 110, y: 540 },
+      finish: { x: 2710, y: 160, w: 96, h: 240 },
+      checkpoints: [{ x: 1060, y: 200, r: 32 }, { x: 1960, y: 520, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2900, h: 32, type: 'normal' },
+        { x: 0, y: 668, w: 2900, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 700, type: 'normal' },
+        { x: 2868, y: 0, w: 32, h: 700, type: 'normal' },
+        { x: 420, y: 260, w: 46, h: 408, type: 'normal' },
+        { x: 1380, y: 32, w: 46, h: 380, type: 'normal' },
+        { x: 2220, y: 280, w: 46, h: 388, type: 'normal' }
+      ],
+      circles: [
+        { x: 740, y: 420, r: 58, type: 'bumper' },
+        { x: 1120, y: 520, r: 64, type: 'rock' },
+        { x: 1740, y: 220, r: 72, type: 'rock' },
+        { x: 2520, y: 420, r: 52, type: 'bumper' }
+      ],
+      saws: [
+        { x: 600, y: 220, r: 36, ax: 600, ay: 110, bx: 600, by: 540, speed: 0.032 },
+        { x: 1240, y: 280, r: 38, ax: 1240, ay: 120, bx: 1240, by: 460, speed: 0.035 },
+        { x: 1920, y: 320, r: 40, ax: 1920, ay: 120, bx: 1920, by: 460, speed: 0.034 },
+        { x: 2400, y: 220, r: 38, ax: 2400, ay: 120, bx: 2400, by: 560, speed: 0.036 }
+      ],
+      zones: [
+        { x: 160, y: 120, w: 200, h: 300, type: 'belt', dx: 0, dy: -1 },
+        { x: 1480, y: 460, w: 320, h: 140, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [],
+      powerups: [
+        { x: 280, y: 140, type: 'ghost', taken: false },
+        { x: 1120, y: 340, type: 'shield', taken: false },
+        { x: 1740, y: 420, type: 'turbo', taken: false },
+        { x: 2360, y: 540, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'pinball',
+      name: 'Pinball Cósmico',
+      emoji: '🎪',
+      diff: 'Media',
+      biome: 'stone',
+      desc: '¡Puro caos cómico! Casi todo rebota como pinball entre sierras.',
+      bg: '#1b1236',
+      accent: '#f472b6',
+      width: 2600, height: 700,
+      spawn: { x: 110, y: 350 },
+      finish: { x: 2410, y: 230, w: 96, h: 240 },
+      checkpoints: [{ x: 1000, y: 350, r: 32 }, { x: 1780, y: 350, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2600, h: 32, type: 'normal' },
+        { x: 0, y: 668, w: 2600, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 700, type: 'normal' },
+        { x: 2568, y: 0, w: 32, h: 700, type: 'normal' }
+      ],
+      circles: [
+        { x: 400, y: 190, r: 44, type: 'bumper' },
+        { x: 400, y: 510, r: 44, type: 'bumper' },
+        { x: 640, y: 350, r: 52, type: 'bumper' },
+        { x: 820, y: 160, r: 38, type: 'bumper' },
+        { x: 820, y: 540, r: 38, type: 'bumper' },
+        { x: 1260, y: 200, r: 46, type: 'bumper' },
+        { x: 1260, y: 500, r: 46, type: 'bumper' },
+        { x: 1520, y: 350, r: 56, type: 'bumper' },
+        { x: 2040, y: 200, r: 46, type: 'bumper' },
+        { x: 2040, y: 500, r: 46, type: 'bumper' }
+      ],
+      saws: [
+        { x: 520, y: 350, r: 30, ax: 520, ay: 120, bx: 520, by: 580, speed: 0.036 },
+        { x: 1380, y: 350, r: 32, ax: 1380, ay: 120, bx: 1380, by: 580, speed: 0.038 },
+        { x: 2180, y: 350, r: 36, ax: 2180, ay: 120, bx: 2180, by: 580, speed: 0.04 }
+      ],
+      zones: [
+        { x: 1080, y: 120, w: 620, h: 460, type: 'ice' }
+      ],
+      portals: [],
+      powerups: [
+        { x: 400, y: 350, type: 'turbo', taken: false },
+        { x: 1260, y: 350, type: 'shield', taken: false },
+        { x: 2040, y: 350, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'sawmill',
+      name: 'Aserradero Infernal',
+      emoji: '⚙️',
+      diff: 'Extrema',
+      biome: 'magma',
+      desc: 'Para valientes: corredor de sierras gigantes y rocas volcánicas.',
+      bg: '#1c0905',
+      accent: '#ef4444',
+      width: 3100, height: 680,
+      spawn: { x: 110, y: 340 },
+      finish: { x: 2910, y: 220, w: 96, h: 240 },
+      checkpoints: [{ x: 1060, y: 340, r: 32 }, { x: 2060, y: 340, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 3100, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 3100, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 3068, y: 0, w: 32, h: 680, type: 'normal' }
+      ],
+      circles: [
+        { x: 540, y: 340, r: 62, type: 'rock' },
+        { x: 1560, y: 340, r: 68, type: 'rock' },
+        { x: 2560, y: 340, r: 64, type: 'rock' }
+      ],
+      saws: [
+        { x: 340, y: 200, r: 38, ax: 340, ay: 110, bx: 340, by: 560, speed: 0.044 },
+        { x: 740, y: 460, r: 40, ax: 740, ay: 110, bx: 740, by: 560, speed: 0.046 },
+        { x: 920, y: 200, r: 36, ax: 920, ay: 110, bx: 920, by: 560, speed: 0.04 },
+        { x: 1320, y: 180, r: 42, ax: 1320, ay: 110, bx: 1320, by: 560, speed: 0.046 },
+        { x: 1800, y: 480, r: 42, ax: 1800, ay: 110, bx: 1800, by: 560, speed: 0.048 },
+        { x: 2320, y: 200, r: 44, ax: 2320, ay: 110, bx: 2320, by: 560, speed: 0.046 },
+        { x: 2740, y: 460, r: 40, ax: 2740, ay: 110, bx: 2740, by: 560, speed: 0.048 }
+      ],
+      zones: [
+        { x: 1140, y: 120, w: 800, h: 110, type: 'belt', dx: 1, dy: 0 },
+        { x: 1140, y: 450, w: 800, h: 110, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [],
+      powerups: [
+        { x: 540, y: 120, type: 'shield', taken: false },
+        { x: 1060, y: 140, type: 'shield', taken: false },
+        { x: 1560, y: 540, type: 'turbo', taken: false },
+        { x: 2060, y: 140, type: 'shield', taken: false },
+        { x: 2560, y: 120, type: 'double', taken: false }
+      ]
+    },
+    {
+      id: 'oasis',
+      name: 'Oasis de Portales',
+      emoji: '🌀',
+      diff: 'Media',
+      biome: 'water',
+      desc: 'Salta de portal en portal entre arena, hielo y agua.',
+      bg: '#0c2c38',
+      accent: '#a855f7',
+      width: 2800, height: 680,
+      spawn: { x: 110, y: 340 },
+      finish: { x: 2610, y: 220, w: 96, h: 240 },
+      checkpoints: [{ x: 1160, y: 340, r: 32 }, { x: 1960, y: 340, r: 32 }],
+      walls: [
+        { x: 0, y: 0, w: 2800, h: 32, type: 'normal' },
+        { x: 0, y: 648, w: 2800, h: 32, type: 'normal' },
+        { x: 0, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 2768, y: 0, w: 32, h: 680, type: 'normal' },
+        { x: 640, y: 32, w: 46, h: 616, type: 'normal' },
+        { x: 1520, y: 32, w: 46, h: 616, type: 'normal' }
+      ],
+      circles: [
+        { x: 380, y: 340, r: 62, type: 'bumper' },
+        { x: 960, y: 180, r: 68, type: 'rock' },
+        { x: 1320, y: 500, r: 66, type: 'rock' },
+        { x: 2220, y: 340, r: 74, type: 'rock' }
+      ],
+      saws: [
+        { x: 1100, y: 340, r: 34, ax: 1100, ay: 120, bx: 1100, by: 560, speed: 0.032 },
+        { x: 1820, y: 200, r: 36, ax: 1820, ay: 120, bx: 1820, by: 560, speed: 0.036 },
+        { x: 2420, y: 460, r: 36, ax: 2420, ay: 120, bx: 2420, by: 560, speed: 0.034 }
+      ],
+      zones: [
+        { x: 160, y: 100, w: 360, h: 160, type: 'sand' },
+        { x: 740, y: 400, w: 440, h: 180, type: 'ice' },
+        { x: 1660, y: 120, w: 360, h: 420, type: 'belt', dx: 1, dy: 0 }
+      ],
+      portals: [
+        { x: 520, y: 150, r: 30, color: '#a855f7', pair: 1 },
+        { x: 780, y: 520, r: 30, color: '#a855f7', pair: 0 },
+        { x: 1410, y: 160, r: 30, color: '#22c55e', pair: 3 },
+        { x: 1690, y: 520, r: 30, color: '#22c55e', pair: 2 }
+      ],
+      powerups: [
+        { x: 380, y: 140, type: 'turbo', taken: false },
+        { x: 1320, y: 260, type: 'shield', taken: false },
+        { x: 2220, y: 130, type: 'double', taken: false }
+      ]
+    }
+  ];
+
+  function cloneMap(m) { return JSON.parse(JSON.stringify(m)); }
+
+  // ===== ESTADO =====
+  let mode = 'lobby';
+  let ready = false;
+  let currentMap = cloneMap(createLobby());
+  let turnCount = 0;
+  let activeCP = -1;
+  let spawnPoint = { ...currentMap.spawn };
+  let simTime = 0;
+  let screenShake = 0;
+
+  const player = {
+    x: currentMap.spawn.x, y: currentMap.spawn.y,
+    vx: 0, vy: 0, r: 22, moving: false,
+    squash: 1, squashAngle: 0,
+    portalCooldown: 0,
+    trail: [],
+    powerups: { turbo: false, shield: false, ghost: false, double: 0 }
+  };
+
+  let cam = { x: player.x, y: player.y };
+  let dragging = false, dragStart = null, dragNow = null;
+  let particles = [], floats = [];
+
+  const COMIC_HIT = ['¡BONK!', '¡PUM!', '¡ZAS!', '¡TOING!'];
+  const COMIC_OUCH = ['¡AUCH!', '¡AY MI MADRE!', '¡CHISPITAS!', '¡OOPS!'];
+
+  function spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.8 + Math.random() * 5;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, decay: 0.025 + Math.random() * 0.02, color, r: 3 + Math.random() * 4.5
+      });
+    }
+  }
+  function addFloat(x, y, text, color = '#fef08a') {
+    floats.push({ x, y, text, color, life: 1 });
+  }
+
+  function updateHUD() {
+    document.getElementById('modeBadge').innerHTML =
+      mode === 'lobby'
+        ? '<strong>🌐 Lobby global</strong>'
+        : `<strong>${currentMap.emoji || '🏁'} ${currentMap.name}</strong>`;
+    document.getElementById('turnCount').textContent = turnCount;
+    const cpBadge = document.getElementById('cpBadge');
+    const miniWrap = document.getElementById('minimapWrap');
+    const btnReady = document.getElementById('btnReady');
+    const btnBack = document.getElementById('btnBackLobby');
+
+    if (mode === 'race') {
+      cpBadge.style.display = 'flex';
+      document.getElementById('cpText').textContent = `${activeCP + 1}/${currentMap.checkpoints.length}`;
+      miniWrap.classList.add('show');
+      btnReady.style.display = 'none';
+      btnBack.style.display = 'inline-block';
+    } else {
+      cpBadge.style.display = 'none';
+      miniWrap.classList.remove('show');
+      btnReady.style.display = 'inline-block';
+      btnReady.textContent = ready ? '✅ Listo' : '✅ Listo para jugar';
+      btnBack.style.display = 'none';
+    }
+
+    const pc = document.getElementById('powerupContainer');
+    pc.innerHTML = '';
+    if (player.powerups.turbo) pc.innerHTML += `<span class="powerup-badge">⚡ Turbo</span>`;
+    if (player.powerups.shield) pc.innerHTML += `<span class="powerup-badge">🛡️ Escudo</span>`;
+    if (player.powerups.ghost) pc.innerHTML += `<span class="powerup-badge">👻 Fantasma</span>`;
+    if (player.powerups.double > 0) pc.innerHTML += `<span class="powerup-badge">🔁 Doble Turno</span>`;
+  }
+
+  function loadMap(mapObj, newMode) {
+    mode = newMode; ready = false;
+    currentMap = cloneMap(mapObj);
+    turnCount = 0; activeCP = -1;
+    spawnPoint = { ...currentMap.spawn };
+    player.x = spawnPoint.x; player.y = spawnPoint.y;
+    player.vx = 0; player.vy = 0; player.moving = false;
+    player.squash = 1; player.trail = []; player.portalCooldown = 0;
+    player.powerups = { turbo: false, shield: false, ghost: false, double: 0 };
+    cam.x = player.x; cam.y = player.y;
+    particles = []; floats = [];
+    updateHUD();
+    updateGlobalPresence(true);
+  }
+
+  function respawnAtCheckpoint(msg) {
+    screenShake = 12;
+    spawnParticles(player.x, player.y, '#ef4444', 22);
+    const word = COMIC_OUCH[Math.floor(Math.random() * COMIC_OUCH.length)];
+    addFloat(player.x, player.y - 36, word, '#fca5a5');
+    sfxOuch();
+    player.x = spawnPoint.x; player.y = spawnPoint.y;
+    player.vx = 0; player.vy = 0; player.moving = false; player.trail = [];
+    if (msg) showToast(msg);
+  }
+
+  // ===== CONTROLES FLICK =====
+  function getPointer(e) {
+    if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  function modalOpen() { return document.querySelector('.modal-backdrop.open') !== null; }
+
+  canvas.addEventListener('mousedown', e => {
+    if (modalOpen() || player.moving) return;
+    dragging = true; dragStart = getPointer(e); dragNow = dragStart;
+  });
+  window.addEventListener('mousemove', e => { if (dragging) dragNow = getPointer(e); });
+  window.addEventListener('mouseup', () => { if (dragging) releaseFlick(); });
+  canvas.addEventListener('touchstart', e => {
+    if (modalOpen() || player.moving) return;
+    e.preventDefault();
+    dragging = true; dragStart = getPointer(e); dragNow = dragStart;
+  }, { passive: false });
+  window.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    e.preventDefault(); dragNow = getPointer(e);
+  }, { passive: false });
+  window.addEventListener('touchend', () => { if (dragging) releaseFlick(); });
+
+  function releaseFlick() {
+    dragging = false;
+    const dx = dragStart.x - dragNow.x;
+    const dy = dragStart.y - dragNow.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 12) return;
+    const maxPull = 175;
+    const power = Math.min(dist, maxPull) / maxPull;
+    const speedMult = player.powerups.turbo ? 1.55 : 1;
+    const maxSpeed = 21 * speedMult;
+    player.vx = (dx / dist) * power * maxSpeed;
+    player.vy = (dy / dist) * power * maxSpeed;
+    player.moving = true;
+    player.squash = 1.32;
+    player.squashAngle = Math.atan2(dy, dx);
+
+    if (player.powerups.turbo) {
+      player.powerups.turbo = false;
+      addFloat(player.x, player.y - 36, '⚡ ¡A VOLAR!', '#fde047');
+    }
+    if (player.powerups.double > 0) {
+      player.powerups.double--;
+      addFloat(player.x, player.y - 54, '🔁 ¡OTRA VEZ!', '#7dd3fc');
+    } else {
+      turnCount++;
+    }
+    sfxBoing();
+    spawnParticles(player.x, player.y, currentMap.accent, 10);
+    updateHUD();
+  }
+
+  // ===== FÍSICA =====
+  function circleRectResolve(cx, cy, r, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX, dy = cy - closestY;
+    const distSq = dx * dx + dy * dy;
+    if (distSq >= r * r) return null;
+    const dist = Math.sqrt(distSq) || 0.0001;
+    return { nx: dx / dist, ny: dy / dist, overlap: r - dist };
+  }
+
+  function stepPhysics() {
+    simTime += 1;
+    updateGlobalPresence();
+    if (screenShake > 0) screenShake *= 0.85;
+    if (player.portalCooldown > 0) player.portalCooldown--;
+    player.squash += (1 - player.squash) * 0.16;
+
+    // Mover sierras
+    if (currentMap.saws) {
+      for (const s of currentMap.saws) {
+        const phase = (Math.sin(simTime * s.speed) + 1) / 2;
+        s.x = s.ax + (s.bx - s.ax) * phase;
+        s.y = s.ay + (s.by - s.ay) * phase;
+      }
+    }
+
+    // Zonas
+    let friction = 0.972;
+    let inZone = null;
+    for (const z of currentMap.zones) {
+      if (player.x > z.x && player.x < z.x + z.w && player.y > z.y && player.y < z.y + z.h) {
+        inZone = z;
+        if (z.type === 'ice') friction = 0.993;
+        else if (z.type === 'sand') friction = 0.91;
+        else if (z.type === 'belt') { player.vx += z.dx * 0.45; player.vy += z.dy * 0.45; }
+      }
+    }
+
+    // Colisión continua con sierras (incluso quieto)
+    if (currentMap.saws) {
+      for (const s of currentMap.saws) {
+        const d = Math.hypot(player.x - s.x, player.y - s.y);
+        if (d < player.r + s.r - 4) {
+          if (player.powerups.shield) {
+            player.powerups.shield = false;
+            const nx = (player.x - s.x) / (d || 1), ny = (player.y - s.y) / (d || 1);
+            player.vx = nx * 14; player.vy = ny * 14; player.moving = true;
+            addFloat(player.x, player.y - 38, '🛡️ ¡CASI!', '#7dd3fc');
+            spawnParticles(player.x, player.y, '#38bdf8', 16);
+            screenShake = 8; sfxBoing(); updateHUD();
+          } else {
+            respawnAtCheckpoint('¡La sierra te cortó! Volviste al checkpoint');
+            return;
+          }
+        }
+      }
+    }
+
+    if (player.moving || Math.hypot(player.vx, player.vy) > 0.15) {
+      const subSteps = 3;
+      for (let st = 0; st < subSteps; st++) {
+        player.x += player.vx / subSteps;
+        player.y += player.vy / subSteps;
+
+        // Paredes rectangulares
+        for (const w of currentMap.walls) {
+          const isOuter = (w.x === 0 || w.y === 0 || w.x + w.w >= currentMap.width || w.y + w.h >= currentMap.height);
+          if (w.type === 'normal' && player.powerups.ghost && !isOuter) continue;
+          const hit = circleRectResolve(player.x, player.y, player.r, w);
+          if (hit) {
+            player.x += hit.nx * hit.overlap;
+            player.y += hit.ny * hit.overlap;
+            const dot = player.vx * hit.nx + player.vy * hit.ny;
+            if (dot < 0) {
+              player.vx -= 1.8 * dot * hit.nx;
+              player.vy -= 1.8 * dot * hit.ny;
+              player.squash = 0.72;
+              player.squashAngle = Math.atan2(hit.ny, hit.nx);
+              sfxBonk();
+            }
+          }
+        }
+
+        // Obstáculos circulares (rocas orgánicas y bumpers cómicos)
+        if (currentMap.circles) {
+          for (const c of currentMap.circles) {
+            const dx = player.x - c.x, dy = player.y - c.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            const minD = player.r + c.r;
+            if (dist < minD) {
+              if (c.type === 'rock' && player.powerups.ghost) continue;
+              const nx = dx / dist, ny = dy / dist;
+              player.x = c.x + nx * minD;
+              player.y = c.y + ny * minD;
+              const dot = player.vx * nx + player.vy * ny;
+              const bounce = c.type === 'bumper' ? 1.42 : 0.82;
+              if (dot < 0) {
+                player.vx -= (1 + bounce) * dot * nx;
+                player.vy -= (1 + bounce) * dot * ny;
+                player.squash = 0.68;
+                player.squashAngle = Math.atan2(ny, nx);
+                if (c.type === 'bumper') {
+                  screenShake = 6;
+                  sfxBoing();
+                  const word = COMIC_HIT[Math.floor(Math.random() * COMIC_HIT.length)];
+                  addFloat(c.x + nx * c.r, c.y + ny * c.r - 12, word, '#86efac');
+                  spawnParticles(c.x + nx * c.r, c.y + ny * c.r, '#22c55e', 12);
+                } else {
+                  sfxBonk();
+                }
+              }
+            }
+          }
+        }
+      }
+
+      player.vx *= friction;
+      player.vy *= friction;
+
+      // Portales
+      if (player.portalCooldown === 0 && currentMap.portals) {
+        for (const p of currentMap.portals) {
+          if (Math.hypot(player.x - p.x, player.y - p.y) < p.r + player.r * 0.5) {
+            const dest = currentMap.portals[p.pair];
+            if (dest) {
+              player.x = dest.x; player.y = dest.y; player.portalCooldown = 36;
+              spawnParticles(dest.x, dest.y, p.color, 18);
+              addFloat(dest.x, dest.y - 34, '🌀 ¡ZIUM!', p.color);
+              playTone(580, 0.16, 'sine', 0.09, 980);
+              break;
+            }
+          }
+        }
+      }
+
+      // Power-ups
+      if (currentMap.powerups) {
+        for (const pu of currentMap.powerups) {
+          if (pu.taken) continue;
+          if (Math.hypot(player.x - pu.x, player.y - pu.y) < player.r + 20) {
+            pu.taken = true;
+            if (pu.type === 'turbo') { player.powerups.turbo = true; addFloat(pu.x, pu.y - 26, '⚡ ¡TURBO!', '#fde047'); }
+            if (pu.type === 'shield') { player.powerups.shield = true; addFloat(pu.x, pu.y - 26, '🛡️ ¡ESCUDO!', '#7dd3fc'); }
+            if (pu.type === 'ghost') { player.powerups.ghost = true; addFloat(pu.x, pu.y - 26, '👻 ¡FANTASMA!', '#d8b4fe'); }
+            if (pu.type === 'double') { player.powerups.double = 1; addFloat(pu.x, pu.y - 26, '🔁 ¡DOBLE!', '#86efac'); }
+            spawnParticles(pu.x, pu.y, '#fde047', 16);
+            sfxPower(); updateHUD();
+          }
+        }
+      }
+
+      // Checkpoints y meta
+      if (mode === 'race') {
+        currentMap.checkpoints.forEach((cp, idx) => {
+          if (idx > activeCP && Math.hypot(player.x - cp.x, player.y - cp.y) < cp.r + player.r) {
+            activeCP = idx;
+            spawnPoint = { x: cp.x, y: cp.y };
+            addFloat(cp.x, cp.y - 38, '🚩 ¡CHECKPOINT!', '#86efac');
+            spawnParticles(cp.x, cp.y, '#22c55e', 18);
+            sfxPower(); updateHUD();
+          }
+        });
+
+        const f = currentMap.finish;
+        if (f && player.x > f.x && player.x < f.x + f.w && player.y > f.y && player.y < f.y + f.h) {
+          player.vx = 0; player.vy = 0; player.moving = false;
+          spawnParticles(player.x, player.y, '#facc15', 36);
+          sfxPower();
+          document.getElementById('winTitle').textContent = `🏆 ¡${username} GANÓ!`;
+          document.getElementById('winSub').textContent =
+            `Completaste "${currentMap.name}" en ${turnCount} turnos.`;
+          document.getElementById('winModal').classList.add('open');
+        }
+      }
+
+      player.trail.push({ x: player.x, y: player.y });
+      if (player.trail.length > 16) player.trail.shift();
+
+      if (Math.hypot(player.vx, player.vy) < 0.18 && (!inZone || inZone.type !== 'belt')) {
+        player.vx = 0; player.vy = 0;
+        if (player.moving) {
+          player.moving = false;
+          if (player.powerups.ghost) { player.powerups.ghost = false; updateHUD(); }
+        }
+      }
+    }
+
+    cam.x += (player.x - cam.x) * 0.1;
+    cam.y += (player.y - cam.y) * 0.1;
+
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= p.decay; });
+    particles = particles.filter(p => p.life > 0);
+    floats.forEach(f => { f.y -= 0.9; f.life -= 0.018; });
+    floats = floats.filter(f => f.life > 0);
+  }
+
+  // ===== RENDER CON GRÁFICOS CARTOON =====
+  const powerupIcons = { turbo: '⚡', shield: '🛡️', ghost: '👻', double: '🔁' };
+
+  function drawSaw(x, y, r, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const teeth = 10;
+    ctx.beginPath();
+    for (let i = 0; i < teeth * 2; i++) {
+      const rad = i % 2 === 0 ? r + 6 : r - 6;
+      const a = (i / (teeth * 2)) * Math.PI * 2;
+      const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#334155';
+    ctx.stroke();
+
+    // Centro cómico rojo
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = '#ef4444'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#7f1d1d'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2);
+    ctx.fillStyle = '#fef08a'; ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    const tex = patterns[currentMap.biome] || patterns.grass;
+    ctx.fillStyle = currentMap.bg;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    let ox = viewW / 2 - cam.x;
+    let oy = viewH / 2 - cam.y;
+    if (currentMap.width < viewW) ox = (viewW - currentMap.width) / 2;
+    else ox = Math.min(0, Math.max(viewW - currentMap.width, ox));
+    if (currentMap.height < viewH) oy = (viewH - currentMap.height) / 2;
+    else oy = Math.min(0, Math.max(viewH - currentMap.height, oy));
+
+    if (screenShake > 0.4) {
+      ox += (Math.random() - 0.5) * screenShake;
+      oy += (Math.random() - 0.5) * screenShake;
+    }
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // Piso decorativo con cuadrícula suave
+    ctx.fillStyle = currentMap.bg;
+    ctx.fillRect(0, 0, currentMap.width, currentMap.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= currentMap.width; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, currentMap.height); ctx.stroke();
+    }
+    for (let y = 0; y <= currentMap.height; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(currentMap.width, y); ctx.stroke();
+    }
+
+    const t = simTime * 0.08;
+
+    // Zonas con texturas cartoon
+    for (const z of currentMap.zones) {
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(z.x, z.y, z.w, z.h, 18); ctx.clip();
+      if (z.type === 'ice') {
+        ctx.fillStyle = patterns.ice;
+        ctx.fillRect(z.x, z.y, z.w, z.h);
+      } else if (z.type === 'sand') {
+        ctx.fillStyle = patterns.sand;
+        ctx.fillRect(z.x, z.y, z.w, z.h);
+      } else if (z.type === 'belt') {
+        ctx.fillStyle = '#334155'; ctx.fillRect(z.x, z.y, z.w, z.h);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+        const step = 38;
+        const off = (simTime * 2) % step;
+        if (Math.abs(z.dx) > 0) {
+          for (let x = z.x + off; x < z.x + z.w - 8; x += step) {
+            const cy = z.y + z.h / 2;
+            ctx.beginPath(); ctx.moveTo(x - 8 * z.dx, cy - 14); ctx.lineTo(x + 8 * z.dx, cy); ctx.lineTo(x - 8 * z.dx, cy + 14); ctx.stroke();
+          }
+        } else {
+          for (let y = z.y + z.h - off; y > z.y + 8; y -= step) {
+            const cx = z.x + z.w / 2;
+            ctx.beginPath(); ctx.moveTo(cx - 14, y - 8 * z.dy); ctx.lineTo(cx, y + 8 * z.dy); ctx.lineTo(cx + 14, y - 8 * z.dy); ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle = z.type === 'ice' ? '#e0f2fe' : (z.type === 'sand' ? '#fde68a' : '#facc15');
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(z.x, z.y, z.w, z.h, 18); ctx.stroke();
+    }
+
+    // Meta
+    if (currentMap.finish) {
+      const f = currentMap.finish;
+      const cell = 24;
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 12); ctx.clip();
+      for (let x = f.x; x < f.x + f.w; x += cell) {
+        for (let y = f.y; y < f.y + f.h; y += cell) {
+          const dark = (((x - f.x) / cell) + ((y - f.y) / cell)) % 2 === 0;
+          ctx.fillStyle = dark ? '#0f172a' : '#ffffff';
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 12); ctx.stroke();
+    }
+
+    // Checkpoints
+    currentMap.checkpoints.forEach((cp, idx) => {
+      const reached = idx <= activeCP;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, cp.r, 0, Math.PI * 2);
+      ctx.fillStyle = reached ? 'rgba(34,197,94,0.35)' : 'rgba(255,255,255,0.16)';
+      ctx.fill();
+      ctx.strokeStyle = reached ? '#86efac' : '#cbd5e1'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🚩', cp.x, cp.y);
+    });
+
+    // Portales
+    if (currentMap.portals) {
+      for (const p of currentMap.portals) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r + Math.sin(t) * 4, 0, Math.PI * 2);
+        ctx.fillStyle = p.color + '55'; ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = 5; ctx.stroke();
+      }
+    }
+
+    // Carriles de sierras
+    if (currentMap.saws) {
+      for (const s of currentMap.saws) {
+        if (s.ax !== s.bx || s.ay !== s.by) {
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.bx, s.by); ctx.stroke();
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.bx, s.by); ctx.stroke();
+        }
+        drawSaw(s.x, s.y, s.r, simTime * 0.14);
+      }
+    }
+
+    // Power-ups
+    if (currentMap.powerups) {
+      for (const pu of currentMap.powerups) {
+        if (pu.taken) continue;
+        const bob = Math.sin(t + pu.x * 0.02) * 5;
+        ctx.beginPath(); ctx.arc(pu.x, pu.y + bob, 20, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.stroke();
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(powerupIcons[pu.type] || '⭐', pu.x, pu.y + bob);
+      }
+    }
+
+    // Paredes con textura del bioma
+    for (const w of currentMap.walls) {
+      ctx.fillStyle = tex;
+      ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 8); ctx.stroke();
+    }
+
+    // Islas circulares y bumpers cómicos
+    if (currentMap.circles) {
+      for (const c of currentMap.circles) {
+        if (c.type === 'bumper') {
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#22c55e'; ctx.fill();
+          ctx.lineWidth = 5; ctx.strokeStyle = '#14532d'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.62, 0, Math.PI * 2);
+          ctx.fillStyle = '#fde047'; ctx.fill();
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.3, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444'; ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fillStyle = tex; ctx.fill();
+          ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(c.x - c.r * 0.15, c.y - c.r * 0.2, c.r * 0.65, Math.PI * 1.1, Math.PI * 1.85);
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.stroke();
+        }
+      }
+    }
+
+    // Otros jugadores conectados al mismo lobby global
+    if (mode === 'lobby') {
+      const now = Date.now();
+      for (const [uid, other] of remotePlayers) {
+        if (!other || now - new Date(other.updated_at || 0).getTime() > 45000) {
+          remotePlayers.delete(uid); continue;
+        }
+        const rx = Number(other.x), ry = Number(other.y);
+        if (!Number.isFinite(rx) || !Number.isFinite(ry)) continue;
+        const remoteImg = remoteSkinImages.get(uid);
+        ctx.save();
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath(); ctx.arc(rx, ry, 22, 0, Math.PI * 2); ctx.fillStyle = '#1e293b'; ctx.fill();
+        if (remoteImg?.complete && remoteImg.naturalWidth) {
+          ctx.save(); ctx.beginPath(); ctx.arc(rx, ry, 20, 0, Math.PI * 2); ctx.clip();
+          ctx.drawImage(remoteImg, rx - 20, ry - 20, 40, 40); ctx.restore();        } else {
+          ctx.beginPath(); ctx.arc(rx, ry, 17, 0, Math.PI * 2); ctx.fillStyle = '#38bdf8'; ctx.fill();
+        }
+        ctx.lineWidth = 3; ctx.strokeStyle = '#e0f2fe'; ctx.stroke();
+        const label = String(other.display_name || 'Jugador').slice(0, 18);
+        ctx.font = 'bold 12px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(15,23,42,0.88)';
+        ctx.beginPath(); ctx.roundRect(rx - tw / 2 - 7, ry - 48, tw + 14, 18, 8); ctx.fill();
+        ctx.fillStyle = '#bae6fd'; ctx.fillText(label, rx, ry - 34);
+        ctx.restore();
+      }
+    }
+
+    // Estela
+    for (let i = 0; i < player.trail.length; i++) {
+      const tp = player.trail[i];
+      const a = (i / player.trail.length) * 0.36;
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, player.r * (0.4 + 0.55 * i / player.trail.length), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+    }
+
+    // Guía de flick
+    if (dragging && dragStart && dragNow) {
+      const dx = dragStart.x - dragNow.x, dy = dragStart.y - dragNow.y;
+      const dist = Math.min(Math.hypot(dx, dy), 175);
+      if (dist > 12) {
+        const ang = Math.atan2(dy, dx), ratio = dist / 175;
+        const col = ratio < 0.45 ? '#86efac' : (ratio < 0.78 ? '#fde047' : '#f87171');
+        for (let i = 1; i <= 7; i++) {
+          const d = i * 25 * (0.6 + ratio * 0.8);
+          ctx.beginPath();
+          ctx.arc(player.x + Math.cos(ang) * d, player.y + Math.sin(ang) * d, 6 - i * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = col; ctx.globalAlpha = 1 - i * 0.1; ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Jugador con squash & stretch cómico
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.squashAngle);
+    ctx.scale(player.squash, 1 / player.squash);
+    ctx.rotate(-player.squashAngle);
+    if (player.powerups.ghost) ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+    ctx.save(); ctx.clip();
+    ctx.drawImage(skinCanvas, -player.r, -player.r, player.r * 2, player.r * 2);
+    ctx.restore();
+    ctx.strokeStyle = player.powerups.shield ? '#38bdf8' : '#0f172a';
+    ctx.lineWidth = player.powerups.shield ? 5 : 4; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+
+    // Username
+    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const textW = ctx.measureText(username).width;
+    ctx.fillStyle = 'rgba(15,23,42,0.8)';
+    ctx.beginPath(); ctx.roundRect(player.x - textW / 2 - 7, player.y - player.r - 25, textW + 14, 19, 8); ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText(username, player.x, player.y - player.r - 10);
+
+    // Partículas y textos cómicos flotantes
+    for (const p of particles) {
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '900 18px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    for (const f of floats) {
+      ctx.globalAlpha = f.life;
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+    if (mode === 'race') renderMinimap();
+  }
+
+  function renderMinimap() {
+    const mw = miniCanvas.width, mh = miniCanvas.height;
+    const sx = mw / currentMap.width, sy = mh / currentMap.height;
+    miniCtx.clearRect(0, 0, mw, mh);
+    miniCtx.fillStyle = currentMap.bg; miniCtx.fillRect(0, 0, mw, mh);
+    if (currentMap.circles) {
+      for (const c of currentMap.circles) {
+        miniCtx.fillStyle = c.type === 'bumper' ? '#22c55e' : '#94a3b8';
+        miniCtx.beginPath(); miniCtx.arc(c.x * sx, c.y * sy, Math.max(2, c.r * sx), 0, Math.PI * 2); miniCtx.fill();
+      }
+    }
+    if (currentMap.saws) {
+      for (const s of currentMap.saws) {
+        miniCtx.fillStyle = '#ef4444';
+        miniCtx.beginPath(); miniCtx.arc(s.x * sx, s.y * sy, 2.5, 0, Math.PI * 2); miniCtx.fill();
+      }
+    }
+    if (currentMap.finish) {
+      const f = currentMap.finish;
+      miniCtx.fillStyle = '#facc15';
+      miniCtx.fillRect(f.x * sx, f.y * sy, Math.max(3, f.w * sx), f.h * sy);
+    }
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.beginPath(); miniCtx.arc(player.x * sx, player.y * sy, 3.8, 0, Math.PI * 2); miniCtx.fill();
+  }
+
+  function loop() { stepPhysics(); render(); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  // ===== MODALES =====
+  const paintModal = document.getElementById('paintModal');
+  const voteModal = document.getElementById('voteModal');
+  const winModal = document.getElementById('winModal');
+
+  document.getElementById('btnCustomize').addEventListener('click', () => {
+    document.getElementById('usernameInput').value = username;
+    paintModal.classList.add('open');
+  });
+  document.getElementById('btnClosePaint').addEventListener('click', () => paintModal.classList.remove('open'));
+  document.getElementById('btnSavePaint').addEventListener('click', () => {
+    syncSkinFromPaint();
+    localStorage.setItem(STORAGE_KEY_SKIN, paintCanvas.toDataURL());
+    saveCloudSkin();
+    paintModal.classList.remove('open');
+    showToast('¡Personaje guardado!');
+  });
+  document.getElementById('btnMute').addEventListener('click', () => {
+    muted = !muted;
+    document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊';
+  });
+
+  // Votación
+  let selectedTrackId = null, votes = {};
+  function openVoteModal() {
+    selectedTrackId = null;
+    votes = {};
+    TRACKS.forEach(tr => votes[tr.id] = 0);
+    document.getElementById('btnStartRace').disabled = true;
+    document.getElementById('voteStatus').textContent = 'Haz clic en una pista para emitir tu voto.';
+    const grid = document.getElementById('trackGrid');
+    grid.innerHTML = '';
+
+    TRACKS.forEach(tr => {
+      const card = document.createElement('div');
+      card.className = 'track-card';
+      card.innerHTML = `
+        <canvas width="220" height="84"></canvas>
+        <h3>${tr.emoji} ${tr.name}</h3>
+        <p>${tr.desc}</p>
+        <div class="vote-meta">
+          <span class="vote-pill" id="votes-${tr.id}">0 votos</span>
+          <span class="diff-badge">${tr.diff}</span>
+        </div>
+      `;
+      const c = card.querySelector('canvas');
+      const cx = c.getContext('2d');
+      const sx = c.width / tr.width, sy = c.height / tr.height;
+      cx.fillStyle = tr.bg; cx.fillRect(0, 0, c.width, c.height);
+      (tr.circles || []).forEach(o => {
+        cx.fillStyle = o.type === 'bumper' ? '#22c55e' : '#94a3b8';
+        cx.beginPath(); cx.arc(o.x * sx, o.y * sy, Math.max(2.5, o.r * sx), 0, Math.PI * 2); cx.fill();
+      });
+      (tr.saws || []).forEach(s => {
+        cx.fillStyle = '#ef4444';
+        cx.beginPath(); cx.arc(s.ax * sx, s.ay * sy, 3, 0, Math.PI * 2); cx.fill();
+      });
+      cx.fillStyle = '#facc15';
+      cx.fillRect(tr.finish.x * sx, tr.finish.y * sy, Math.max(4, tr.finish.w * sx), tr.finish.h * sy);
+
+      card.addEventListener('click', () => {
+        if (selectedTrackId) votes[selectedTrackId] = Math.max(0, votes[selectedTrackId] - 1);
+        selectedTrackId = tr.id; votes[tr.id]++;
+        document.querySelectorAll('.track-card').forEach(el => el.classList.remove('voted'));
+        card.classList.add('voted');
+        updateVoteLabels();
+        document.getElementById('btnStartRace').disabled = false;
+        document.getElementById('voteStatus').textContent = `Votaste por "${tr.name}".`;
+      });
+      grid.appendChild(card);
+    });
+    voteModal.classList.add('open');
+  }
+  function updateVoteLabels() {
+    TRACKS.forEach(tr => {
+      const el = document.getElementById(`votes-${tr.id}`);
+      if (el) el.textContent = `${votes[tr.id]} voto${votes[tr.id] === 1 ? '' : 's'}`;
+    });
+  }
+
+  document.getElementById('btnReady').addEventListener('click', () => { ready = true; updateHUD(); openVoteModal(); });
+  document.getElementById('btnCancelVote').addEventListener('click', () => { voteModal.classList.remove('open'); ready = false; updateHUD(); });
+  document.getElementById('btnRandomTie').addEventListener('click', () => {
+    const pick = TRACKS[Math.floor(Math.random() * TRACKS.length)];
+    voteModal.classList.remove('open');
+    loadMap(pick, 'race');
+    showToast(`¡Empate! Al azar: ${pick.emoji} ${pick.name}`);
+  });
+  document.getElementById('btnStartRace').addEventListener('click', () => {
+    let maxV = -1, winners = [];
+    TRACKS.forEach(tr => {
+      if (votes[tr.id] > maxV) { maxV = votes[tr.id]; winners = [tr]; }
+      else if (votes[tr.id] === maxV) winners.push(tr);
+    });
+    const chosen = winners[Math.floor(Math.random() * winners.length)];
+    voteModal.classList.remove('open');
+    loadMap(chosen, 'race');
+    showToast(`¡A correr en ${chosen.name}!`);
+  });
+
+  document.getElementById('btnBackLobby').addEventListener('click', () => loadMap(createLobby(), 'lobby'));
+  document.getElementById('btnWinLobby').addEventListener('click', () => { winModal.classList.remove('open'); loadMap(createLobby(), 'lobby'); });
+  document.getElementById('btnWinVote').addEventListener('click', () => { winModal.classList.remove('open'); openVoteModal(); });
+  document.getElementById('btnWinReplay').addEventListener('click', () => {
+    winModal.classList.remove('open');
+    loadMap(TRACKS.find(t => t.id === currentMap.id) || TRACKS[0], 'race');
+  });
+
+  updateHUD();
+})();
+</script>
+</body>
+</html>
